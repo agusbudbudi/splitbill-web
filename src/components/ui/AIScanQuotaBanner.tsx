@@ -4,12 +4,14 @@ import React, { useState, useEffect } from "react";
 import { Sparkles, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { ScanAiMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { getGuestScanQuota, GUEST_LIMIT } from "@/lib/utils/guestQuota";
 import { Button } from "@/components/ui/Button";
 import { trackSubscription } from "@/lib/gtag";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface AIScanQuotaBannerProps {
   className?: string;
@@ -202,12 +204,12 @@ const StripVariant = ({ className }: { className?: string }) => {
   if (isExhausted) return null;
 
   const label = isSubscribed
-    ? "Scan struk tanpa batas sepuasnya! ⚡"
+    ? "Scan struk tanpa batas"
     : effectiveCount >= 5
-      ? `Ada ${effectiveCount}x scan gratis spesial buat kamu! 🔥`
+      ? `Ada ${effectiveCount}x scan gratis buat kamu`
       : isExhausted
-        ? "Scan habis, input manual dulu yuk! ✍️"
-        : `Tersisa ${effectiveCount}x scan gratis buat kamu! ✨`;
+        ? "Scan habis, input manual dulu ya"
+        : `Sisa ${effectiveCount}x scan gratis`;
 
   return (
     <div
@@ -221,13 +223,14 @@ const StripVariant = ({ className }: { className?: string }) => {
         className
       )}
     >
-      <Image
-        src="/img/ai-icon.png"
-        alt="AI"
-        width={16}
-        height={16}
-        className="w-4 h-4 object-contain shrink-0"
-      />
+      {isSubscribed ? (
+        // White disc keeps the violet icon readable on the VIP gradient
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white">
+          <ScanAiMiniIcon className="h-4 w-4" hue="violet" />
+        </span>
+      ) : (
+        <ScanAiMiniIcon className="h-5 w-5" hue="violet" />
+      )}
       <span
         className={cn(
           "text-xs font-semibold tracking-tight flex-1",
@@ -243,19 +246,17 @@ const StripVariant = ({ className }: { className?: string }) => {
       {/* Badge */}
       <span
         className={cn(
-          "shrink-0 flex items-center gap-0.5 text-[8px] font-black uppercase px-1.5 py-0.5 rounded-full",
-          isSubscribed
-            ? "bg-white/20 text-white"
-            : "bg-gradient-to-r from-primary to-violet-500 text-white"
+          "shrink-0 flex items-center gap-1 text-[10px] font-bold leading-none px-2 py-1 rounded-full",
+          isSubscribed ? "bg-white/20 text-white" : "bg-primary text-white"
         )}
       >
         {isSubscribed ? (
           <>
-            <Image src="/img/icon-vip.png" alt="VIP" width={10} height={10} className="w-2.5 h-2.5 object-contain" />
+            <VipMiniIcon className="w-2.5 h-2.5" />
             <span>VIP</span>
           </>
         ) : (
-          <span>Free</span>
+          <span>Gratis</span>
         )}
       </span>
     </div>

@@ -348,6 +348,10 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
         visible: true
       },
       {
+        key: "testimonials",
+        visible: true
+      },
+      {
         key: "featureShowcase",
         visible: true
       },
@@ -365,10 +369,6 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
       },
       {
         key: "comparison",
-        visible: true
-      },
-      {
-        key: "testimonials",
         visible: true
       },
       {

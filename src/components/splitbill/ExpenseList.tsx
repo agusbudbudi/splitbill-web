@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { Card, CardContent } from "@/components/ui/Card";
-import { Trash2, Edit2, User, Users, AlertCircle } from "lucide-react";
+import { Trash2, Edit2, Check } from "lucide-react";
+import { haptic } from "@/lib/utils/haptics";
 import { formatToIDR, cn } from "@/lib/utils";
 import { EditExpenseBottomSheet } from "./EditExpenseBottomSheet";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+import { useFlatSections } from "@/components/ui/SectionCard";
 
 import { QuickAssignHeader } from "./QuickAssignHeader";
 import { PersonChip } from "./PersonChip";
+import { INCOMPLETE_ROW_CLASS, IncompleteBadge, isIncomplete } from "./IncompleteBadge";
 
 // Temporarily hidden for testing journey without Quick Assign — flip back to show.
 const SHOW_QUICK_ASSIGN = false;
@@ -18,6 +21,28 @@ export const ExpenseList = () => {
   const { expenses, removeExpense, people, updateExpense } = useSplitBillStore();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const flat = useFlatSections();
+
+  // Briefly tint rows that just appeared (manual add, scan import) so the
+  // user sees where they landed. Stored-previous-value pattern: no effect needed
+  // to detect the change, only to clear the tint later.
+  const idsKey = expenses.map((e) => e.id).join(",");
+  const [knownIdsKey, setKnownIdsKey] = useState(idsKey);
+  const [freshIds, setFreshIds] = useState<string[]>([]);
+  if (idsKey !== knownIdsKey) {
+    // From an empty list (store hydration, first item) the whole section
+    // animates in already; only tint additions to an existing list.
+    if (knownIdsKey) {
+      const known = new Set(knownIdsKey.split(","));
+      setFreshIds(expenses.filter((e) => !known.has(e.id)).map((e) => e.id));
+    }
+    setKnownIdsKey(idsKey);
+  }
+  useEffect(() => {
+    if (freshIds.length === 0) return;
+    const timer = setTimeout(() => setFreshIds([]), 1400);
+    return () => clearTimeout(timer);
+  }, [freshIds]);
 
   if (expenses.length === 0) return null;
 
@@ -38,45 +63,58 @@ export const ExpenseList = () => {
         </div>
       )}
 
-      <div className="space-y-4">
-        <div className="flex items-center justify-between px-1">
+      <div className={cn("space-y-4", flat && "max-sm:space-y-2")}>
+        <div className={cn("flex items-center justify-between px-1", flat && "max-sm:px-0 max-sm:pt-2")}>
           <h3 className="text-lg font-bold">Rincian Belanja</h3>
           <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-1 rounded-full">
             {expenses.length} Item
           </span>
         </div>
 
-        <div className="space-y-3">
+        <div className={cn("space-y-3", flat && "max-sm:space-y-2")}>
           {expenses.map((expense) => (
             <Card
               key={expense.id}
+              id={`expense-row-${expense.id}`}
+              data-incomplete={isIncomplete(expense) || undefined}
               className={cn(
-                "overflow-hidden transition-all duration-300 border",
-                expense.who.length === 0 || !expense.paidBy
-                  ? "border-amber-200 bg-amber-50/20 backdrop-blur-xs shadow-soft text-card-foreground"
+                "overflow-hidden transition-colors duration-700 border scroll-mt-28",
+                isIncomplete(expense)
+                  ? cn("border-amber-300", INCOMPLETE_ROW_CLASS)
                   : "border-border bg-white shadow-sm",
+                freshIds.includes(expense.id) && "bg-primary/10 max-sm:bg-primary/10 duration-0",
+                flat && "max-sm:-mx-4 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none",
               )}
             >
-              <CardContent className="p-3 sm:p-4">
+              <CardContent className={cn("p-3 sm:p-4", flat && "max-sm:px-4 max-sm:py-4")}>
                 <div className="flex justify-between items-start gap-4">
                   <div className="flex-1 min-w-0">
                     <h4 className="font-bold text-sm truncate">
                       {expense.item}
                     </h4>
+                    {isIncomplete(expense) && <IncompleteBadge row={expense} className="mt-1" />}
                     <p className="text-primary font-black text-sm sm:text-base mt-0.5">
                       {formatToIDR(expense.amount)}
                     </p>
                   </div>
-                  <div className="flex gap-1 shrink-0">
+                  <div className="flex gap-3 sm:gap-1 shrink-0">
                     <button
-                      onClick={() => setEditingId(expense.id)}
-                      className="p-1.5 rounded-sm bg-primary/5 text-primary hover:bg-primary hover:text-white transition-all cursor-pointer"
+                      onClick={() => {
+                        haptic();
+                        setEditingId(expense.id);
+                      }}
+                      aria-label={`Edit ${expense.item}`}
+                      className="relative p-2 sm:p-1.5 rounded-sm bg-primary/5 text-primary hover:bg-primary hover:text-white transition-all cursor-pointer after:absolute after:-inset-[7px] after:content-['']"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => setConfirmDeleteId(expense.id)}
-                      className="p-1.5 rounded-sm bg-destructive/5 text-destructive hover:bg-destructive hover:text-white transition-all cursor-pointer"
+                      onClick={() => {
+                        haptic();
+                        setConfirmDeleteId(expense.id);
+                      }}
+                      aria-label={`Hapus ${expense.item}`}
+                      className="relative p-2 sm:p-1.5 rounded-sm bg-destructive/5 text-destructive hover:bg-destructive hover:text-white transition-all cursor-pointer after:absolute after:-inset-[7px] after:content-['']"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -85,7 +123,7 @@ export const ExpenseList = () => {
 
                 <div className="mt-3 flex flex-col gap-2.5 pt-3 border-t border-dashed border-primary/10">
                   <div className="flex flex-col gap-2">
-                    <span className="text-[9px] text-muted-foreground/60 uppercase font-bold tracking-wider">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Dibayar oleh
                     </span>
                     <div className="flex flex-wrap gap-1.5">
@@ -106,7 +144,7 @@ export const ExpenseList = () => {
                   </div>
 
                   <div className="flex items-center justify-between mt-1">
-                    <span className="text-[9px] text-muted-foreground/60 uppercase font-bold tracking-wider">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       Split dengan
                     </span>
                     {people.length > 0 && (
@@ -119,11 +157,16 @@ export const ExpenseList = () => {
                             who: isAllSelected ? [] : [...allPeople],
                           });
                         }}
-                        className="text-[9px] font-black text-primary hover:underline cursor-pointer bg-primary/5 px-2 py-0.5 rounded-full"
+                        className="h-7 px-2.5 rounded-full bg-primary/5 hover:bg-primary/10 text-xs font-bold text-primary cursor-pointer active:scale-95 transition-all"
                       >
                         {expense.who.length === people.length
-                          ? "Reset"
-                          : "Bagi Rata (Semua)"}
+                          ? "Batal pilih semua"
+                          : (
+                            <span className="flex items-center gap-1">
+                              <Check className="h-3 w-3" />
+                              Pilih semua
+                            </span>
+                          )}
                       </button>
                     )}
                   </div>
@@ -146,7 +189,7 @@ export const ExpenseList = () => {
                       );
                     })}
                     {people.length === 0 && (
-                      <p className="text-[10px] text-muted-foreground italic">
+                      <p className="text-xs text-muted-foreground italic">
                         Belum ada anggota. Tambahkan teman di atas terlebih dahulu.
                       </p>
                     )}
@@ -169,12 +212,13 @@ export const ExpenseList = () => {
         onClose={() => setConfirmDeleteId(null)}
         onConfirm={() => {
           if (confirmDeleteId) {
+            haptic("medium");
             removeExpense(confirmDeleteId);
             setConfirmDeleteId(null);
           }
         }}
-        title="Hapus Transaksi?"
-        description="Data pengeluaran ini akan dihapus permanen. Kamu yakin?"
+        title="Hapus item ini?"
+        description="Item ini akan dihapus dari split bill. Gak bisa dibatalkan."
         icon={Trash2}
         confirmText="Ya, Hapus"
         confirmButtonClassName="bg-destructive text-white shadow-destructive/20"

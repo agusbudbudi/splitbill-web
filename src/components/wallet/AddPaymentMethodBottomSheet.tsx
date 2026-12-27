@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useWalletStore } from "@/store/useWalletStore";
-import { Save } from "lucide-react";
+import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { trackWallet } from "@/lib/gtag";
@@ -37,7 +37,7 @@ export const AddPaymentMethodBottomSheet = ({
 
   const handleSave = () => {
     if (!provider || !name || !details) {
-      toast.error("Mohon lengkapi semua data");
+      toast.error("Lengkapi nama dan nomornya dulu ya");
       return;
     }
 
@@ -45,7 +45,7 @@ export const AddPaymentMethodBottomSheet = ({
     if (!selectedProvider) return;
 
     if (selectedProvider.value === "BankTransfer" && !bankName) {
-      toast.error("Mohon isi nama Bank");
+      toast.error("Isi nama bank-nya dulu ya");
       return;
     }
 
@@ -66,7 +66,7 @@ export const AddPaymentMethodBottomSheet = ({
       onMethodAdded(id);
     }
 
-    toast.success("Metode pembayaran berhasil ditambahkan! 🎉");
+    toast.success("Dompet ditambahkan");
     trackWallet.addMethod(selectedProvider.type);
     resetForm();
     onClose();
@@ -81,6 +81,8 @@ export const AddPaymentMethodBottomSheet = ({
 
   const selectedProviderObj = PROVIDERS.find((p) => p.value === provider);
   const isBank = selectedProviderObj?.type === "bank";
+  const isComplete =
+    !!provider && !!name.trim() && !!details && (provider !== "BankTransfer" || !!bankName.trim());
 
   return (
     <BottomSheet
@@ -89,18 +91,15 @@ export const AddPaymentMethodBottomSheet = ({
         trackWallet.dropOff();
         onClose();
       }}
-      title="Tambah Digital Wallet"
+      title="Tambah dompet penerima"
       fullScreen
       footer={
-        <Button
-          onClick={handleSave}
-          className="w-full h-12 text-base font-bold shadow-lg shadow-primary/20"
-        >
-          <Save className="w-5 h-5 mr-2" /> Simpan Data
+        <Button onClick={handleSave} disabled={!isComplete} className="h-12 w-full text-base font-bold">
+          <Check className="mr-2 h-5 w-5" /> Simpan dompet
         </Button>
       }
     >
-      <div className="space-y-4 pb-safe">
+      <div className="space-y-5 pb-safe">
         <ProviderPickerGrid
           selectedProvider={provider}
           onChange={(val) => {
@@ -110,50 +109,61 @@ export const AddPaymentMethodBottomSheet = ({
           }}
         />
 
-        {provider === "BankTransfer" && (
-          <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2">
-            <label className="text-sm font-semibold">Nama Bank</label>
-            <Input
-              placeholder="Contoh: BCA, Mandiri, BRI"
-              value={bankName}
-              onChange={(e) => setBankName(e.target.value)}
-            />
-          </div>
+        {!provider && (
+          <p className="px-1 text-xs text-muted-foreground">Pilih bank atau e-wallet dulu, lalu isi datanya.</p>
         )}
 
         {provider && (
-          <>
-            <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2">
-              <label className="text-sm font-semibold">
-                {isBank
-                  ? "Nama Pemilik Rekening"
-                  : "Nama Pemilik Akun"}
+          <div className="space-y-4 border-t border-slate-100 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
+            {provider === "BankTransfer" && (
+              <div className="space-y-2">
+                <label htmlFor="wallet-bank" className="px-1 text-sm font-bold">Nama bank</label>
+                <Input
+                  id="wallet-bank"
+                  placeholder="Contoh: BCA, Mandiri, BRI"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  autoComplete="off"
+                  enterKeyHint="next"
+                />
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label htmlFor="wallet-name" className="px-1 text-sm font-bold">
+                {isBank ? "Nama pemilik rekening" : "Nama pemilik akun"}
               </label>
               <Input
-                placeholder="Nama lengkap sesuai akun"
+                id="wallet-name"
+                placeholder="Sesuai nama di akun"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                enterKeyHint="next"
               />
             </div>
 
-            <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2">
-              <label className="text-sm font-semibold">
-                {isBank
-                  ? "Nomor Rekening"
-                  : "Nomor HP"}
+            <div className="space-y-2">
+              <label htmlFor="wallet-number" className="px-1 text-sm font-bold">
+                {isBank ? "Nomor rekening" : "Nomor HP"}
               </label>
               <Input
-                placeholder={
-                  isBank
-                    ? "Contoh: 1234567890"
-                    : "Contoh: 08123456789"
-                }
-                type="number"
+                id="wallet-number"
+                // Text + numeric keypad, not type="number": keeps the leading 0 of phone numbers
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                enterKeyHint="done"
+                placeholder={isBank ? "Contoh: 1234567890" : "Contoh: 08123456789"}
                 value={details}
-                onChange={(e) => setDetails(e.target.value)}
+                onChange={(e) => setDetails(e.target.value.replace(/[^0-9]/g, ""))}
+                className="font-semibold tracking-wide tabular-nums"
               />
+              <p className="px-1 text-xs text-muted-foreground">
+                Cek lagi nomornya, teman bakal transfer ke sini.
+              </p>
             </div>
-          </>
+          </div>
         )}
       </div>
     </BottomSheet>

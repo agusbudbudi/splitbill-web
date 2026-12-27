@@ -3,7 +3,7 @@
 import React, { useImperativeHandle, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
-import { Card, CardContent } from "@/components/ui/Card";
+import { FLAT_GAP, SectionCard, useFlatSections } from "@/components/ui/SectionCard";
 import { formatToIDR, cn, getFriendAvatarUrl } from "@/lib/utils";
 import {
   ReceiptText,
@@ -79,6 +79,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
     const store = useSplitBillStore();
     const { paymentMethods: storePaymentMethods } = useWalletStore();
     const { isAuthenticated } = useAuthStore();
+    const flat = useFlatSections();
     const [showAuthModal, setShowAuthModal] = useState(false);
 
     // Use props if provided, otherwise fall back to store
@@ -359,8 +360,8 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
     };
 
     return (
-      <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700">
-        <Card className="shadow-md overflow-hidden relative">
+      <div className={cn("space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700", flat && FLAT_GAP)}>
+        <SectionCard className="shadow-md overflow-hidden relative">
           {!isAuthenticated && !isPublic && !billData && (
             <SecureDraftBanner
               onLoginClick={onLoginClick ?? (() => setShowAuthModal(true))}
@@ -502,11 +503,11 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
               </div>
             )}
           </div>
-        </Card>
+        </SectionCard>
 
         {/* Payment Methods Card */}
         {selectedMethods.length > 0 && (
-          <Card className="p-3 shadow-md overflow-hidden relative">
+          <SectionCard className="p-3 shadow-md overflow-hidden relative">
             <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />
             <div className="space-y-3 relative z-10">
               <h3 className="font-bold text-xs text-foreground/70 uppercase px-1">
@@ -564,11 +565,11 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
                 })}
               </div>
             </div>
-          </Card>
+          </SectionCard>
         )}
 
         {/* Detailed Expenses & Costs Card */}
-        <Card className="p-3 shadow-md overflow-hidden relative">
+        <SectionCard className="p-3 shadow-md overflow-hidden relative">
           <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />
           <div className="space-y-4 relative z-10">
             {/* Person Breakdown */}
@@ -736,11 +737,11 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
               </div>
             </div>
           </div>
-        </Card>
+        </SectionCard>
 
         {/* Expenses Detail Card */}
         {((expenses && expenses.length > 0) || (additionalExpenses && additionalExpenses.length > 0)) && (
-          <Card className="p-3 shadow-md overflow-hidden relative">
+          <SectionCard className="p-3 shadow-md overflow-hidden relative">
             <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />
             <div className="space-y-4 relative z-10">
               {/* Item Pengeluaran */}
@@ -822,17 +823,17 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
                 </div>
               )}
             </div>
-          </Card>
+          </SectionCard>
         )}
 
         {/* Uploaded Struk Card */}
         {receiptImages.length > 0 && (
-          <Card className="p-3 shadow-md overflow-hidden relative">
+          <SectionCard className="p-3 shadow-md overflow-hidden relative">
             <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />
             <div className="relative z-10">
               <UploadedStrukSection images={receiptImages} />
             </div>
-          </Card>
+          </SectionCard>
         )}
 
         {/* Action Buttons (Share/Download/Monitor) */}

@@ -3,18 +3,25 @@
 import { CheckSquare, PenLine, ReceiptText, Users, Users2 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { StepperV2 } from "@/components/splitbill/StepperV2";
-import { Card, CardContent } from "@/components/ui/Card";
+import { CardContent } from "@/components/ui/Card";
+import {
+  FLAT_BACKDROP,
+  FLAT_BLOCK,
+  FLAT_GAP,
+  FlatSectionsProvider,
+  SectionCard,
+} from "@/components/ui/SectionCard";
 import { Input } from "@/components/ui/Input";
-import { getFriendAvatarUrl } from "@/lib/utils";
+import { cn, getFriendAvatarUrl } from "@/lib/utils";
 
 // Same defaults as ParticipantsFormCard
 const SUGGESTIONS = ["Gua", "Temen 1", "Temen 2"];
 
 const steps = [
-  { id: 1, label: "Input Teman", icon: Users },
-  { id: 2, label: "Input Bill", icon: ReceiptText },
-  { id: 3, label: "Input Detail", icon: PenLine },
-  { id: 4, label: "Hasil Beres", icon: CheckSquare },
+  { id: 1, label: "Teman", icon: Users },
+  { id: 2, label: "Item", icon: ReceiptText },
+  { id: 3, label: "Detail", icon: PenLine },
+  { id: 4, label: "Hasil", icon: CheckSquare },
 ];
 
 /**
@@ -27,24 +34,20 @@ const steps = [
 export function SplitBillShell() {
   return (
     <div className="min-h-screen bg-background flex flex-col items-center relative">
-      <Header title="Split Bill" showBackButton sticky className="rounded-b-none shadow-none" />
+      <Header title="Siapa aja nih?" showBackButton sticky className="rounded-b-none shadow-none" />
 
-      <div className="relative w-full max-w-[600px] flex-1 flex flex-col">
+      <div className={cn("relative w-full max-w-[600px] flex-1 flex flex-col", FLAT_BACKDROP)}>
         <div className="relative z-20">
           <StepperV2 steps={steps} currentStep={1} />
         </div>
 
-        <main className="relative z-10 w-full px-4 pt-4 pb-8 space-y-8">
+        <main className="relative z-10 w-full px-4 pt-4 max-sm:pt-0 pb-8 space-y-8">
+          <FlatSectionsProvider>
           <div>
-            <div className="flex flex-col items-start text-left gap-1 mb-3">
-              <h2 className="text-lg font-bold text-foreground">Siapa aja nih?</h2>
-              <p className="text-muted-foreground text-xs max-w-[360px]">
-                Tambahkan minimal 2 teman untuk mulai split bill.
-              </p>
-            </div>
+            <h2 className="sr-only">Siapa aja nih?</h2>
 
-            <div className="space-y-6">
-              <Card className="shadow-md">
+            <div className={cn("space-y-6", FLAT_GAP)}>
+              <SectionCard className="shadow-md">
                 <CardContent className="p-4 space-y-4">
                   <div className="space-y-3">
                     <p className="text-sm font-bold text-foreground px-1">Tambah Teman</p>
@@ -78,9 +81,9 @@ export function SplitBillShell() {
                     ))}
                   </div>
                 </CardContent>
-              </Card>
+              </SectionCard>
 
-              <div className="space-y-4">
+              <div className={cn("space-y-4", FLAT_BLOCK)}>
                 <div className="flex items-center justify-between px-1">
                   <p className="text-sm font-bold text-foreground">Peserta Split Bill</p>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary/10 text-primary">
@@ -95,11 +98,12 @@ export function SplitBillShell() {
               </div>
             </div>
           </div>
+          </FlatSectionsProvider>
         </main>
       </div>
 
       <div className="sticky bottom-0 w-full z-50 flex justify-center mt-auto">
-        <div className="w-full max-w-[600px] bg-background px-4 pb-4 pb-safe">
+        <div className="w-full max-w-[600px] bg-background px-4 pb-4 pb-safe max-sm:bg-white max-sm:pt-3 max-sm:border-t max-sm:border-slate-200/70">
           <div className="w-full h-14 rounded-sm bg-primary/10 text-primary text-lg font-bold flex items-center justify-center opacity-80">
             Tambah 2 Orang Lagi
           </div>

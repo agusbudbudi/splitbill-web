@@ -2,6 +2,7 @@
 
 import React from "react";
 import { cn, getFriendAvatarUrl } from "@/lib/utils";
+import { haptic } from "@/lib/utils/haptics";
 
 interface PersonChipProps {
   name: string;
@@ -19,10 +20,14 @@ const SELECTED_STYLES = {
 export const PersonChip = ({ name, selected, onClick, variant = "who" }: PersonChipProps) => (
   <button
     type="button"
-    onClick={() => onClick(name)}
+    onClick={() => {
+      haptic();
+      onClick(name);
+    }}
+    aria-pressed={selected}
     title={name}
     className={cn(
-      "flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-1 border transition-all cursor-pointer text-[10px] font-bold",
+      "flex items-center gap-1.5 rounded-full pl-1 pr-3 py-1 min-h-8 border transition-all active:scale-95 cursor-pointer text-xs font-bold",
       selected
         ? SELECTED_STYLES[variant]
         : "bg-muted/30 border-muted text-muted-foreground hover:bg-muted/60",
@@ -32,10 +37,10 @@ export const PersonChip = ({ name, selected, onClick, variant = "who" }: PersonC
       src={getFriendAvatarUrl(name)}
       alt={name}
       className={cn(
-        "w-5 h-5 rounded-full transition-transform duration-200",
+        "w-6 h-6 rounded-full transition-transform duration-200",
         selected ? "scale-105" : "opacity-60",
       )}
     />
-    <span className="truncate max-w-[60px]">{name}</span>
+    <span className="truncate max-w-[72px]">{name}</span>
   </button>
 );

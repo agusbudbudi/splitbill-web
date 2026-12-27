@@ -6,6 +6,8 @@ import { ChevronDown, ChevronUp, Info, Check, Search, Plus } from "lucide-react"
 import { useFriendStore } from "@/lib/stores/friendStore";
 import { cn, getFriendAvatarUrl } from "@/lib/utils";
 import { Input } from "@/components/ui/Input";
+import { useFlatSections } from "@/components/ui/SectionCard";
+import { FriendsMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface SavedBestiesSelectionProps {
   selectedNames: string[];
@@ -20,6 +22,7 @@ export const SavedBestiesSelection = ({
 }: SavedBestiesSelectionProps) => {
   const { friends, groups, getFriendsInGroup } = useFriendStore();
 
+  const flat = useFlatSections();
   const [isSavedExpanded, setIsSavedExpanded] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [search, setSearch] = useState("");
@@ -72,6 +75,7 @@ export const SavedBestiesSelection = ({
       className={cn(
         "rounded-sm border bg-white transition-all overflow-hidden",
         isSavedExpanded ? "border-primary/20" : "border-primary/10",
+        flat && "max-sm:-mx-4 max-sm:rounded-none max-sm:border-0",
       )}
     >
       <button
@@ -80,16 +84,10 @@ export const SavedBestiesSelection = ({
         className="w-full flex items-center justify-between p-4 transition-all active:scale-[0.99] cursor-pointer hover:bg-primary/5"
       >
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0">
-            <img
-              src="/img/icon-besties.png"
-              alt="Add Bestie"
-              className="w-full h-full object-contain"
-            />
-          </div>
+          <FriendsMiniIcon className="h-9 w-9" hue="blue" />
           <div className="text-left">
             <p className="text-sm font-bold">Teman Tersimpan</p>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {friends.length} Teman & {groupsWithMembers.length} Circle
             </p>
           </div>
@@ -113,8 +111,7 @@ export const SavedBestiesSelection = ({
             <div className="flex items-center gap-2 px-1">
               <Info className="w-3.5 h-3.5 text-primary/60 shrink-0" />
               <p className="text-[11px] text-muted-foreground">
-                Klik <span className="text-primary font-semibold">Circle Gua</span> atau tombol{" "}
-                <span className="text-primary font-semibold">Tambah</span> buat langsung ajak mereka!
+                Tap circle atau nama teman buat langsung ikutkan ke split bill.
               </p>
             </div>
 
@@ -184,7 +181,7 @@ export const SavedBestiesSelection = ({
             {friends.length > 0 && (
               <div className="space-y-3">
                 <label className="text-xs font-bold text-foreground/50 block px-1">
-                  Teman Tersimpan ✨
+                  Teman tersimpan
                 </label>
 
                 <div className="relative">
@@ -211,32 +208,32 @@ export const SavedBestiesSelection = ({
                           key={friend.id}
                           type="button"
                           onClick={() => onToggleFriend(friend.name, friend.id)}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 bg-white hover:bg-primary/5 transition-all cursor-pointer"
+                          aria-pressed={isSelected}
+                          aria-label={isSelected ? `Batal ikutkan ${friend.name}` : `Tambah ${friend.name}`}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 bg-white hover:bg-primary/5 active:bg-primary/10 transition-colors cursor-pointer"
                         >
                           <img
                             src={getFriendAvatarUrl(friend.name)}
                             alt={friend.name}
-                            className="w-9 h-9 rounded-full bg-white shrink-0"
+                            className="w-10 h-10 rounded-full bg-white shrink-0"
                           />
-                          <span className="flex-1 text-left text-xs font-bold text-foreground truncate">
+                          <span className="flex-1 text-left text-sm font-bold text-foreground truncate">
                             {friend.name}
                           </span>
+                          {/* Contact-picker style: outlined + to add, solid tick once in (tap again to remove) */}
                           <span
+                            aria-hidden
                             className={cn(
-                              "flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 transition-all",
+                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors",
                               isSelected
-                                ? "bg-primary/10 text-primary"
-                                : "bg-primary text-white",
+                                ? "border-primary bg-primary text-white animate-in zoom-in-75 duration-150"
+                                : "border-primary/40 text-primary",
                             )}
                           >
                             {isSelected ? (
-                              <>
-                                <Check className="w-3 h-3 stroke-[3]" /> Ditambahkan
-                              </>
+                              <Check className="h-4 w-4" strokeWidth={3} />
                             ) : (
-                              <>
-                                <Plus className="w-3 h-3 stroke-[3]" /> Tambah
-                              </>
+                              <Plus className="h-4 w-4" strokeWidth={2.5} />
                             )}
                           </span>
                         </button>
@@ -249,7 +246,7 @@ export const SavedBestiesSelection = ({
                   <button
                     type="button"
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="flex items-center gap-1 text-[10px] font-bold text-primary cursor-pointer hover:underline underline-offset-2 transition-all px-1"
+                    className="flex h-8 items-center gap-1 text-xs font-bold text-primary cursor-pointer hover:underline underline-offset-2 transition-all px-1"
                   >
                     {isExpanded ? (
                       <>

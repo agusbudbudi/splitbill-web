@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
+import { ScanAiMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 
@@ -30,45 +31,30 @@ export const AIScanPromoBanner = ({
   return (
     <div
       className={cn(
-        "relative animate-in fade-in slide-in-from-top-2 duration-300",
+        "flex items-center gap-3 rounded-sm bg-primary/5 py-2.5 pl-3 pr-2 animate-in fade-in slide-in-from-top-1 duration-300",
         className,
       )}
     >
-      {/* Arrow notch pointing UP toward the AI Scan tab (left ~22% of width) */}
-      <div
-        className="absolute -top-[7px] left-[22%] -translate-x-1/2 w-0 h-0"
-        style={{
-          borderLeft: "7px solid transparent",
-          borderRight: "7px solid transparent",
-          borderBottom: "7px solid var(--primary)",
-        }}
-      />
-
-      {/* Banner body - Simple 1-line text bar with blue primary gradient */}
-      <div className="relative rounded-[8px] bg-gradient-to-r from-primary to-primary/80 shadow-md shadow-primary/10 text-white">
-        <div className="flex items-center justify-between px-3 py-1.5 gap-2">
-          <div className="flex items-center min-w-0 text-[11px] font-semibold">
-            <span className="truncate">
-              Biar cepet, yuk{" "}
-              <button
-                onClick={handleCTA}
-                className="font-black text-yellow-300 underline decoration-yellow-300/60 underline-offset-2 hover:text-yellow-200 cursor-pointer"
-              >
-                Login & SCAN Struk pakai AI
-              </button>{" "}
-              di sini!
-            </span>
-          </div>
-
-          <button
-            onClick={onDismiss}
-            className="w-5 h-5 rounded-full hover:bg-white/10 flex items-center justify-center shrink-0 transition-colors cursor-pointer text-white/80 hover:text-white"
-            aria-label="Tutup banner"
-          >
-            <X className="w-3 h-3" />
-          </button>
-        </div>
+      <ScanAiMiniIcon className="h-8 w-8" hue="violet" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold leading-snug text-foreground">Lebih cepat pakai Scan AI</p>
+        <p className="text-xs leading-snug text-muted-foreground">Foto struk, item langsung terisi. Login gratis.</p>
       </div>
+      <button
+        type="button"
+        onClick={handleCTA}
+        className="h-8 shrink-0 rounded-full bg-primary px-3 text-xs font-bold text-white cursor-pointer active:scale-95 transition-transform"
+      >
+        Login
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Tutup banner"
+        className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-primary/10 cursor-pointer after:absolute after:-inset-1 after:content-['']"
+      >
+        <X className="h-4 w-4" />
+      </button>
     </div>
   );
 };

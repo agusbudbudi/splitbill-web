@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, ChevronRight, ChevronLeft, Sparkles, Rocket } from "lucide-react";
+import { X, ChevronRight, ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 
@@ -12,6 +12,8 @@ export interface TutorialStep {
   title: string;
   content: string;
   position: "top" | "bottom" | "center";
+  /** Custom icon shown beside the title (e.g. a SplitBill mini icon) */
+  icon?: React.ComponentType<{ className?: string }>;
 }
 
 interface TutorialOverlayProps {
@@ -91,6 +93,15 @@ export const TutorialOverlay = ({
     };
   }, [isOpen, scrollToTarget, recalculateSpotlight]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   const handleNext = () => {
     if (currentStepIndex < steps.length - 1) {
       const nextIndex = currentStepIndex + 1;
@@ -113,16 +124,31 @@ export const TutorialOverlay = ({
   // already saw it once; the parent owns isOpen.
   if (!isOpen) return null;
 
+  const CARD_WIDTH = 320;
+  const isLast = currentStepIndex === steps.length - 1;
+  const StepIcon = currentStep?.icon;
+  const cardLeft = spotlightRect
+    ? Math.max(16, Math.min(spotlightRect.left, window.innerWidth - CARD_WIDTH - 16))
+    : 0;
+  // Caret points at the middle of the highlighted element
+  const caretLeft = spotlightRect
+    ? Math.max(20, Math.min(spotlightRect.left + spotlightRect.width / 2 - cardLeft, CARD_WIDTH - 20))
+    : 0;
+
   return (
-    <div className="fixed inset-0 z-[200] pointer-events-none">
-      {/* Dimmed Overlay with Spotlight Hole */}
-      <div className={cn(
-        "absolute inset-0 pointer-events-auto transition-colors duration-500",
-        !spotlightRect ? "bg-black/60" : "bg-transparent"
-      )}>
+    <div className="fixed inset-0 z-[200] pointer-events-none" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+      {/* Dim with a spotlight hole around the target */}
+      <div
+        className={cn(
+          "absolute inset-0 pointer-events-auto transition-colors duration-500",
+          !spotlightRect ? "bg-black/60" : "bg-transparent",
+        )}
+        onClick={onClose}
+      >
         {spotlightRect && (
           <div
-            className="absolute bg-transparent shadow-[0_0_0_9999px_rgba(0,0,0,0.6)] rounded-md transition-all duration-500 ease-in-out"
+            // Square on mobile, matching the full-bleed sections it highlights
+            className="absolute rounded-none sm:rounded-xl bg-transparent shadow-[0_0_0_9999px_rgba(15,23,42,0.62)] ring-2 ring-white/80 transition-all duration-500 ease-in-out"
             style={{
               top: spotlightRect.top,
               left: spotlightRect.left,
@@ -133,75 +159,83 @@ export const TutorialOverlay = ({
         )}
       </div>
 
-      {/* Content Container */}
-      <div className="relative h-full w-full flex flex-col items-center justify-center p-6">
+      <div className="relative flex h-full w-full flex-col items-center justify-center p-6">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentStep?.id}
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: -20 }}
+            initial={{ opacity: 0, y: currentStep?.position === "top" ? -8 : 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             className={cn(
-              "absolute pointer-events-auto w-full max-w-[280px] bg-white rounded-md p-4 shadow-2xl flex flex-col gap-2 border border-white/20",
-              !spotlightRect && "static",
-              spotlightRect && currentStep.position === "bottom" && "top-[calc(var(--top)+var(--height)+20px)]",
-              spotlightRect && currentStep.position === "top" && "bottom-[calc(100%-var(--top)+20px)]"
+              "pointer-events-auto flex w-full flex-col rounded-xl bg-white p-4",
+              spotlightRect ? "absolute" : "static",
             )}
-            style={spotlightRect ? {
-              position: 'absolute',
-              top: currentStep.position === "bottom" ? spotlightRect.top + spotlightRect.height + 8 : undefined,
-              bottom: currentStep.position === "top" ? (window.innerHeight - spotlightRect.top) + 8 : undefined,
-              left: Math.max(16, Math.min(spotlightRect.left, window.innerWidth - 296)), // 280px width + padding
-              '--top': `${spotlightRect.top}px`,
-              '--height': `${spotlightRect.height}px`
-            } as any : undefined}
+            style={{
+              maxWidth: CARD_WIDTH,
+              ...(spotlightRect
+                ? {
+                    top: currentStep.position === "bottom" ? spotlightRect.top + spotlightRect.height + 14 : undefined,
+                    bottom: currentStep.position === "top" ? window.innerHeight - spotlightRect.top + 14 : undefined,
+                    left: cardLeft,
+                  }
+                : {}),
+            }}
           >
-            <div className="flex items-center gap-2 mb-0.5">
-              <div className="p-1.5 bg-primary/10 rounded-lg">
-                <Sparkles className="w-4 h-4 text-primary" />
+            {/* Caret toward the target */}
+            {spotlightRect && currentStep.position !== "center" && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute h-3 w-3 rotate-45 bg-white",
+                  currentStep.position === "bottom" ? "-top-1.5" : "-bottom-1.5",
+                )}
+                style={{ left: caretLeft - 6 }}
+              />
+            )}
+
+            <div className="flex items-start gap-3 pr-8">
+              {StepIcon && <StepIcon className="h-9 w-9" />}
+              <div className="min-w-0">
+                <h3 id="tutorial-title" className="text-base font-bold leading-snug text-foreground">
+                  {currentStep?.title}
+                </h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{currentStep?.content}</p>
               </div>
-              <h3 className="font-bold text-foreground text-sm text-base">{currentStep?.title}</h3>
             </div>
 
-            <p className="text-[12px] text-muted-foreground leading-relaxed pr-2">
-              {currentStep?.content}
-            </p>
-
-            {/* Dots removed for compactness */}
-
-            <div className="flex items-center gap-2 mt-2">
+            <div className="mt-4 flex items-center gap-2">
+              {steps.length > 1 && (
+                <span className="mr-auto text-xs font-semibold text-muted-foreground tabular-nums">
+                  {currentStepIndex + 1}/{steps.length}
+                </span>
+              )}
               {currentStepIndex > 0 && (
-                <Button
-                  variant="outline"
-                  onClick={handleBack}
-                  className="flex-1 rounded-sm h-10 text-xs"
-                >
-                  <ChevronLeft className="w-3 h-3 mr-1" /> Balik
+                <Button variant="outline" onClick={handleBack} className="h-10 border-slate-200 px-3 text-sm font-semibold">
+                  <ChevronLeft className="mr-1 h-4 w-4" /> Balik
                 </Button>
               )}
               <Button
                 onClick={handleNext}
-                className="flex-2 rounded-xs h-10 font-bold text-xs"
+                className={cn("h-10 px-4 text-sm font-bold", steps.length === 1 && "w-full")}
               >
-                {currentStepIndex === steps.length - 1 ? (
-                  <>Mulai! <Rocket className="w-3 h-3 ml-1" /></>
+                {isLast ? (
+                  "Oke, ngerti"
                 ) : (
-                  <div className="flex items-center justify-between w-full px-1">
-                    <span>Lanjut</span>
-                    <div className="flex items-center gap-1.5 opacity-60">
-                      <span className="text-[9px] font-black">{currentStepIndex + 1}/{steps.length}</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </div>
-                  </div>
+                  <>
+                    Lanjut <ChevronRight className="ml-1 h-4 w-4" />
+                  </>
                 )}
               </Button>
             </div>
 
             <button
+              type="button"
               onClick={onClose}
-              className="absolute top-4 right-4 p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              aria-label="Tutup panduan"
+              className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-slate-100 hover:text-foreground cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="h-4 w-4" />
             </button>
           </motion.div>
         </AnimatePresence>

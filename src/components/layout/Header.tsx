@@ -9,6 +9,7 @@ import { cn, getAvatarUrl, isNativeAppWebView } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useRouter } from "next/navigation";
 import { useUIStore } from "@/lib/stores/uiStore";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface HeaderProps {
   title?: string;
@@ -117,14 +118,17 @@ export const Header = ({
 
               <div
                 className={cn(
-                  "flex-1 flex flex-col",
+                  "flex-1 min-w-0 flex flex-col",
                   alignTitle === "center"
                     ? "items-center text-center"
                     : "items-start text-left",
                 )}
               >
                 {title && (
-                  <span className="font-bold text-lg lg:text-xl tracking-tight leading-tight">
+                  <span
+                    key={title}
+                    className="max-w-full truncate font-bold text-lg lg:text-xl tracking-tight leading-tight animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
+                  >
                     {title}
                   </span>
                 )}
@@ -180,13 +184,7 @@ export const Header = ({
                     </div>
                     {user?.subscriptionStatus === "active" && (
                       <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow-sm border border-slate-100 z-10 p-[1px]">
-                        <Image
-                          src="/img/icon-vip.png"
-                          alt="VIP"
-                          width={14}
-                          height={14}
-                          className="w-full h-full object-contain"
-                        />
+                        <VipMiniIcon className="w-full h-full" title="VIP" />
                       </div>
                     )}
                   </Link>

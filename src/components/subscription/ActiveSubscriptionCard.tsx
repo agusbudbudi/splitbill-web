@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { Calendar } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import type { User } from "@/lib/api/auth";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface ActiveSubscriptionCardProps {
   user: User;
@@ -22,13 +22,7 @@ export function ActiveSubscriptionCard({ user }: ActiveSubscriptionCardProps) {
         <div className="relative flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             <div className="w-14 h-14 relative shrink-0">
-              <Image
-                src="/img/icon-vip.png"
-                alt="VIP"
-                fill
-                sizes="56px"
-                className="object-contain"
-              />
+              <VipMiniIcon className="w-full h-full" title="VIP" />
             </div>
             <div>
               <h3 className="text-[10px] font-bold text-white/70 uppercase tracking-[0.2em] mb-2 leading-none">

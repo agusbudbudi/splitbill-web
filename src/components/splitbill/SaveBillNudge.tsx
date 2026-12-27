@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Card, CardContent } from "@/components/ui/Card";
+import { CardContent } from "@/components/ui/Card";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { Button } from "@/components/ui/Button";
 import { CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,7 @@ export const SaveBillNudge = ({ onSave, className }: SaveBillNudgeProps) => {
   };
 
   return (
-    <Card
+    <SectionCard
       className={cn(
         "shadow-soft bg-white overflow-hidden",
         className,
@@ -81,6 +82,6 @@ export const SaveBillNudge = ({ onSave, className }: SaveBillNudgeProps) => {
           Simpan & Share
         </Button>
       </CardContent>
-    </Card>
+    </SectionCard>
   );
 };

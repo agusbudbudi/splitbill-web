@@ -241,10 +241,11 @@
   }
 }
 
-/* In PWA standalone mode, footer doesn't need safe area padding */
+/* In PWA standalone mode the browser toolbar is gone, so only the home
+   indicator inset matters (iOS); Android reports 0 and keeps 1.25rem. */
 @media (display-mode: standalone) {
   .pb-safe {
-    padding-bottom: 1.25rem;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
 }
 
@@ -308,6 +309,39 @@ body {
 
 .animate-shimmer {
   animation: shimmer 2s infinite;
+}
+
+/* Testimonials auto-slider: the track holds the list twice, so shifting it by
+   half loops seamlessly. Pauses on hover/focus; reduced motion gets a plain
+   swipeable row with the duplicate hidden. */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  animation: marquee var(--marquee-duration, 40s) linear infinite;
+}
+
+.marquee-viewport:hover .marquee-track,
+.marquee-viewport:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-viewport {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .marquee-track {
+    animation: none;
+  }
+
+  .marquee-clone {
+    display: none;
+  }
 }
 
 /* Scroll reveal for landing sections. Pure CSS (scroll-driven), so content is

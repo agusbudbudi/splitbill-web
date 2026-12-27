@@ -1,22 +1,14 @@
 import React from "react";
-import Image from "next/image";
+import { ScanAiMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
+/** "Why Scan AI" note shown under the scan quota cards. */
 export const AIScanBenefits = () => (
-  <div className="flex gap-3 items-start p-4 bg-primary/5 rounded-sm transition-all hover:bg-primary/[0.07] mt-4">
-    <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0">
-      <Image
-        src="/img/icon-ai-info.png"
-        alt="AI Scan"
-        width={40}
-        height={40}
-        className="w-full h-full object-contain rounded-full"
-      />
-    </div>
-    <div>
-      <p className="text-sm font-bold text-primary">Kelebihan Scan AI</p>
-      <p className="text-[11px] leading-relaxed mt-0.5 text-muted-foreground font-medium">
-        Otomatis deteksi item, harga, dan pajak tanpa perlu ketik manual
-        satu-satu. Hemat waktu & tenaga! ⚡
+  <div className="flex items-start gap-3 rounded-sm bg-primary/5 p-4">
+    <ScanAiMiniIcon className="h-10 w-10" hue="violet" />
+    <div className="min-w-0">
+      <p className="text-sm font-bold text-foreground">Kelebihan Scan AI</p>
+      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+        Item, harga, sampai pajak langsung terbaca dari foto struk. Gak perlu ketik satu-satu.
       </p>
     </div>
   </div>

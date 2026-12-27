@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Star, ArrowLeft, ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
+import { Star, ChevronDown, ChevronUp } from "lucide-react";
 import { useReview, Review } from "@/hooks/useReview";
 import type { LandingHeader } from "@/lib/landing/types";
 import { DEFAULT_LANDING_CONTENT } from "@/lib/landing/defaults";
@@ -39,6 +39,33 @@ const SkeletonCard = () => (
   </div>
 );
 
+const dicebearUrl = (name: string) =>
+  `https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=${encodeURIComponent(name)}`;
+
+// Reviewer's own profile photo (Google), falling back to a DiceBear avatar when
+// there is none or it fails to load.
+const ReviewerAvatar = ({ name, avatarUrl }: { name: string; avatarUrl?: string | null }) => {
+  const [failed, setFailed] = useState(false);
+  const usePhoto = !!avatarUrl && !failed;
+
+  return (
+    <img
+      src={usePhoto ? avatarUrl : dicebearUrl(name)}
+      alt={name}
+      width={40}
+      height={40}
+      // Far below the fold: lazy keeps React from emitting a <head>
+      // preload per avatar that would compete with the hero LCP image
+      loading="lazy"
+      decoding="async"
+      // Google photo URLs can reject requests that carry a Referer
+      referrerPolicy="no-referrer"
+      onError={usePhoto ? () => setFailed(true) : undefined}
+      className="w-full h-full object-cover"
+    />
+  );
+};
+
 // Individual Testimonial Card with Expand functionality (small toggle on the right)
 const TestimonialCard = ({ review }: { review: Review }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -46,7 +73,7 @@ const TestimonialCard = ({ review }: { review: Review }) => {
 
   return (
     <motion.div
-      className="flex-shrink-0 w-[290px] sm:w-[360px] snap-start h-full"
+      className="flex-shrink-0 w-[290px] sm:w-[360px] h-full"
       whileHover={{ y: -6, transition: { duration: 0.2 } }}
     >
       <div className="h-full bg-white rounded-md p-6 border border-slate-100/80 shadow-[0_4px_20px_-4px_rgba(71,159,234,0.08)] hover:shadow-[0_12px_30px_-6px_rgba(71,159,234,0.15)] hover:border-primary/20 transition-all duration-300 flex flex-col justify-between cursor-pointer">
@@ -99,17 +126,7 @@ const TestimonialCard = ({ review }: { review: Review }) => {
         {/* User Info */}
         <div className={`flex items-center gap-3 border-t border-slate-50 pt-4 ${isExpanded ? "mt-6" : "mt-4"}`}>
           <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 shrink-0">
-            <img
-              src={`https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=${encodeURIComponent(review.name || "Anonim")}`}
-              alt={review.name || "Anonim"}
-              width={40}
-              height={40}
-              // Far below the fold: lazy keeps React from emitting a <head>
-              // preload per avatar that would compete with the hero LCP image
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover"
-            />
+            <ReviewerAvatar name={review.name || "Anonim"} avatarUrl={review.avatarUrl} />
           </div>
           <div>
             <p className="text-sm font-black text-slate-800 leading-none mb-1">
@@ -181,7 +198,6 @@ export const TestimonialsSection = ({
   const hasInitial = !!initialReviews && initialReviews.length > 0;
   const [reviews, setReviews] = useState<Review[]>(initialReviews ?? []);
   const [isLoading, setIsLoading] = useState(!hasInitial);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (hasInitial) return;
@@ -200,16 +216,8 @@ export const TestimonialsSection = ({
     fetchReviews();
   }, [getReviews, hasInitial]);
 
-  const scroll = (direction: "left" | "right") => {
-    if (scrollRef.current) {
-      const { scrollLeft, clientWidth } = scrollRef.current;
-      const scrollTo = direction === "left" ? scrollLeft - clientWidth : scrollLeft + clientWidth;
-      scrollRef.current.scrollTo({ left: scrollTo, behavior: "smooth" });
-    }
-  };
-
   return (
-    <section id="testimoni" data-landing-section="testimonials" className={`py-16 ${styles.section} relative overflow-hidden group`}>
+    <section id="testimoni" data-landing-section="testimonials" className={`py-16 ${styles.section} relative overflow-hidden`}>
       {/* Decorative blurry gradients */}
       {styles.glow && (
         <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] ${styles.glow} rounded-full blur-3xl pointer-events-none`} />
@@ -237,46 +245,37 @@ export const TestimonialsSection = ({
           </p>
         </div>
 
-        {/* Slider Container */}
-        <div className="relative">
-          {/* Navigation Buttons - Desktop Only */}
-          {!isLoading && reviews.length > 0 && (
-            <div className="hidden lg:block">
-              <button
-                onClick={() => scroll("left")}
-                className="absolute -left-6 top-[40%] -translate-y-1/2 z-30 w-12 h-12 rounded-full bg-white shadow-[0_4px_20px_-4px_rgba(71,159,234,0.15)] border border-slate-100 flex items-center justify-center text-slate-600 hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 opacity-0 group-hover:opacity-100 -translate-x-4 group-hover:translate-x-0 cursor-pointer"
-                aria-label="Previous testimonials"
+        {/* Auto-sliding loop: cards scroll continuously, pause on hover */}
+        <div className="relative -mx-4 sm:-mx-8 overflow-hidden">
+          {/* Edge fades — the leftmost/rightmost cards dissolve into the background */}
+          <div className={`absolute inset-y-0 left-0 w-10 sm:w-24 bg-gradient-to-r ${styles.fade} to-transparent pointer-events-none z-20`} />
+          <div className={`absolute inset-y-0 right-0 w-10 sm:w-24 bg-gradient-to-l ${styles.fade} to-transparent pointer-events-none z-20`} />
+          {isLoading ? (
+            <div className="flex gap-4 sm:gap-6 overflow-hidden px-4 sm:px-8 pt-2 pb-4">
+              {[0, 1, 2, 3, 4, 5].map((i) => <SkeletonCard key={i} />)}
+            </div>
+          ) : reviews.length === 0 ? null : (
+            <div className="marquee-viewport scrollbar-hide pt-2 pb-4">
+              <div
+                className="marquee-track flex w-max"
+                // ~6s per card keeps the pace the same however many reviews there are
+                style={{ "--marquee-duration": `${Math.max(reviews.length, 4) * 6}s` } as React.CSSProperties}
               >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => scroll("right")}
-                className="absolute -right-6 top-[40%] -translate-y-1/2 z-30 w-12 h-12 rounded-full bg-white shadow-[0_4px_20px_-4px_rgba(71,159,234,0.15)] border border-slate-100 flex items-center justify-center text-slate-600 hover:bg-primary hover:text-white hover:border-primary transition-all duration-300 opacity-0 group-hover:opacity-100 translate-x-4 group-hover:translate-x-0 cursor-pointer"
-                aria-label="Next testimonials"
-              >
-                <ArrowRight className="w-5 h-5" />
-              </button>
+                {[0, 1].map((copy) => (
+                  <div
+                    key={copy}
+                    className={`flex items-stretch gap-4 sm:gap-6 pr-4 sm:pr-6 ${copy === 1 ? "marquee-clone" : ""}`}
+                    aria-hidden={copy === 1 || undefined}
+                    inert={copy === 1 || undefined}
+                  >
+                    {reviews.map((review, index) => (
+                      <TestimonialCard key={review.id || `testimonial-${index}`} review={review} />
+                    ))}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
-
-          {/* Horizontal Slider Area */}
-          <div className="relative -mx-4 sm:-mx-8 overflow-hidden">
-            {/* Edge fades — the leftmost/rightmost cards dissolve into the background */}
-            <div className={`absolute inset-y-0 left-0 w-10 sm:w-24 bg-gradient-to-r ${styles.fade} to-transparent pointer-events-none z-20`} />
-            <div className={`absolute inset-y-0 right-0 w-10 sm:w-24 bg-gradient-to-l ${styles.fade} to-transparent pointer-events-none z-20`} />
-            <div
-              ref={scrollRef}
-              className="flex gap-4 sm:gap-6 overflow-x-auto overflow-y-hidden snap-x snap-mandatory scrollbar-hide px-4 sm:px-8 pt-2 pb-4 scroll-pl-4 sm:scroll-pl-8 scroll-smooth"
-            >
-              {isLoading ? (
-                [0, 1, 2, 3, 4, 5].map((i) => <SkeletonCard key={i} />)
-              ) : reviews.length === 0 ? null : (
-                reviews.map((review, index) => (
-                  <TestimonialCard key={review.id || `testimonial-${index}`} review={review} />
-                ))
-              )}
-            </div>
-          </div>
         </div>
       </div>
     </section>

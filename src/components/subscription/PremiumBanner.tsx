@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 type SubscriptionStatus = "active" | "expired" | "free";
 
@@ -57,13 +57,7 @@ export function PremiumBanner({
       >
         {/* Icon + Text */}
         <div className={cn("flex items-center min-w-0", compact ? "gap-2" : "gap-2.5")}>
-          <Image
-            src="/img/icon-vip.png"
-            alt="VIP"
-            width={compact ? 30 : 48}
-            height={compact ? 30 : 48}
-            className="object-contain shrink-0"
-          />
+          <VipMiniIcon className={compact ? "w-[30px] h-[30px]" : "w-12 h-12"} />
           <div className="min-w-0">
             <h4 className={cn("font-bold text-slate-800 truncate", compact ? "text-xs" : "text-sm")}>
               {config.title}

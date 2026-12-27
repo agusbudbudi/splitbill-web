@@ -8,9 +8,11 @@ export interface Expense {
   amount: number;
   who: string[]; // names of people sharing the expense
   paidBy: string; // name of person who paid
-  // Origin of the item — "scan" items count toward the AI-scan total-mismatch
-  // check, undefined/"manual" items don't. Undefined = manual for backward compat.
+  // Origin of the item (informational; undefined = manual for backward compat).
+  // The receipt total-mismatch check uses `scanId`, not this field.
   source?: "scan" | "manual";
+  // Which scanned receipt this item came from (see scannedReceipts)
+  scanId?: string;
 }
 
 export interface AdditionalExpense {
@@ -21,6 +23,13 @@ export interface AdditionalExpense {
   paidBy: string;
   splitType: "equally" | "proportionally";
   source?: "scan" | "manual";
+  scanId?: string;
+}
+
+/** One imported AI scan: its id and the total printed on that receipt. */
+export interface ScannedReceipt {
+  scanId: string;
+  total: number;
 }
 
 interface SplitBillState {
@@ -46,9 +55,12 @@ interface SplitBillState {
   // Scanned receipt images for interactive preview
   scannedReceiptImages: string[];
 
-  // Sum of total_amount from AI-scanned receipts, used to warn when the
-  // manually-assembled expense list drifts from what the receipt says.
-  scannedTotalAmount: number | null;
+  // One entry per imported scan with the total printed on that receipt. The
+  // total-mismatch check only counts receipts that still have items in the
+  // draft, and compares each against the items carrying its scanId, so
+  // re-scanning or deleting a receipt's items never leaves a stale total.
+  // (Replaces the old running sum `scannedTotalAmount`, which never shrank.)
+  scannedReceipts: ScannedReceipt[];
 
   // Receipt images already uploaded & linked to the current draft/record
   uploadedReceiptImages: BackendReceiptImage[];
@@ -88,8 +100,8 @@ interface SplitBillState {
   clearPendingCapturedImage: () => void;
   addScannedReceiptImage: (image: string) => void;
   clearScannedReceiptImages: () => void;
-  addScannedTotalAmount: (amount: number) => void;
-  clearScannedTotalAmount: () => void;
+  addScannedReceipt: (receipt: ScannedReceipt) => void;
+  clearScannedReceipts: () => void;
   addUploadedReceiptImages: (images: BackendReceiptImage[]) => void;
   clearUploadedReceiptImages: () => void;
 }
@@ -109,7 +121,7 @@ export const useSplitBillStore = create<SplitBillState>()(
       sourceReceiptId: undefined,
       pendingCapturedImage: undefined,
       scannedReceiptImages: [],
-      scannedTotalAmount: null,
+      scannedReceipts: [],
       uploadedReceiptImages: [],
 
       setActivityName: (activityName) => set({ activityName }),
@@ -125,7 +137,16 @@ export const useSplitBillStore = create<SplitBillState>()(
       addPerson: (name) =>
         set((state) => {
           if (state.people.includes(name)) return state;
-          return { people: [...state.people, name] };
+          return {
+            people: [...state.people, name],
+            // Extra costs split with everyone (tax, service from a scan, quick
+            // adds) keep meaning "everyone": the newcomer joins them too.
+            additionalExpenses: state.additionalExpenses.map((a) =>
+              state.people.length > 0 && state.people.every((p) => a.who.includes(p))
+                ? { ...a, who: [...a.who, name] }
+                : a,
+            ),
+          };
         }),
 
       setPeople: (names) =>
@@ -138,6 +159,13 @@ export const useSplitBillStore = create<SplitBillState>()(
             ...e,
             who: e.who.filter((w) => w !== name),
             paidBy: e.paidBy === name ? "" : e.paidBy,
+          })),
+          // Same cleanup for extra costs, so a removed person never keeps a
+          // share or stays as payer (that row turns incomplete instead)
+          additionalExpenses: state.additionalExpenses.map((a) => ({
+            ...a,
+            who: a.who.filter((w) => w !== name),
+            paidBy: a.paidBy === name ? "" : a.paidBy,
           })),
           lastPaidBy: state.lastPaidBy === name ? "" : state.lastPaidBy,
           lastWho: state.lastWho.filter((w) => w !== name),
@@ -288,7 +316,7 @@ export const useSplitBillStore = create<SplitBillState>()(
           sourceReceiptId: undefined,
           pendingCapturedImage: undefined,
           scannedReceiptImages: [],
-          scannedTotalAmount: null,
+          scannedReceipts: [],
           uploadedReceiptImages: [],
         }),
 
@@ -306,12 +334,12 @@ export const useSplitBillStore = create<SplitBillState>()(
       clearScannedReceiptImages: () =>
         set({ scannedReceiptImages: [] }),
 
-      addScannedTotalAmount: (amount) =>
+      addScannedReceipt: (receipt) =>
         set((state) => ({
-          scannedTotalAmount: (state.scannedTotalAmount ?? 0) + amount,
+          scannedReceipts: [...state.scannedReceipts, receipt],
         })),
 
-      clearScannedTotalAmount: () => set({ scannedTotalAmount: null }),
+      clearScannedReceipts: () => set({ scannedReceipts: [] }),
 
       addUploadedReceiptImages: (images) =>
         set((state) => ({

@@ -16,7 +16,6 @@ import {
   Heart,
 } from "lucide-react";
 import { PremiumBanner } from "@/components/subscription/PremiumBanner";
-import Image from "next/image";
 import { cn, getAvatarUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,6 +25,7 @@ import { useWalletStore } from "@/store/useWalletStore";
 import { PaymentMethodCard } from "@/components/wallet/PaymentMethodCard";
 import { BrandingFooter } from "@/components/layout/BrandingFooter";
 import { MyLevelCard } from "@/components/profile/MyLevelCard";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 // --- Reusable Components ---
 
@@ -196,13 +196,7 @@ export function ProfilePanel() {
                     </div>
                     {authUser?.subscriptionStatus === "active" && (
                       <div className="absolute -bottom-0 -right-0 w-5 h-5 bg-white rounded-full flex items-center justify-center shadow-lg border border-slate-100 z-10 p-0.5">
-                        <Image
-                          src="/img/icon-vip.png"
-                          alt="VIP"
-                          width={18}
-                          height={18}
-                          className="w-full h-full object-contain"
-                        />
+                        <VipMiniIcon className="w-full h-full" title="VIP" />
                       </div>
                     )}
                   </div>

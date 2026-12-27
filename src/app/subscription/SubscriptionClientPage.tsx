@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Crown, Sparkles } from "lucide-react";
-import Image from "next/image";
 import { Header } from "@/components/layout/Header";
 import { SubscriptionList } from "@/components/subscription/SubscriptionList";
 import {
@@ -14,6 +13,7 @@ import type { SubscriptionPackage } from "@/lib/types/subscription";
 import { getAccessToken } from "@/lib/auth/tokens";
 import { useOrderStore } from "@/store/useOrderStore";
 import { trackSubscription } from "@/lib/gtag";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 export default function SubscriptionClientPage() {
   const router = useRouter();
@@ -74,12 +74,7 @@ export default function SubscriptionClientPage() {
           <div className="px-4 pt-4 flex flex-col gap-6">
             <div className="flex items-center gap-3">
               <div className="shrink-0 w-16 h-16 relative">
-                <Image
-                  src="/img/icon-vip.png"
-                  alt="VIP"
-                  fill
-                  className="object-contain"
-                />
+                <VipMiniIcon className="w-full h-full" title="VIP" />
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-1.5">

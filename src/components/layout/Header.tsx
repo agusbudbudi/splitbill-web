@@ -117,14 +117,17 @@ export const Header = ({
 
               <div
                 className={cn(
-                  "flex-1 flex flex-col",
+                  "flex-1 min-w-0 flex flex-col",
                   alignTitle === "center"
                     ? "items-center text-center"
                     : "items-start text-left",
                 )}
               >
                 {title && (
-                  <span className="font-bold text-lg lg:text-xl tracking-tight leading-tight">
+                  <span
+                    key={title}
+                    className="max-w-full truncate font-bold text-lg lg:text-xl tracking-tight leading-tight animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
+                  >
                     {title}
                   </span>
                 )}

@@ -3,7 +3,8 @@
 import React from "react";
 import { X } from "lucide-react";
 import { cn, getFriendAvatarUrl } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/Card";
+import { CardContent } from "@/components/ui/Card";
+import { FLAT_BLOCK, FLAT_GAP, SectionCard, useFlatSections } from "@/components/ui/SectionCard";
 import { FriendComboboxInput } from "./FriendComboboxInput";
 
 interface ParticipantsFormCardProps {
@@ -32,10 +33,11 @@ export const ParticipantsFormCard = ({
   suggestions = ["Gua", "Temen 1", "Temen 2"],
   inputPlaceholder = "Cari teman atau tambah teman baru...",
 }: ParticipantsFormCardProps) => {
+  const flat = useFlatSections();
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2">
+    <div className={cn("space-y-6 animate-in fade-in slide-in-from-bottom-2", flat && FLAT_GAP)}>
       {/* 1. Tambah teman (Primary Action) */}
-      <Card id="onboarding-people-list" className="shadow-md">
+      <SectionCard id="onboarding-people-list" className="shadow-md">
         <CardContent className="p-4 space-y-4">
           <div className="space-y-3">
             <label className="text-sm font-bold text-foreground px-1">{addLabel}</label>
@@ -68,11 +70,11 @@ export const ParticipantsFormCard = ({
             </div>
           )}
         </CardContent>
-      </Card>
+      </SectionCard>
 
       {/* 2. Selected People Grid (Live Feedback) */}
       {people.length > 0 && (
-        <div className="space-y-4">
+        <div className={cn("space-y-4", flat && FLAT_BLOCK)}>
           <div className="flex items-center justify-between px-1">
             <label className="text-sm font-bold text-foreground">{participantsLabel}</label>
             <span
@@ -93,6 +95,8 @@ export const ParticipantsFormCard = ({
               people.length === 1
                 ? "bg-amber-50/30 border-amber-200"
                 : "bg-primary/5 border-primary/20 shadow-soft",
+              // Already inside a white section on mobile: no box-in-a-box.
+              flat && "max-sm:p-0 max-sm:pt-1 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none max-sm:min-h-0",
             )}
           >
             <div className="grid grid-cols-5 sm:grid-cols-8 gap-y-6 gap-x-2 w-full">
@@ -103,7 +107,8 @@ export const ParticipantsFormCard = ({
                 >
                   <button
                     onClick={() => onRemove(name)}
-                    className="absolute -top-1 -right-1 z-10 bg-destructive text-white rounded-full p-1 hover:scale-110 active:scale-90 transition-all border-2 border-white shadow-sm cursor-pointer"
+                    aria-label={`Hapus ${name}`}
+                    className="absolute -top-1 -right-1 z-10 bg-destructive text-white rounded-full p-1 hover:scale-110 active:scale-90 transition-all border-2 border-white shadow-sm cursor-pointer after:absolute after:-inset-3 after:content-['']"
                   >
                     <X className="w-2.5 h-2.5" />
                   </button>

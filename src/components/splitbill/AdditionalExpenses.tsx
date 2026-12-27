@@ -2,19 +2,18 @@
 
 import React, { useState } from "react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
-import { Card, CardContent } from "@/components/ui/Card";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
+import { Plus, Trash2, Tag, Check } from "lucide-react";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
-  Plus,
-  Trash2,
-  Percent,
-  Calculator,
-  ReceiptText,
-  Utensils,
-  Tag,
-} from "lucide-react";
+  CheckMiniIcon,
+  DiscountMiniIcon,
+  OtherCostMiniIcon,
+  ServiceMiniIcon,
+  TaxMiniIcon,
+} from "@/components/illustrations/icons/MiniIcons";
 import { formatToIDR, cn } from "@/lib/utils";
 import { PersonSelector } from "./PersonSelector";
 import { EditAdditionalExpenseBottomSheet } from "./EditAdditionalExpenseBottomSheet";
@@ -22,44 +21,42 @@ import { Edit2 } from "lucide-react";
 import { SplitBadge } from "./SplitBadge";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { PersonChip } from "./PersonChip";
+import { INCOMPLETE_ROW_CLASS, IncompleteBadge, isIncomplete } from "./IncompleteBadge";
 import { SplitTypeToggle } from "./SplitTypeToggle";
+import { haptic } from "@/lib/utils/haptics";
 
 const PREDEFINED_TYPES = [
   {
     id: "tax",
     label: "Pajak (Tax)",
-    icon: ReceiptText,
+    icon: TaxMiniIcon,
+    hue: "blue" as const,
     defaultRate: 10,
     hint: "+10% nominal",
-    theme: "bg-white border-blue-200 text-slate-700",
-    iconBg: "bg-blue-500/10 text-blue-600",
   },
   {
     id: "service",
     label: "Service",
-    icon: Utensils,
+    icon: ServiceMiniIcon,
+    hue: "amber" as const,
     defaultRate: 5,
     hint: "+5% nominal",
-    theme: "bg-white border-amber-200 text-slate-700",
-    iconBg: "bg-amber-500/10 text-amber-600",
   },
   {
     id: "discount",
     label: "Diskon",
-    icon: Tag,
-    defaultRate: 0, // Discount logic might need negative values
-    hint: "Kurangi total",
-    theme: "bg-white border-emerald-200 text-slate-700",
-    iconBg: "bg-emerald-500/10 text-emerald-600",
+    icon: DiscountMiniIcon,
+    hue: "green" as const,
+    defaultRate: 10,
+    hint: "Ngurangin total",
   },
   {
     id: "other",
     label: "Lainnya",
-    icon: Calculator,
+    icon: OtherCostMiniIcon,
+    hue: "violet" as const,
     defaultRate: 0,
-    hint: "Custom nominal",
-    theme: "bg-white border-slate-200 text-slate-700",
-    iconBg: "bg-slate-500/10 text-slate-600",
+    hint: "Nominal bebas",
   },
 ];
 
@@ -90,15 +87,21 @@ export const AdditionalExpenses = () => {
   // Calculate subtotal from main expenses
   const subtotal = expenses.reduce((acc, curr) => acc + curr.amount, 0);
 
-  const isInputNegative = () => {
-    if (isPercentage) {
-      return (parseFloat(percentageStr) || 0) < 0;
-    } else {
-      return amountStr.includes("-");
-    }
+  const isDiscount = selectedType.id === "discount";
+
+  /** Signed amount of the cost being added. Discounts are always negative, so
+   *  nobody has to type a minus sign; "Lainnya" may still be entered as -Rp. */
+  const computeAmount = () => {
+    const raw = isPercentage
+      ? (subtotal * (parseFloat(percentageStr) || 0)) / 100
+      : parseFloat(amountStr.replace(/[^-0-9]/g, "")) || 0;
+    return isDiscount ? -Math.abs(raw) : raw;
   };
 
+  const isInputNegative = () => computeAmount() < 0;
+
   const handleToggleWho = (name: string) => {
+    haptic();
     setSelectedWho((prev) =>
       prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name],
     );
@@ -114,13 +117,9 @@ export const AdditionalExpenses = () => {
 
     if (isPercentage && subtotal > 0) {
       const pct = parseFloat(percentageStr) || 0;
-      finalAmount = (subtotal * pct) / 100;
-      finalName = `${finalName} (${pct}%)`;
-    } else {
-      // Allow for potential minus sign in digits
-      const cleaned = amountStr.replace(/[^-0-9]/g, "");
-      finalAmount = parseFloat(cleaned) || 0;
+      finalName = `${finalName} (${isDiscount ? Math.abs(pct) : pct}%)`;
     }
+    finalAmount = computeAmount();
 
     if (finalAmount === 0) return;
 
@@ -129,6 +128,7 @@ export const AdditionalExpenses = () => {
 
     if (selectedWho.length === 0 || (!finalPaidBy && !isNegative)) return;
 
+    haptic("medium");
     addAdditionalExpense({
       name: finalName,
       amount: finalAmount,
@@ -154,6 +154,7 @@ export const AdditionalExpenses = () => {
 
   const confirmDelete = () => {
     if (deletingId) {
+      haptic("medium");
       removeAdditionalExpense(deletingId);
       setIsConfirmOpen(false);
       setDeletingId(null);
@@ -179,80 +180,97 @@ export const AdditionalExpenses = () => {
 
   if (!expenses.length && !additionalExpenses.length) return null;
 
-  return (
-    <Card className="shadow-md">
-      <CardContent className="p-4 space-y-4">
-        <div className="flex items-center justify-between px-1">
-          <label className="text-sm font-bold flex items-center gap-2">
-            Biaya Tambahan
-            <Badge
-              variant="secondary"
-              className="text-[10px] font-bold px-2 h-5"
-            >
-              Tax / Service
-            </Badge>
-          </label>
-        </div>
+  // Quick-add tiles say so when that kind of cost is already in the list (still
+  // tappable: some receipts really have two taxes)
+  const alreadyAdded = (typeId: string) => {
+    const words: Record<string, string[]> = {
+      tax: ["pajak", "tax", "ppn", "pb1"],
+      service: ["service"],
+      discount: ["diskon", "discount", "potongan"],
+    };
+    const keys = words[typeId];
+    if (!keys) return false;
+    return additionalExpenses.some((a) => keys.some((k) => a.name.toLowerCase().includes(k)));
+  };
 
-        {/* Highlighted Banner */}
-        <div className="bg-white border border-success/20 border-l-4 border-l-success rounded-xs p-3 flex items-start gap-2.5 animate-in fade-in duration-300">
-          <span className="text-base leading-none">💡</span>
-          <p className="text-xs text-slate-800 leading-relaxed">
-            <span className="font-bold text-success">Diskon / Cashback?</span> Input aja nominalnya pake tanda <span className="font-black underline decoration-success/30 decoration-2 text-success">minus (–)</span> (contoh: <span className="font-mono font-bold bg-success/10 px-1 py-0.5 rounded text-[10px] text-success">-Rp5.000</span> atau <span className="font-mono font-bold bg-success/10 px-1 py-0.5 rounded text-[10px] text-success">-10%</span>), otomatis ngurangin tagihan semua yang terlibat. Ez! 🎉
+  const previewAmount = computeAmount();
+  const presets = isDiscount ? [5, 10, 20] : [5, 10, 11];
+
+  return (
+    <div className="space-y-3 max-sm:space-y-2">
+        <div className="space-y-1 px-1 max-sm:px-0 max-sm:pt-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-bold">Biaya Tambahan</h3>
+            {additionalExpenses.length > 0 && (
+              <span className="text-xs font-bold text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                {additionalExpenses.length} Item
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Pajak, service, atau diskon dari struk. Diskon otomatis ngurangin tagihan.
           </p>
         </div>
 
-        {/* List of Additional Expenses */}
-        <div className="space-y-2">
+        {/* Each extra cost is its own block, separated like sections */}
           {additionalExpenses.map((adx) => (
-            <div
+            <SectionCard
               key={adx.id}
-              className="flex flex-col bg-muted/20 p-3 rounded-sm border border-dashed border-primary/20 gap-3"
+              id={`adx-row-${adx.id}`}
+              data-incomplete={isIncomplete(adx) || undefined}
+              className={cn(
+                "flex flex-col p-4 gap-3 scroll-mt-28 transition-colors shadow-sm",
+                isIncomplete(adx) && cn("border-amber-300", INCOMPLETE_ROW_CLASS),
+              )}
             >
-              <div className="flex justify-between items-start">
-                <div className="flex items-start gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold leading-tight">
-                        {adx.name}
-                      </span>
-                      <SplitBadge type={adx.splitType} />
-                    </div>
-                    <span className={cn(
-                      "text-sm font-bold block leading-tight",
-                      adx.amount < 0 ? "text-success" : "text-primary"
-                    )}>
-                      {formatToIDR(adx.amount)}
-                    </span>
+              <div className="flex justify-between items-start gap-4">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold leading-tight truncate">{adx.name}</span>
+                    <SplitBadge type={adx.splitType} />
                   </div>
-                </div>
-                <div className="flex gap-0.5">
-                  <button
-                    onClick={() => setEditingId(adx.id)}
-                    className="text-muted-foreground/50 hover:text-primary transition-colors p-1.5 cursor-pointer"
+                  <span
+                    className={cn(
+                      "text-sm font-black block leading-tight",
+                      adx.amount < 0 ? "text-success" : "text-primary",
+                    )}
                   >
-                    <Edit2 className="w-4 h-4" />
+                    {formatToIDR(adx.amount)}
+                  </span>
+                  {isIncomplete(adx) && <IncompleteBadge row={adx} />}
+                </div>
+                <div className="flex gap-3 sm:gap-1 shrink-0">
+                  <button
+                    onClick={() => {
+                      haptic();
+                      setEditingId(adx.id);
+                    }}
+                    aria-label={`Edit ${adx.name}`}
+                    className="relative p-2 sm:p-1.5 rounded-sm bg-primary/5 text-primary hover:bg-primary hover:text-white transition-all cursor-pointer after:absolute after:-inset-[7px] after:content-['']"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={() => handleDeleteClick(adx.id)}
-                    className="text-muted-foreground/50 hover:text-destructive transition-colors p-1.5 cursor-pointer"
+                    onClick={() => {
+                      haptic();
+                      handleDeleteClick(adx.id);
+                    }}
+                    aria-label={`Hapus ${adx.name}`}
+                    className="relative p-2 sm:p-1.5 rounded-sm bg-destructive/5 text-destructive hover:bg-destructive hover:text-white transition-all cursor-pointer after:absolute after:-inset-[7px] after:content-['']"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
-              <div className="flex flex-col gap-2 pt-2 border-t border-dashed border-primary/10">
+              <div className="flex flex-col gap-2.5">
                 <div className="flex flex-col gap-2">
-                  <span className="text-[10px] text-muted-foreground/60 uppercase font-bold tracking-tight">
-                    Dibayar oleh
-                  </span>
+                  <span className="text-xs font-semibold text-muted-foreground">Dibayar oleh</span>
                   <div className="flex flex-wrap gap-1.5">
                     {adx.amount < 0 ? (
-                      <div className="flex items-center gap-1.5 bg-success/10 rounded-full px-2.5 py-1 border border-success/20 text-success">
-                        <span className="text-[10px] font-bold">
-                          🏷️ Merchant (Potongan Toko)
-                        </span>
-                      </div>
+                      <span className="inline-flex items-center gap-1.5 min-h-8 rounded-full bg-success/10 px-3 text-xs font-bold text-success">
+                        <Tag className="w-3.5 h-3.5" />
+                        Merchant (potongan toko)
+                      </span>
                     ) : (
                       people.map((name) => (
                         <PersonChip
@@ -272,9 +290,7 @@ export const AdditionalExpenses = () => {
                 </div>
 
                 <div className="flex items-center justify-between mt-1">
-                  <span className="text-[10px] text-muted-foreground/60 uppercase font-bold tracking-tight">
-                    Split dengan
-                  </span>
+                  <span className="text-xs font-semibold text-muted-foreground">Split dengan</span>
                   {people.length > 0 && (
                     <button
                       onClick={() => {
@@ -283,9 +299,16 @@ export const AdditionalExpenses = () => {
                           who: isAllSelected ? [] : [...people],
                         });
                       }}
-                      className="text-[9px] font-black text-primary hover:underline cursor-pointer bg-primary/5 px-2 py-0.5 rounded-full"
+                      className="h-7 px-2.5 rounded-full bg-primary/5 hover:bg-primary/10 text-xs font-bold text-primary cursor-pointer active:scale-95 transition-all"
                     >
-                      {adx.who.length === people.length ? "Reset" : "Bagi Rata (Semua)"}
+                      {adx.who.length === people.length ? (
+                        "Batal pilih semua"
+                      ) : (
+                        <span className="flex items-center gap-1">
+                          <Check className="h-3 w-3" />
+                          Pilih semua
+                        </span>
+                      )}
                     </button>
                   )}
                 </div>
@@ -309,185 +332,202 @@ export const AdditionalExpenses = () => {
                   })}
                 </div>
               </div>
-            </div>
+            </SectionCard>
           ))}
-        </div>
 
-        {/* Add Actions */}
-        {!isAdding ? (
-          <div className="space-y-2">
-            <span className="text-[10px] text-muted-foreground/60 uppercase font-bold tracking-tight px-1">
-              Tambah Cepat
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              {PREDEFINED_TYPES.map((type) => (
-                <button
-                  key={type.id}
-                  onClick={() => quickAdd(type)}
-                  className={cn(
-                    "flex items-center gap-2 p-2.5 rounded-sm border transition-all hover:shadow-sm hover:-translate-y-0.5 cursor-pointer text-left",
-                    type.theme,
-                  )}
-                >
-                  <div className={cn("w-8 h-8 rounded-full flex items-center justify-center shrink-0", type.iconBg)}>
-                    <type.icon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold leading-tight truncate">
-                      {type.label}
-                    </p>
-                    <p className="text-[10px] font-medium leading-tight opacity-70 truncate">
-                      {type.hint}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="bg-white p-4 rounded-sm border border-primary/10 space-y-4 animate-in slide-in-from-top-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-sm font-bold flex items-center gap-2 text-primary">
-                {selectedType.label}
-              </span>
+        {/* Add Actions: tiles open the add form in a bottom sheet */}
+        <SectionCard className="p-4 space-y-2 shadow-sm">
+          <span className="text-xs font-semibold text-muted-foreground px-1">Tambah Cepat</span>
+          <div className="grid grid-cols-2 gap-2">
+            {PREDEFINED_TYPES.map((type) => (
               <button
-                onClick={() => setIsAdding(false)}
-                className="text-[10px] font-bold text-muted-foreground hover:text-primary cursor-pointer"
+                key={type.id}
+                onClick={() => {
+                  haptic();
+                  quickAdd(type);
+                }}
+                className="flex items-center gap-2.5 p-3 rounded-sm bg-slate-50 hover:bg-slate-100 active:scale-[0.98] transition-all cursor-pointer text-left"
               >
-                Batal
-              </button>
-            </div>
-
-            <div className="flex gap-2">
-              {selectedType.id === "other" && (
-                <div className="flex-1">
-                  <Input
-                    placeholder="Nama Biaya"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="h-9 text-xs"
-                  />
+                <type.icon className="w-8 h-8" hue={type.hue} />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold leading-tight text-foreground truncate">{type.label}</p>
+                  {alreadyAdded(type.id) ? (
+                    <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-semibold leading-tight text-success">
+                      <CheckMiniIcon className="h-3 w-3" hue="green" />
+                      Sudah ditambah
+                    </p>
+                  ) : (
+                    <p className="text-[11px] leading-tight text-muted-foreground truncate mt-0.5">{type.hint}</p>
+                  )}
                 </div>
-              )}
+              </button>
+            ))}
+          </div>
+        </SectionCard>
 
-              <div className="flex-1 flex gap-2">
+        <BottomSheet
+          isOpen={isAdding}
+          onClose={() => setIsAdding(false)}
+          title={`Tambah ${selectedType.label}`}
+          showBackButton={false}
+          footer={
+            <Button
+              onClick={handleAdd}
+              className="w-full h-12 text-sm font-bold"
+              variant="default"
+              disabled={
+                previewAmount === 0 ||
+                (!paidBy && !isInputNegative()) ||
+                selectedWho.length === 0
+              }
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              Tambah {selectedType.label}
+              {previewAmount !== 0 && ` · ${formatToIDR(previewAmount)}`}
+            </Button>
+          }
+        >
+          <div id="adx-add-form" className="space-y-5">
+            {selectedType.id === "other" && (
+              <div className="space-y-2">
+                <label className="text-sm font-bold px-1">Nama biaya</label>
+                <Input
+                  placeholder="Contoh: Ongkir, Parkir"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="text-base sm:text-sm"
+                  autoComplete="off"
+                />
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <label className="text-sm font-bold px-1">
+                {isDiscount ? "Besar diskon" : isPercentage ? "Persentase" : "Nominal"}
+              </label>
+              <div className="flex gap-2">
                 <div className="relative flex-1">
                   {isPercentage ? (
-                    <div className="relative">
+                    <>
                       <Input
-                        type="number"
+                        inputMode="decimal"
                         placeholder="10"
                         value={percentageStr}
                         onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          if (val > 100) {
-                            setPercentageStr("100");
-                          } else {
-                            setPercentageStr(e.target.value);
-                          }
+                          const cleaned = e.target.value.replace(/[^-0-9.,]/g, "").replace(",", ".");
+                          setPercentageStr(parseFloat(cleaned) > 100 ? "100" : cleaned);
                         }}
-                        className="h-9 text-xs pr-8"
+                        className="pr-10 text-base sm:text-sm font-bold"
                       />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">
                         %
                       </span>
-                    </div>
+                    </>
                   ) : (
                     <Input
+                      inputMode={selectedType.id === "other" ? "text" : "numeric"}
                       placeholder="Rp 0"
                       value={amountStr}
                       onChange={(e) => {
                         const input = e.target.value;
-                        // Allow hyphen at start
-                        const isNegative = input.includes("-");
-                        const val = input.replace(/[^-0-9]/g, "");
-                        const numericVal = parseInt(val.replace(/-/g, ""));
-
+                        // "Lainnya" may be negative (a custom cut); discounts are negated on save
+                        const isNegative = !isDiscount && input.includes("-");
+                        const numericVal = parseInt(input.replace(/[^0-9]/g, ""));
                         if (isNaN(numericVal)) {
                           setAmountStr(isNegative ? "-" : "");
                         } else {
-                          setAmountStr(
-                            (isNegative ? "-" : "") + formatToIDR(numericVal),
-                          );
+                          setAmountStr((isNegative ? "-" : "") + formatToIDR(numericVal));
                         }
                       }}
-                      className="h-9 text-xs"
+                      className="text-base sm:text-sm font-bold"
                     />
                   )}
                 </div>
 
-                <button
-                  onClick={() => setIsPercentage(!isPercentage)}
-                  className={cn(
-                    "h-9 px-3 rounded-full border border-primary/10 text-xs font-bold transition-all cursor-pointer",
-                    isPercentage
-                      ? "bg-primary text-white border-primary"
-                      : "bg-white text-muted-foreground hover:text-primary hover:border-primary/50",
-                  )}
-                >
-                  %
-                </button>
+                <div role="radiogroup" aria-label="Satuan" className="flex shrink-0 gap-1 rounded-sm bg-slate-200/70 p-1">
+                  {[
+                    { pct: true, label: "%" },
+                    { pct: false, label: "Rp" },
+                  ].map((unit) => (
+                    <button
+                      key={unit.label}
+                      type="button"
+                      role="radio"
+                      aria-checked={isPercentage === unit.pct}
+                      onClick={() => {
+                        haptic();
+                        setIsPercentage(unit.pct);
+                      }}
+                      className={cn(
+                        "h-10 w-11 rounded-[6px] text-sm font-bold transition-colors cursor-pointer",
+                        isPercentage === unit.pct
+                          ? "bg-white text-primary shadow-[0_1px_3px_rgba(15,23,42,0.12)]"
+                          : "text-slate-500",
+                      )}
+                    >
+                      {unit.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {isPercentage && (
-              <div className="space-y-2">
-                <div className="flex gap-2">
-                  {(selectedType.id === "discount"
-                    ? [-5, -10, -11]
-                    : [5, 10, 11]
-                  ).map((p) => (
+              {isPercentage && (
+                <div className="flex gap-2 pt-1">
+                  {presets.map((p) => (
                     <button
                       key={p}
-                      onClick={() => setPercentageStr(p.toString())}
+                      type="button"
+                      onClick={() => {
+                        haptic();
+                        setPercentageStr(p.toString());
+                      }}
                       className={cn(
-                        "flex-1 py-1 rounded-sm text-[10px] font-black border transition-all cursor-pointer",
-                        percentageStr === p.toString()
+                        "h-9 px-4 rounded-full text-sm font-semibold border transition-all cursor-pointer active:scale-95",
+                        Math.abs(parseFloat(percentageStr)) === p
                           ? "bg-primary/10 border-primary text-primary"
-                          : "bg-white border-primary/10 text-muted-foreground hover:border-primary/30",
+                          : "bg-white border-slate-200 text-muted-foreground",
                       )}
                     >
                       {p}%
                     </button>
                   ))}
                 </div>
-                <p className="text-[10px] text-muted-foreground px-1">
-                  {percentageStr || "0"}% dari subtotal {formatToIDR(subtotal)}{" "}
-                  ={" "}
-                  <span className="font-bold text-primary">
-                    {formatToIDR(
-                      (subtotal * (parseFloat(percentageStr) || 0)) / 100,
-                    )}
+              )}
+
+              {isPercentage && (
+                <p className="text-xs text-muted-foreground px-1">
+                  {Math.abs(parseFloat(percentageStr) || 0)}% dari subtotal {formatToIDR(subtotal)} ={" "}
+                  <span className={cn("font-bold", previewAmount < 0 ? "text-success" : "text-primary")}>
+                    {formatToIDR(previewAmount)}
                   </span>
                 </p>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* Split Type Selector */}
-            <div className="space-y-3">
-              <label className="text-sm font-bold px-1">
-                Metode Bagi (Split)
-              </label>
+            <div className="space-y-2">
+              <label className="text-sm font-bold px-1">Cara bagi</label>
               <SplitTypeToggle value={splitType} onChange={setSplitType} />
-              <p className="text-[10px] text-muted-foreground/60 italic px-1 leading-tight">
+              <p className="text-xs text-muted-foreground px-1 leading-relaxed">
                 {splitType === "proportionally"
-                  ? "*Tagihan dibagi berdasarkan jumlah belanja masing-masing orang."
-                  : "*Tagihan dibagi sama rata ke semua orang yang terpilih."}
+                  ? "Dibagi sesuai besar belanja masing-masing orang."
+                  : "Dibagi sama rata ke semua orang yang dipilih."}
               </p>
             </div>
 
             {/* Paid By Section */}
             {isInputNegative() ? (
-              <div className="space-y-3 border-t border-primary/10 pt-4 px-1">
-                <label className="text-sm font-bold text-foreground">Dibayar oleh</label>
-                <div className="p-3 bg-success/5 rounded-sm border border-success/10 text-success flex items-center gap-2">
-                  <span className="text-[11px] font-semibold leading-relaxed">
-                    🏷️ Diskon dari <strong>Merchant</strong> - otomatis ngurangin tagihan tiap orang yang terlibat. No worries! 🙌
+              <div className="space-y-2">
+                <label className="text-sm font-bold px-1">Dibayar oleh</label>
+                <div className="flex items-start gap-2 rounded-sm bg-success/10 p-3 text-success">
+                  <Tag className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="text-xs font-semibold leading-relaxed">
+                    Potongan dari <strong>merchant</strong>, otomatis ngurangin tagihan tiap orang yang ikut.
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="space-y-3 border-t border-primary/10 pt-4">
+              <div className="space-y-3">
                 <label className="text-sm font-bold px-1">Dibayar oleh</label>
                 <div className="flex flex-wrap gap-4">
                   {people.map((name) => (
@@ -495,7 +535,10 @@ export const AdditionalExpenses = () => {
                       key={name}
                       name={name}
                       isSelected={paidBy === name}
-                      onClick={setPaidBy}
+                      onClick={(n) => {
+                        haptic();
+                        setPaidBy(n);
+                      }}
                       size="md"
                     />
                   ))}
@@ -504,10 +547,8 @@ export const AdditionalExpenses = () => {
             )}
 
             {/* Split With Section */}
-            <div className="space-y-3 border-t border-primary/10 pt-4">
-              <label className="text-sm font-bold px-1">
-                Split dengan Siapa
-              </label>
+            <div className="space-y-3 border-t border-slate-200/70 pt-4">
+              <label className="text-sm font-bold px-1">Split dengan Siapa</label>
               <div className="flex flex-wrap gap-4">
                 {people.map((name) => (
                   <PersonSelector
@@ -520,18 +561,8 @@ export const AdditionalExpenses = () => {
                 ))}
               </div>
             </div>
-
-            <Button
-              onClick={handleAdd}
-              className="w-full h-9 text-xs"
-              size="sm"
-              variant="default"
-              disabled={(!paidBy && !isInputNegative()) || selectedWho.length === 0}
-            >
-              Tambah {selectedType.label}
-            </Button>
           </div>
-        )}
+        </BottomSheet>
         <EditAdditionalExpenseBottomSheet
           isOpen={!!editingId}
           onClose={() => setEditingId(null)}
@@ -542,13 +573,12 @@ export const AdditionalExpenses = () => {
           isOpen={isConfirmOpen}
           onClose={() => setIsConfirmOpen(false)}
           onConfirm={confirmDelete}
-          title="Hapus Biaya Tambahan?"
-          description="Biaya tambahan ini akan dihapus permanen. Kamu yakin?"
+          title="Hapus biaya tambahan ini?"
+          description="Biaya ini akan dihapus dari split bill. Gak bisa dibatalkan."
           icon={Trash2}
           confirmText="Ya, Hapus"
           confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
         />
-      </CardContent>
-    </Card>
+    </div>
   );
 };

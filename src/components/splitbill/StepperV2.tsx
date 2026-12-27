@@ -14,11 +14,12 @@ interface StepItem {
 interface StepperV2Props {
   steps: StepItem[];
   currentStep: number;
+  className?: string;
 }
 
 const GAP = 8; // px, must match grid gap-x-2 below
 
-export function StepperV2({ steps, currentStep }: StepperV2Props) {
+export function StepperV2({ steps, currentStep, className }: StepperV2Props) {
   const currentIndex = steps.findIndex((s) => s.id === currentStep);
   const prev = currentIndex > 0 ? steps[currentIndex - 1] : null;
   const current = steps[currentIndex];
@@ -44,7 +45,7 @@ export function StepperV2({ steps, currentStep }: StepperV2Props) {
   const rightLine = next && colWidth > 0 ? { left: colWidth * 2 + GAP, width: GAP } : null;
 
   return (
-    <div className="w-full flex justify-center px-2 py-2 bg-primary/5">
+    <div className={cn("w-full flex justify-center px-2 py-2 bg-primary/5", className)}>
       <div ref={containerRef} className="relative w-full max-w-[360px] h-6">
         {leftLine && (
           <div

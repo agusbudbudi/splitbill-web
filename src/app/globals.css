@@ -241,10 +241,11 @@
   }
 }
 
-/* In PWA standalone mode, footer doesn't need safe area padding */
+/* In PWA standalone mode the browser toolbar is gone, so only the home
+   indicator inset matters (iOS); Android reports 0 and keeps 1.25rem. */
 @media (display-mode: standalone) {
   .pb-safe {
-    padding-bottom: 1.25rem;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
   }
 }
 

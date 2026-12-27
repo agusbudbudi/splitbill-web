@@ -42,6 +42,8 @@ export const ProviderPickerGrid = ({
         key={provider.value}
         type="button"
         onClick={() => onChange(provider.value)}
+        aria-pressed={isSelected}
+        aria-label={provider.label}
         className={cn(
           "relative h-13 rounded-sm border bg-white flex items-center justify-center p-2 transition-all active:scale-[0.98] cursor-pointer",
           isSelected
@@ -54,7 +56,7 @@ export const ProviderPickerGrid = ({
         } : undefined}
       >
         {isBankTransfer ? (
-          <span className="text-[11px] font-bold text-foreground truncate max-w-full leading-tight text-center">
+          <span className="text-xs font-bold text-foreground truncate max-w-full leading-tight text-center">
             Bank Lain
           </span>
         ) : provider.slug ? (
@@ -85,9 +87,7 @@ export const ProviderPickerGrid = ({
     <div className="space-y-4">
       {/* Banks */}
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2 ml-1">
-          Pilih Bank
-        </p>
+        <p className="text-sm font-bold text-foreground mb-2 ml-1">Bank</p>
         <div className="grid grid-cols-3 gap-2">
           {BANK_PROVIDERS.map((provider) => renderButton(provider, true))}
         </div>
@@ -95,9 +95,7 @@ export const ProviderPickerGrid = ({
 
       {/* E-Wallets */}
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2 ml-1">
-          Pilih E-Wallet
-        </p>
+        <p className="text-sm font-bold text-foreground mb-2 ml-1">E-wallet</p>
         <div className="grid grid-cols-3 gap-2">
           {EWALLET_PROVIDERS.map((provider) => renderButton(provider))}
         </div>

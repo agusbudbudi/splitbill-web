@@ -5,13 +5,12 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PersonSelector } from "@/components/splitbill/PersonSelector";
 import { useSplitBillStore, Expense } from "@/store/useSplitBillStore";
-import { Save, Trash2 } from "lucide-react";
+import { Check, Save, Trash2 } from "lucide-react";
 import { formatToIDR } from "@/lib/utils";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
-import { InfoModal } from "@/components/ui/InfoModal";
-import { Info } from "lucide-react";
+import { haptic } from "@/lib/utils/haptics";
 
 interface EditExpenseBottomSheetProps {
   isOpen: boolean;
@@ -34,7 +33,6 @@ export const EditExpenseBottomSheet = ({
   const [selectedWho, setSelectedWho] = useState<string[]>([]);
   const [paidBy, setPaidBy] = useState("");
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen && expenseId) {
@@ -50,6 +48,7 @@ export const EditExpenseBottomSheet = ({
   }, [isOpen, expenseId, expenses]);
 
   const handleToggleWho = (name: string) => {
+    haptic();
     setSelectedWho((prev) =>
       prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name],
     );
@@ -61,7 +60,8 @@ export const EditExpenseBottomSheet = ({
     const amount = parseFloat(amountStr.replace(/[^0-9]/g, "")) || 0;
 
     if (!item || amount <= 0 || selectedWho.length === 0 || !paidBy) {
-      toast.error("Mohon lengkapi semua data pengeluaran");
+      haptic("error");
+      toast.error("Lengkapi nama, jumlah, yang bayar, dan split dulu ya");
       return;
     }
 
@@ -94,88 +94,108 @@ export const EditExpenseBottomSheet = ({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Edit Pengeluaran"
+      title="Edit item"
       headerAction={
         <button
+          type="button"
           onClick={handleDelete}
-          className="text-destructive hover:bg-destructive/10 p-2 rounded-full transition-colors cursor-pointer"
+          aria-label="Hapus item"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
         >
-          <Trash2 className="w-5 h-5" />
+          <Trash2 className="h-5 w-5" />
         </button>
       }
       footer={
-        <Button
-          onClick={handleSave}
-          className="w-full h-12 text-base font-bold shadow-lg shadow-primary/20"
-        >
-          <Save className="w-5 h-5 mr-2" /> Simpan Perubahan
+        <Button onClick={handleSave} className="h-12 w-full text-base font-bold">
+          <Save className="mr-2 h-5 w-5" /> Simpan
         </Button>
       }
     >
-      <div className="space-y-6">
-        <div className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold">Nama Item</label>
-                  <Input
-                    placeholder="Contoh: Makan malam, Tiket bioskop"
-                    value={item}
-                    onChange={(e) => setItem(e.target.value)}
-                  />
-                </div>
+      <div className="space-y-5">
+        <div className="space-y-2">
+          <label htmlFor="edit-expense-name" className="px-1 text-sm font-bold">Nama item</label>
+          <Input
+            id="edit-expense-name"
+            placeholder="Contoh: Makan malam, Tiket bioskop"
+            value={item}
+            onChange={(e) => setItem(e.target.value)}
+            className="text-base sm:text-sm"
+            enterKeyHint="next"
+            autoComplete="off"
+          />
+        </div>
 
-                <div className="space-y-2">
-                  <label className="text-sm font-semibold flex items-center gap-1">
-                    Jumlah (Rupiah)
-                    <button
-                      type="button"
-                      onClick={() => setIsInfoOpen(true)}
-                      className="hover:text-primary transition-colors cursor-pointer"
-                    >
-                      <Info className="w-4 h-4 text-muted-foreground" />
-                    </button>
-                  </label>
-                  <Input
-                    placeholder="Contoh: 50.000"
-                    value={amountStr}
-                    onChange={(e) => {
-                      const val = e.target.value.replace(/[^0-9]/g, "");
-                      setAmountStr(val ? formatToIDR(parseInt(val)) : "");
-                    }}
-                  />
-                </div>
+        <div className="space-y-2">
+          <label htmlFor="edit-expense-amount" className="px-1 text-sm font-bold">Jumlah (Rp)</label>
+          <Input
+            id="edit-expense-amount"
+            placeholder="Contoh: 50.000"
+            value={amountStr}
+            onChange={(e) => {
+              const val = e.target.value.replace(/[^0-9]/g, "");
+              setAmountStr(val ? formatToIDR(parseInt(val)) : "");
+            }}
+            className="text-base font-bold text-primary sm:text-sm"
+            inputMode="numeric"
+            enterKeyHint="done"
+            autoComplete="off"
+          />
+          <p className="px-1 text-xs text-muted-foreground">
+            Diskon atau potongan? Tambahkan di Biaya Tambahan.
+          </p>
+        </div>
 
-                <div className="space-y-3">
-                  <label className="text-sm font-bold text-foreground">
-                    Dibayar oleh
-                  </label>
-                  <div className="flex flex-wrap gap-3">
-                    {people.map((name) => (
-                      <PersonSelector
-                        key={name}
-                        name={name}
-                        isSelected={paidBy === name}
-                        onClick={setPaidBy}
-                      />
-                    ))}
-                  </div>
-                </div>
+        <div className="space-y-3 border-t border-slate-100 pt-4">
+          <label className="px-1 text-sm font-bold">Dibayar oleh</label>
+          <div className="flex flex-wrap gap-4">
+            {people.map((name) => (
+              <PersonSelector
+                key={name}
+                name={name}
+                isSelected={paidBy === name}
+                onClick={(n) => {
+                  haptic();
+                  setPaidBy(n);
+                }}
+                size="md"
+              />
+            ))}
+          </div>
+        </div>
 
-                <div className="space-y-3">
-                  <label className="text-sm font-bold text-foreground">
-                    Split dengan Siapa
-                  </label>
-                  <div className="flex flex-wrap gap-3">
-                    {people.map((name) => (
-                      <PersonSelector
-                        key={name}
-                        name={name}
-                        isSelected={selectedWho.includes(name)}
-                        onClick={handleToggleWho}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
+        <div className="space-y-3 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-between px-1">
+            <label className="text-sm font-bold">Split dengan siapa</label>
+            <button
+              type="button"
+              onClick={() => {
+                haptic();
+                setSelectedWho(selectedWho.length === people.length ? [] : [...people]);
+              }}
+              className="flex h-7 items-center gap-1 rounded-full bg-primary/5 px-2.5 text-xs font-bold text-primary transition-all hover:bg-primary/10 active:scale-95 cursor-pointer"
+            >
+              {selectedWho.length === people.length ? (
+                "Batal pilih semua"
+              ) : (
+                <>
+                  <Check className="h-3 w-3" />
+                  Pilih semua
+                </>
+              )}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-4">
+            {people.map((name) => (
+              <PersonSelector
+                key={name}
+                name={name}
+                isSelected={selectedWho.includes(name)}
+                onClick={handleToggleWho}
+                size="md"
+              />
+            ))}
+          </div>
+        </div>
       </div>
     </BottomSheet>
 
@@ -183,18 +203,11 @@ export const EditExpenseBottomSheet = ({
       isOpen={isConfirmOpen}
       onClose={() => setIsConfirmOpen(false)}
       onConfirm={confirmDelete}
-      title="Hapus Transaksi?"
-      description="Data pengeluaran ini akan dihapus permanen. Kamu yakin?"
+      title="Hapus item ini?"
+      description="Item ini akan dihapus dari split bill. Gak bisa dibatalkan."
       icon={Trash2}
       confirmText="Ya, Hapus"
       confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
-    />
-
-    <InfoModal
-      isOpen={isInfoOpen}
-      onClose={() => setIsInfoOpen(false)}
-      title="ℹ️ Informasi Jumlah"
-      description={`• Isi jumlah pengeluaran seperti: Rp 50.000\n• Untuk diskon atau pengurangan, kamu bisa menambahkan di bagian Biaya Tambahan`}
     />
     </>
   );

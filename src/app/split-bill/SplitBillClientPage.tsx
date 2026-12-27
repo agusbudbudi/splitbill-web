@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState, useEffect, useRef } from "react";
+import React, { Suspense, useState, useEffect, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { Header } from "@/components/layout/Header";
@@ -11,8 +11,21 @@ import { ExpenseList } from "@/components/splitbill/ExpenseList";
 import { AdditionalExpenses } from "@/components/splitbill/AdditionalExpenses";
 import { StepperV2 } from "@/components/splitbill/StepperV2";
 import { Card, CardContent } from "@/components/ui/Card";
+import {
+  FLAT_BACKDROP,
+  FLAT_GAP,
+  FlatSectionsProvider,
+  SectionCard,
+} from "@/components/ui/SectionCard";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/utils/haptics";
+import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
+import { ReceiptMismatchSpot } from "@/components/illustrations/spot/ReceiptMismatchSpot";
+import { AIScanFormSkeleton } from "@/components/splitbill/AIScanFormSkeleton";
+import { FriendsMiniIcon, ManualInputMiniIcon, ScanAiMiniIcon, WalletMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { INCOMPLETE_ROW_CLASS, isIncomplete } from "@/components/splitbill/IncompleteBadge";
+import { revealRow } from "@/lib/utils/revealRow";
 import { SplitBillShell } from "./SplitBillShell";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { useSplitBillChatStore } from "@/store/useSplitBillChatStore";
@@ -28,9 +41,7 @@ import {
   CheckSquare,
   Plus,
   ChevronRight,
-  Sparkles,
-  ClipboardList,
-  Rocket,
+  Eye,
   CheckCircle2,
   Home,
   CircleHelp,
@@ -38,6 +49,7 @@ import {
   RotateCcw,
   Calendar,
   Info,
+  Loader2,
 } from "lucide-react";
 import { cn, formatToIDR, getDefaultActivityName, getFriendAvatarUrl } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -75,7 +87,7 @@ const SHOW_STEP3_TICKET_CARD = false;
 // load them after hydration so they don't delay the initial render (LCP).
 // (next/dynamic needs the options inline.) `loading: () => null` keeps next/dynamic from suspending to the page's
 // <Suspense> fallback and blanking the wizard while a chunk loads.
-const AIScanForm = dynamic(() => import("@/components/splitbill/AIScanForm").then((m) => m.AIScanForm), { ssr: false, loading: () => null });
+const AIScanForm = dynamic(() => import("@/components/splitbill/AIScanForm").then((m) => m.AIScanForm), { ssr: false, loading: () => <AIScanFormSkeleton /> });
 const BillSummary = dynamic(() => import("@/components/splitbill/BillSummary").then((m) => m.BillSummary), { ssr: false, loading: () => null });
 const SaveBillNudge = dynamic(() => import("@/components/splitbill/SaveBillNudge").then((m) => m.SaveBillNudge), { ssr: false, loading: () => null });
 const VisualReceiptPreview = dynamic(() => import("@/components/splitbill/VisualReceiptPreview").then((m) => m.VisualReceiptPreview), { ssr: false, loading: () => null });
@@ -88,11 +100,73 @@ const InterstitialAdModal = dynamic(() => import("@/components/ads/InterstitialA
 const ChatAgentFAB = dynamic(() => import("@/components/splitbill/chat/ChatAgentFAB").then((m) => m.ChatAgentFAB), { ssr: false, loading: () => null });
 const ChatRoom = dynamic(() => import("@/components/splitbill/chat/ChatRoom").then((m) => m.ChatRoom), { ssr: false, loading: () => null });
 
+// Input-method tab icons (sb-mini-scan-ai / sb-mini-manual-input) with their hues.
+const ScanAiTabIcon = ({ className }: { className?: string }) => (
+  <ScanAiMiniIcon className={className} hue="violet" />
+);
+const ManualTabIcon = ({ className }: { className?: string }) => (
+  <ManualInputMiniIcon className={className} hue="blue" />
+);
+// Tutorial step icons (sb-mini-friends / sb-mini-wallet); step 2 reuses ScanAiTabIcon
+const FriendsTutorialIcon = ({ className }: { className?: string }) => (
+  <FriendsMiniIcon className={className} hue="blue" />
+);
+const WalletTutorialIcon = ({ className }: { className?: string }) => (
+  <WalletMiniIcon className={className} hue="blue" />
+);
+
+// Agent Billy entry card on step 2 is hidden for now; the FAB covers chat entry.
+const SHOW_AGENT_BILLY_ENTRY_CARD = false;
+
+/**
+ * Scroll to the first item or extra cost that still needs a payer/split and
+ * flash it, so "Atur N item lagi" leads straight to the work left.
+ */
+const revealFirstIncompleteRow = () =>
+  revealRow(document.querySelector<HTMLElement>("[data-incomplete]"), { color: "#fde68a", flashes: 2 });
+
+// Each step's title lives in the header; the page itself starts with the form.
+const STEP_TITLES: Record<number, string> = {
+  1: "Siapa aja nih?",
+  2: "Input Pengeluaran",
+  3: "Langkah terakhir",
+  4: "Beres!",
+};
+
 const SplitBillContent = () => {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const step = parseInt(searchParams.get("step") || "1");
+
+  // Slide the step in from the side it came from: right when advancing, left
+  // when going back. Stored-previous-value pattern so it settles in one render.
+  const [renderedStep, setRenderedStep] = useState(step);
+  const [stepDirection, setStepDirection] = useState<"forward" | "back">("forward");
+  if (step !== renderedStep) {
+    setRenderedStep(step);
+    setStepDirection(step > renderedStep ? "forward" : "back");
+  }
+  const stepEnterClass = cn(
+    "animate-in fade-in duration-300 motion-reduce:animate-none",
+    stepDirection === "forward" ? "slide-in-from-right-4" : "slide-in-from-left-4",
+  );
+
+  // Native feel: no rubber-band bounce exposing a blank page behind the wizard,
+  // and no scroll anchoring: when a section grows open (e.g. the extra-cost
+  // form), the page must stay put instead of the browser scrolling to keep
+  // some element further down in place.
+  useEffect(() => {
+    const root = document.documentElement;
+    const previousOverscroll = root.style.overscrollBehaviorY;
+    const previousAnchor = root.style.overflowAnchor;
+    root.style.overscrollBehaviorY = "none";
+    root.style.overflowAnchor = "none";
+    return () => {
+      root.style.overscrollBehaviorY = previousOverscroll;
+      root.style.overflowAnchor = previousAnchor;
+    };
+  }, []);
   const {
     people,
     expenses,
@@ -108,7 +182,7 @@ const SplitBillContent = () => {
     clearSource,
     sourceBucketId,
     sourceReceiptId,
-    scannedTotalAmount,
+    scannedReceipts,
   } = useSplitBillStore();
 
   useEffect(() => {
@@ -147,13 +221,24 @@ const SplitBillContent = () => {
   }, [searchParams]);
 
   const unassignedCount = expenses.filter(
-    (e) => e.who.length === 0 || !e.paidBy,
+    isIncomplete,
   ).length;
   const unassignedAdxCount = additionalExpenses.filter(
-    (e) => e.who.length === 0 || !e.paidBy,
+    isIncomplete,
   ).length;
 
   const { paymentMethods, saveBill } = useWalletStore();
+  // Selected wallets first. Ordered when the wallet list or step changes, not on
+  // every toggle, so a card never jumps out from under the user's finger.
+  const orderedPaymentMethods = useMemo(
+    () =>
+      [...paymentMethods].sort(
+        (a, b) =>
+          Number(selectedPaymentMethodIds.includes(b.id)) - Number(selectedPaymentMethodIds.includes(a.id)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [paymentMethods, step],
+  );
   const calculationResult = useBillCalculations();
   const { totalSpent } = calculationResult;
 
@@ -210,25 +295,28 @@ const SplitBillContent = () => {
     {
       id: "step-people",
       targetId: "onboarding-people-list",
-      title: "Tambah Teman",
+      title: "Tambah teman",
+      icon: FriendsTutorialIcon,
       content:
-        "Pertama, tambahin dulu temen-temen yang mau diajak patungan. Bisa ketik manual atau pilih dari Besties Gua!",
+        "Ketik nama teman yang ikut patungan, atau pilih dari Teman Tersimpan. Minimal 2 orang.",
       position: "bottom",
     },
     {
       id: "step-input",
       targetId: "onboarding-input-method",
-      title: "Input Pengeluaran 📊",
+      title: "Masukkan item",
+      icon: ScanAiTabIcon,
       content:
-        "Pake AI Scan biar nggak capek ketik satu-satu! Tinggal foto struknya, AI yang bakal beresin sisanya. ✨",
+        "Pilih Scan AI buat foto struk, item langsung terisi. Atau Input Manual. Lalu atur siapa yang bayar dan siapa ikut di tiap item.",
       position: "bottom",
     },
     {
       id: "step-payment",
       targetId: "onboarding-payment-methods",
-      title: "Metode Pembayaran 📥",
+      title: "Dompet penerima",
+      icon: WalletTutorialIcon,
       content:
-        "Pilih kemana temen kamu harus bayar patungannya. Bisa pilih lebih dari satu lho!",
+        "Pilih rekening atau e-wallet tujuan transfer teman. Bisa lebih dari satu.",
       position: "top",
     },
   ];
@@ -650,8 +738,8 @@ const SplitBillContent = () => {
     setIsCalculating(true);
     try {
       await saveDraft();
-      toast.success("Split Bill Berhasil Dihitung! 💸✨", {
-        description: "Yuk cek rincian pembayarannya.",
+      toast.success("Split bill berhasil dihitung", {
+        description: "Cek rincian siapa bayar ke siapa.",
         duration: 3000,
       });
       triggerConfetti();
@@ -701,6 +789,7 @@ const SplitBillContent = () => {
     const nextStepNum = step + 1;
     const stepNames = ["", "Teman", "Bill", "Detail", "Hasil"];
     trackSplitBill.stepComplete(nextStepNum, stepNames[nextStepNum] || "");
+    haptic("medium");
     router.replace(`/split-bill?step=${nextStepNum}`);
   };
 
@@ -708,28 +797,32 @@ const SplitBillContent = () => {
     if (step === 1 && people.length < 2) {
       const errorMsg =
         "Waduh, minimal harus ada 2 orang buat Split Bill nih! 👥";
-      toast.error(errorMsg);
+      haptic("error");
+      // Toast copy is plain; the tracked message keeps its old wording for analytics continuity
+      toast.error("Tambahin minimal 2 orang dulu ya");
       trackSplitBill.validationError(step, errorMsg);
       return;
     }
     if (step === 2) {
       const unassignedItems = expenses.filter(
-        (e) => e.who.length === 0 || !e.paidBy,
+        isIncomplete,
       );
       if (unassignedItems.length > 0) {
         const errorMsg =
           "Beberapa item belum di-assign 'Split dengan' atau 'Dibayar oleh'. Tolong lengkapi dulu ya!";
-        toast.error(errorMsg);
+        haptic("error");
+        revealFirstIncompleteRow();
+        toast.error("Lengkapi item yang ditandai kuning dulu ya!");
         trackSplitBill.validationError(step, errorMsg);
         return;
       }
       const unassignedAdx = additionalExpenses.filter(
-        (e) => e.who.length === 0 || !e.paidBy,
+        isIncomplete,
       );
       if (unassignedAdx.length > 0) {
-        const errorMsg =
-          "Beberapa biaya tambahan (pajak/service/diskon) belum di-assign 'Split dengan' atau 'Dibayar oleh'. Tolong lengkapi dulu ya!";
-        toast.error(errorMsg);
+        haptic("error");
+        revealFirstIncompleteRow();
+        toast.error("Lengkapi biaya tambahan yang ditandai kuning dulu ya!");
         // GA4 cuts parameter values at 100 characters, so track a shorter message
         trackSplitBill.validationError(
           step,
@@ -741,25 +834,26 @@ const SplitBillContent = () => {
         setActivityName(getDefaultActivityName());
       }
 
-      // Only compare the scan-sourced items against the receipt's own total —
-      // manually added items are excluded so mixing scan + manual doesn't
-      // false-positive, while editing/deleting a scanned item still does
-      // (it no longer sums up to what the receipt said).
-      const scanDerivedTotal =
-        expenses
-          .filter((e) => e.source === "scan")
-          .reduce((sum, e) => sum + e.amount, 0) +
-        additionalExpenses
-          .filter((e) => e.source === "scan")
-          .reduce((sum, e) => sum + e.amount, 0);
+      // Compare each scanned receipt's printed total with the items that came
+      // from that same scan. Manual items never count. A receipt whose items
+      // were all deleted drops out, so re-scanning or removing a receipt
+      // can't leave a stale total behind; editing/deleting part of a
+      // receipt's items still flags the drift.
+      const rowsFromScan = (scanId: string) => [
+        ...expenses.filter((e) => e.scanId === scanId),
+        ...additionalExpenses.filter((e) => e.scanId === scanId),
+      ];
+      const liveReceipts = scannedReceipts.filter((r) => rowsFromScan(r.scanId).length > 0);
+      const scanTotal = liveReceipts.reduce((sum, r) => sum + r.total, 0);
+      const scanDerivedTotal = liveReceipts.reduce(
+        (sum, r) => sum + rowsFromScan(r.scanId).reduce((s, row) => s + row.amount, 0),
+        0,
+      );
 
-      if (
-        scannedTotalAmount !== null &&
-        scannedTotalAmount > 0 &&
-        scanDerivedTotal !== scannedTotalAmount
-      ) {
+      // Whole rupiah: decimal tax/service or %-derived amounts must not flag "Selisih Rp 0"
+      if (scanTotal > 0 && Math.abs(Math.round(scanDerivedTotal) - Math.round(scanTotal)) >= 1) {
         setTotalMismatchInfo({
-          scanTotal: scannedTotalAmount,
+          scanTotal,
           addedTotal: scanDerivedTotal,
         });
         setShowTotalMismatchModal(true);
@@ -840,17 +934,18 @@ const SplitBillContent = () => {
     }
   };
 
+  // Suggested emoji for the split bill name (offered as a button, never auto-inserted)
+  const nameEmoji =
+    activityName.trim() && !/^\p{Extended_Pictographic}/u.test(activityName.trim())
+      ? suggestEmoji(activityName)
+      : null;
+
   const renderStep = () => {
     switch (step) {
       case 1:
         return (
-          <div className="animate-in fade-in slide-in-from-right-4 duration-500">
-            <div className="flex flex-col items-start text-left gap-1 mb-3">
-              <h2 className="text-lg font-bold text-foreground">Siapa aja nih?</h2>
-              <p className="text-muted-foreground text-xs max-w-[360px]">
-                Tambahkan minimal 2 teman untuk mulai split bill.
-              </p>
-            </div>
+          <div className={stepEnterClass}>
+            <h2 className="sr-only">{STEP_TITLES[1]}</h2>
 
             <PeopleList />
           </div>
@@ -858,41 +953,42 @@ const SplitBillContent = () => {
       case 2:
         const subtotal = expenses.reduce((acc, curr) => acc + curr.amount, 0);
         return (
-          <div className="animate-in fade-in slide-in-from-right-4 duration-500">
-            <div className="flex flex-col items-start text-left gap-1 mb-3">
-              <h2 className="text-lg font-bold text-foreground">Input Pengeluaran</h2>
-              <p className="text-muted-foreground text-xs max-w-[360px]">
-                Scan struk pake AI biar cepet, atau input manual
-              </p>
-            </div>
+          <div className={stepEnterClass}>
+            <h2 className="sr-only">{STEP_TITLES[2]}</h2>
 
-            <div className="space-y-6">
-              {people.length < 2 && (
-                <Card
-                  onClick={prevStep}
-                  className="border border-amber-500/10 bg-amber-50/50 cursor-pointer hover:bg-amber-100/50 transition-colors animate-in fade-in zoom-in-95 duration-300"
-                >
-                  <CardContent className="px-4 py-3 flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-full bg-amber-500/10 flex items-center justify-center shrink-0">
-                      <Users className="w-5 h-5 text-amber-600" />
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-amber-800 text-sm">
-                        Waduh, belum ada teman nih!
-                      </h4>
-                      <p className="text-xs text-amber-700/70 mt-0.5">
-                        Tap di sini buat tambahin teman dulu ya.
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+            <div className={cn("space-y-6", FLAT_GAP)}>
+              <SectionCard className="overflow-hidden">
+                {/* Not enough friends yet: attached to the top of the input section */}
+                {people.length < 2 && (
+                  <button
+                    type="button"
+                    // Straight to step 1: prevStep could open the drop-off survey
+                    onClick={() => router.replace("/split-bill?step=1")}
+                    className={cn(
+                      "flex w-full items-center gap-3 border-b border-amber-200 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-amber-100 animate-in fade-in duration-300 focus-visible:outline-2 focus-visible:outline-amber-500 focus-visible:-outline-offset-2",
+                      INCOMPLETE_ROW_CLASS,
+                    )}
+                  >
+                    <FriendsMiniIcon className="h-9 w-9" hue="amber" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-amber-900">
+                        Tambahin teman dulu, ya
+                      </span>
+                      <span className="mt-0.5 block text-xs text-amber-800/80">
+                        Split bill butuh minimal 2 orang. Sekarang baru {people.length}.
+                      </span>
+                    </span>
+                    <span className="flex h-8 shrink-0 items-center gap-0.5 rounded-full bg-white px-3 text-xs font-bold text-amber-800">
+                      Tambah
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )}
 
-              <Card>
                 {/* Quota card — attached directly below Scan AI tab */}
                 {activeTab === "ai" && (
                   <div>
-                    <AIScanQuotaBanner className="rounded-t-sm" variant="strip" />
+                    <AIScanQuotaBanner variant="strip" />
                   </div>
                 )}
                 <CardContent className="p-0 sm:p-0">
@@ -903,13 +999,13 @@ const SplitBillContent = () => {
                       {
                         id: "ai",
                         label: "Scan AI",
-                        icon: Sparkles,
+                        icon: ScanAiTabIcon,
                       },
                       {
                         id: "manual",
                         label: "Input Manual",
-                        icon: ClipboardList,
-                        badge: isScanQuotaExhausted ? "Free" : undefined,
+                        icon: ManualTabIcon,
+                        badge: isScanQuotaExhausted ? "Gratis" : undefined,
                       },
                     ]}
                     activeId={activeTab}
@@ -932,7 +1028,7 @@ const SplitBillContent = () => {
                   )} */}
 
                   {activeTab === "manual" && !isAuthenticated && !isAIBannerDismissed && (
-                    <div className="px-4 pb-4">
+                    <div className="px-3 pb-3">
                       <AIScanPromoBanner
                         onDismiss={() => setIsAIBannerDismissed(true)}
                         onLoginClick={() => setShowAIScanAuthModal(true)}
@@ -944,13 +1040,29 @@ const SplitBillContent = () => {
                     {activeTab === "manual" ? (
                       <ManualInputForm />
                     ) : (
-                      <AIScanForm onLoginClick={() => setShowAIScanAuthModal(true)} />
+                      <AIScanForm
+                        onLoginClick={() => setShowAIScanAuthModal(true)}
+                        onSwitchToManual={() => {
+                          setActiveTab("manual");
+                          trackSplitBill.inputMethod("manual");
+                        }}
+                      />
                     )}
                   </div>
                 </CardContent>
-              </Card>
+              </SectionCard>
 
-              <AgentBillyEntryCard />
+              {SHOW_AGENT_BILLY_ENTRY_CARD && <AgentBillyEntryCard />}
+
+              {expenses.length === 0 && (
+                <SectionCard className="flex flex-col items-center gap-1.5 px-6 py-8 text-center">
+                  <EmptyReceiptSpot className="w-24 h-24 mb-1" />
+                  <p className="text-sm font-bold text-foreground/70">Belum ada item</p>
+                  <p className="text-xs text-muted-foreground max-w-[260px]">
+                    Item yang kamu scan atau tambah bakal muncul di sini.
+                  </p>
+                </SectionCard>
+              )}
 
               <ExpenseList />
               <AdditionalExpenses />
@@ -959,15 +1071,10 @@ const SplitBillContent = () => {
         );
       case 3:
         return (
-          <div className="animate-in fade-in slide-in-from-right-4 duration-500">
-            <div className="flex flex-col items-start text-left gap-1 mb-3">
-              <h2 className="text-lg font-bold text-foreground">Langkah Terakhir!</h2>
-              <p className="text-muted-foreground text-xs max-w-[360px]">
-                Tambahkan nama split bill agar mudah dicari nanti.
-              </p>
-            </div>
+          <div className={stepEnterClass}>
+            <h2 className="sr-only">{STEP_TITLES[3]}</h2>
 
-            <div className="space-y-6">
+            <div className={cn("space-y-6", FLAT_GAP)}>
 
               {/* Bill Quick View - Realistic Ticket Style */}
               {SHOW_STEP3_TICKET_CARD && (
@@ -1047,43 +1154,87 @@ const SplitBillContent = () => {
                 </div>
               )}
 
-              <Card className="shadow-soft">
-                <CardContent className="p-5 space-y-4">
+              {/* Recap: what is about to be saved */}
+              <SectionCard className="flex items-center gap-3 p-4 shadow-soft">
+                <button
+                  type="button"
+                  onClick={() => router.replace("/split-bill?step=1")}
+                  aria-label="Ubah peserta"
+                  className="flex shrink-0 -space-x-2 rounded-full cursor-pointer active:scale-95 transition-transform"
+                >
+                  {people.slice(0, 3).map((name) => (
+                    <img
+                      key={name}
+                      src={getFriendAvatarUrl(name, 80)}
+                      alt=""
+                      className="h-9 w-9 rounded-full border-2 border-white bg-white"
+                    />
+                  ))}
+                  {people.length > 3 && (
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-primary/10 text-xs font-bold text-primary tabular-nums">
+                      +{people.length - 3}
+                    </span>
+                  )}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-black text-foreground tabular-nums">{formatToIDR(totalSpent)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {people.length} orang · {expenses.length + additionalExpenses.length} item
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => router.replace("/split-bill?step=2")}
+                  className="h-8 shrink-0 rounded-full bg-primary/5 px-3 text-xs font-bold text-primary hover:bg-primary/10 cursor-pointer"
+                >
+                  Ubah
+                </button>
+              </SectionCard>
+
+              <SectionCard className="shadow-soft">
+                <CardContent className="p-5 max-sm:p-4 space-y-4">
                   <div className="flex items-center gap-2 px-1">
-                    <label className="text-sm font-bold text-foreground flex items-center gap-2">
-                      Nama Split Bill
-                      <span className="text-[10px] font-medium text-muted-foreground">
-                        (Opsional)
-                      </span>
+                    <label htmlFor="activity-name" className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                      Nama split bill
+                      <span className="text-xs font-normal text-muted-foreground">(opsional)</span>
                     </label>
                   </div>
 
                   <div className="relative">
                     <Input
-                      placeholder="Contoh: Makan Siang Tim"
+                      id="activity-name"
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      placeholder="Contoh: Makan siang tim"
                       value={activityName}
-                      onChange={(e) => {
-                        const newValue = e.target.value;
-                        const emoji = suggestEmoji(newValue);
-
-                        if (emoji && !newValue.includes(emoji)) {
-                          const hasEmoji = /^\p{Emoji}/u.test(newValue);
-                          if (!hasEmoji) {
-                            setActivityName(`${emoji} ${newValue}`);
-                            return;
-                          }
-                        }
-                        setActivityName(newValue);
-                      }}
-                      className="bg-white border-primary/10 h-12 text-sm font-bold px-4 focus-visible:ring-primary/20"
+                      onChange={(e) => setActivityName(e.target.value)}
+                      className={cn(
+                        "bg-white border-primary/10 h-12 font-bold px-4 focus-visible:ring-primary/20",
+                        nameEmoji && "pr-16",
+                      )}
                     />
+                    {/* Emoji is offered, not inserted: typing never jumps the cursor */}
+                    {nameEmoji && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptic();
+                          setActivityName(`${nameEmoji} ${activityName.trimStart()}`);
+                        }}
+                        aria-label={`Tambah ${nameEmoji} di depan nama`}
+                        className="absolute right-2 top-1/2 flex h-8 -translate-y-1/2 items-center gap-0.5 rounded-full bg-primary/5 px-2.5 text-base hover:bg-primary/10 active:scale-95 transition-transform cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-primary">+</span>
+                        {nameEmoji}
+                      </button>
+                    )}
                   </div>
 
-                  <p className="text-[11px] text-muted-foreground px-1 -mt-2">
-                    Dipakai untuk riwayat & saat dibagikan ke teman.
+                  <p className="text-xs text-muted-foreground px-1 -mt-2">
+                    Muncul di riwayat dan saat dibagikan ke teman.
                   </p>
 
-                  <div className="flex flex-wrap gap-2 pt-1">
+                  <div className="flex gap-2 overflow-x-auto pt-1 pb-1 scrollbar-hide -mx-4 px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
                     {[
                       { name: "Makan Bareng", emoji: "🍱" },
                       { name: "Liburan", emoji: "✈️" },
@@ -1094,14 +1245,15 @@ const SplitBillContent = () => {
                       <button
                         key={pick.name}
                         onClick={() => {
+                          haptic();
                           setActivityName(`${pick.emoji} ${pick.name}`);
                           trackSplitBill.quickPickActivity(pick.name);
                         }}
                         className={cn(
-                          "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-bold transition-all active:scale-95 cursor-pointer",
+                          "flex shrink-0 items-center gap-1.5 h-8 px-3.5 rounded-full border text-xs font-semibold whitespace-nowrap transition-all active:scale-95 cursor-pointer",
                           activityName === `${pick.emoji} ${pick.name}`
-                            ? "bg-primary text-white shadow-sm"
-                            : "bg-primary/5 text-primary/70 hover:bg-primary/10 border border-primary/10",
+                            ? "border-primary bg-primary text-white"
+                            : "border-slate-200 bg-white text-foreground hover:bg-slate-50",
                         )}
                       >
                         <span>{pick.emoji}</span>
@@ -1110,59 +1262,61 @@ const SplitBillContent = () => {
                     ))}
                   </div>
                 </CardContent>
-              </Card>
+              </SectionCard>
 
-              <Card className="shadow-soft">
+              <SectionCard className="shadow-soft">
                 <CardContent
                   id="onboarding-payment-methods"
-                  className="p-5 space-y-4"
+                  className="p-5 max-sm:p-4 space-y-4"
                 >
                   {paymentMethods.length === 0 ? (
-                    <div className="flex items-center justify-between gap-3 px-1">
-                      <span className="text-sm font-bold">
-                        Tambah Dompet Penerima
-                      </span>
+                    <div className="flex items-center gap-3">
+                      <WalletMiniIcon className="h-10 w-10" hue="blue" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-foreground">Dompet penerima</p>
+                        <p className="text-xs text-muted-foreground">Tambah rekening atau e-wallet biar teman gampang transfer.</p>
+                      </div>
                       <Button
                         type="button"
                         variant="outline"
-                        size="sm"
-                        className="shrink-0 gap-1"
+                        className="h-9 shrink-0 gap-1 border-slate-200 px-3 text-xs font-bold"
                         onClick={openAddWallet}
                       >
-                        <Plus className="w-4 h-4" />
+                        <Plus className="h-4 w-4" />
                         Tambah
                       </Button>
                     </div>
                   ) : (
                     <>
                       <div className="flex items-center justify-between px-1">
-                        <label className="text-sm font-bold flex items-center gap-2">
-                          Dompet Penerima 📥
-                          <span className="text-[10px] font-medium text-muted-foreground">
-                            (Opsional)
-                          </span>
+                        <label className="text-sm font-bold flex items-center gap-1.5">
+                          Dompet penerima
+                          <span className="text-xs font-normal text-muted-foreground">(opsional)</span>
                         </label>
                         {selectedPaymentMethodIds.length > 0 && (
-                          <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                            {selectedPaymentMethodIds.length} Terpilih
+                          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
+                            {selectedPaymentMethodIds.length} dipilih
                           </span>
                         )}
                       </div>
 
-                      <p className="text-[11px] text-muted-foreground px-1 -mt-2 leading-relaxed">
-                        Pilih dompet kamu biar temen gampang bayarnya.
+                      <p className="text-xs text-muted-foreground px-1 -mt-2 leading-relaxed">
+                        Pilih ke mana teman transfer. Bisa lebih dari satu.
                       </p>
 
-                      <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-1 px-1">
-                        <Card
+                      <div className="flex items-stretch gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-4 px-4 sm:-mx-1 sm:px-1">
+                        <button
+                          type="button"
                           onClick={openAddWallet}
-                          className="relative h-[30vw] sm:h-[157px] shrink-0 aspect-square rounded-sm border border-dashed border-primary/20 flex flex-col items-center justify-center gap-1.5 text-primary/40 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all active:scale-95 cursor-pointer bg-white shadow-none"
+                          className="flex w-[26vw] max-w-[120px] shrink-0 flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-slate-300 bg-slate-50 text-sm font-semibold text-muted-foreground transition-colors hover:bg-slate-100 active:scale-95 cursor-pointer"
                         >
-                          <Plus className="w-5 h-5" />
-                          <span className="text-[11px] font-bold">Tambah</span>
-                        </Card>
+                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-primary">
+                            <Plus className="h-5 w-5" />
+                          </span>
+                          Tambah
+                        </button>
 
-                        {paymentMethods.map((method: PaymentMethod) => (
+                        {orderedPaymentMethods.map((method: PaymentMethod) => (
                           <WalletSelectionCard
                             key={method.id}
                             method={method}
@@ -1173,6 +1327,7 @@ const SplitBillContent = () => {
                               const isSelected = !selectedPaymentMethodIds.includes(
                                 method.id,
                               );
+                              haptic();
                               togglePaymentMethodSelection(method.id);
                               trackWallet.selectPaymentMethod(
                                 method.id,
@@ -1185,7 +1340,7 @@ const SplitBillContent = () => {
                     </>
                   )}
                 </CardContent>
-              </Card>
+              </SectionCard>
 
               <AddPaymentMethodBottomSheet
                 isOpen={isAddWalletOpen}
@@ -1282,15 +1437,10 @@ const SplitBillContent = () => {
           );
         }
         return (
-          <div className="animate-in fade-in zoom-in duration-500">
-            <div className="text-left space-y-1 mb-3">
-              <h2 className="text-lg text-foreground font-bold">Beres!</h2>
-              <p className="text-muted-foreground text-xs">
-                Ini rincian siapa bayar ke siapa.
-              </p>
-            </div>
+          <div className={stepEnterClass}>
+            <h2 className="sr-only">{STEP_TITLES[4]}</h2>
 
-            <div className="space-y-6">
+            <div className={cn("space-y-6", FLAT_GAP)}>
               {expenses.length === 0 ? (
                 <EmptyState
                   icon={ReceiptText}
@@ -1345,16 +1495,18 @@ const SplitBillContent = () => {
     }
   };
   const steps = [
-    { id: 1, label: "Input Teman", icon: Users },
-    { id: 2, label: "Input Bill", icon: ReceiptText },
-    { id: 3, label: "Input Detail", icon: PenLine },
-    { id: 4, label: "Hasil Beres", icon: CheckSquare },
+    { id: 1, label: "Teman", icon: Users },
+    { id: 2, label: "Item", icon: ReceiptText },
+    { id: 3, label: "Detail", icon: PenLine },
+    { id: 4, label: "Hasil", icon: CheckSquare },
   ];
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center relative">
       <Header
-        title="Split Bill"
+        title={
+          !isSaved && STEP_TITLES[step] ? STEP_TITLES[step] : "Split Bill"
+        }
         showBackButton
         onBack={prevStep}
         sticky={true}
@@ -1371,10 +1523,7 @@ const SplitBillContent = () => {
                 <CircleHelp className="w-5 h-5 text-white" />
                 {/* Hint for first-time visitors until they open it once */}
                 {_hasHydrated && !hasSeenTutorial && (
-                  <span className="absolute top-2 right-2 flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400" />
-                  </span>
+                  <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-primary bg-amber-400" />
                 )}
               </button>
             )}
@@ -1389,16 +1538,18 @@ const SplitBillContent = () => {
         }
       />
 
-      <div className="relative w-full max-w-[600px] flex-1 flex flex-col">
+      <div className={cn("relative w-full max-w-[600px] flex-1 flex flex-col", FLAT_BACKDROP)}>
         {/* Stepper Row */}
         {!isSaved && (
-          <div className="relative z-20">
-            <StepperV2 steps={steps} currentStep={step} />
+          <div className="relative z-20 max-sm:bg-white max-sm:border-b max-sm:border-slate-200/70">
+            <StepperV2 steps={steps} currentStep={step} className="max-sm:bg-white" />
           </div>
         )}
 
-        <main className="relative z-10 w-full px-4 pt-4 pb-8 space-y-8">
-          {renderStep()}
+        <main className="relative z-10 w-full px-4 pt-4 max-sm:pt-0 pb-8 space-y-8">
+          <FlatSectionsProvider>
+            <div key={step}>{renderStep()}</div>
+          </FlatSectionsProvider>
         </main>
       </div>
 
@@ -1406,24 +1557,21 @@ const SplitBillContent = () => {
       <div className="sticky bottom-0 w-full z-50 pointer-events-none flex justify-center mt-auto">
         <div className="w-full max-w-[600px] relative pointer-events-auto flex flex-col">
           {/* Solid background area for the actions */}
-          <div className="bg-background px-4 pb-4 pb-safe flex flex-col">
+          <div className="bg-background px-4 pb-4 pb-safe flex flex-col max-sm:bg-white max-sm:pt-3 max-sm:border-t max-sm:border-slate-200/70">
             {step === 1 && (
               <Button
                 onClick={nextStep}
                 disabled={isSavingDraft}
                 className={cn(
-                  "w-full h-14 text-lg font-bold shadow-xl transition-all duration-300 active:scale-95 flex items-center justify-center",
+                  "w-full h-14 text-lg font-bold transition-all duration-300 active:scale-95 flex items-center justify-center",
                   people.length >= 2
-                    ? "bg-primary text-white shadow-primary/20"
+                    ? "bg-primary text-white"
                     : "bg-primary/10 text-primary shadow-none opacity-80",
                 )}
               >
                 {isSavingDraft ? (
                   <div className="flex items-center justify-center gap-2.5">
-                    <div className="relative flex h-3 w-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
-                    </div>
+                    <Loader2 className="w-5 h-5 animate-spin" />
                     <span>Sabar bestie, lagi diproses... ✨</span>
                   </div>
                 ) : (
@@ -1440,14 +1588,14 @@ const SplitBillContent = () => {
             {step === 2 && (
               <>
                 {expenses.length > 0 && (
-                  <div className="flex items-center justify-between px-1 py-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <ReceiptText className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span className="text-[11px] font-semibold text-muted-foreground truncate">
-                        Total ({expenses.length + additionalExpenses.length} item) · cocokkan dengan struk
+                  <div className="flex items-center justify-between gap-3 px-1 py-2 max-sm:pt-0">
+                    <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <ReceiptText className="h-4 w-4 shrink-0 text-primary" />
+                      <span>
+                        Total <span className="font-semibold text-foreground">{expenses.length + additionalExpenses.length} item</span>
                       </span>
                     </div>
-                    <span className="text-sm font-black text-emerald-600 shrink-0 ml-2">
+                    <span className="shrink-0 text-base font-black text-primary tabular-nums">
                       {formatToIDR(totalSpent)}
                     </span>
                   </div>
@@ -1457,35 +1605,32 @@ const SplitBillContent = () => {
                   onClick={nextStep}
                   disabled={expenses.length === 0 || isSavingDraft}
                   className={cn(
-                    "w-full h-14 text-lg font-bold shadow-xl transition-all duration-300 flex items-center justify-center",
+                    "w-full h-14 text-base font-bold transition-all duration-300 flex items-center justify-center",
                     expenses.length > 0 &&
                       unassignedCount === 0 &&
                       unassignedAdxCount === 0
-                      ? "bg-success text-success-foreground shadow-success/20"
-                      : "bg-primary text-white shadow-primary/20",
+                      ? "bg-success text-success-foreground"
+                      : "bg-primary text-white",
                     expenses.length === 0 &&
                     "opacity-100 bg-primary/10 text-primary/40 shadow-none",
                   )}
                 >
                   {isSavingDraft ? (
                     <div className="flex items-center justify-center gap-2.5">
-                      <div className="relative flex h-3 w-3">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
-                      </div>
-                      <span>Hold up, lagi masak... 👨‍🍳🔥</span>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span>Menyimpan...</span>
                     </div>
                   ) : (
                     <>
                       {(() => {
                         const totalUnassigned = unassignedCount + unassignedAdxCount;
                         if (expenses.length > 0 && totalUnassigned === 0) {
-                          return "Lengkap, Lanjutkan! ✅";
+                          return "Lanjut ke detail";
                         }
                         if (totalUnassigned > 0) {
-                          return `Lanjutkan (Atur ${totalUnassigned} item lagi)`;
+                          return `Atur ${totalUnassigned} item lagi`;
                         }
-                        return "Lanjutkan";
+                        return "Lanjut";
                       })()}
                       <ChevronRight className="ml-2 w-5 h-5" />
                     </>
@@ -1494,6 +1639,11 @@ const SplitBillContent = () => {
               </>
             )}
 
+            {step === 3 && !isAuthenticated && (
+              <p className="pb-2 text-center text-xs text-muted-foreground">
+                Lihat hasil tanpa login, atau simpan biar bisa dibagikan ke teman.
+              </p>
+            )}
             {step === 3 && (
               <div className={cn("grid gap-3", isAuthenticated ? "grid-cols-1" : "grid-cols-2")}>
                 {!isAuthenticated && (
@@ -1505,11 +1655,12 @@ const SplitBillContent = () => {
                   >
                     {isCalculating ? (
                       <div className="flex items-center justify-center gap-2">
-                        <span>Ngitung... 🧮</span>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Menghitung...</span>
                       </div>
                     ) : (
                       <>
-                        <Rocket className="mr-1.5 w-4 h-4" /> Preview Hasil
+                        <Eye className="mr-1.5 w-4 h-4" /> Lihat hasil
                       </>
                     )}
                   </Button>
@@ -1540,19 +1691,16 @@ const SplitBillContent = () => {
                     action();
                   }}
                   disabled={isCalculating || isFinalizing}
-                  className="h-14 text-base font-bold bg-primary text-white shadow-xl shadow-primary/30 active:scale-95 transition-all flex items-center justify-center"
+                  className="h-14 text-base font-bold bg-primary text-white active:scale-95 transition-all flex items-center justify-center"
                 >
                   {isCalculating || isFinalizing ? (
                     <div className="flex items-center justify-center gap-2">
-                      <div className="relative flex h-3 w-3">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
-                      </div>
-                      <span>Proses... ⚡</span>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span>Menyimpan...</span>
                     </div>
                   ) : (
                     <>
-                      <CheckCircle2 className="mr-1.5 w-4 h-4" /> {isAuthenticated ? "Hitung & Simpan Split Bill" : "Simpan Split Bill"}
+                      <CheckCircle2 className="mr-1.5 w-4 h-4" /> {isAuthenticated ? "Hitung & simpan" : "Simpan"}
                     </>
                   )}
                 </Button>
@@ -1563,23 +1711,21 @@ const SplitBillContent = () => {
               <Button
                 onClick={() => {
                   if (expenses.length === 0) {
-                    toast.error("Belum ada item nih! 📝", {
-                      description:
-                        "Yuk isi dulu item belanjaan atau pengeluarannya sebelum disimpan.",
+                    toast.error("Belum ada item", {
+                      description: "Tambahkan item dulu sebelum disimpan.",
                       duration: 4000,
                     });
                     return;
                   }
                   const hasUnassigned = expenses.some(
-                    (e) => e.who.length === 0 || !e.paidBy
+                    isIncomplete
                   );
                   const hasUnassignedAdx = additionalExpenses.some(
-                    (e) => e.who.length === 0 || !e.paidBy
+                    isIncomplete
                   );
                   if (hasUnassigned || hasUnassignedAdx) {
-                    toast.error("Ada item yang belum dilengkapi! ⚠️", {
-                      description:
-                        "Pastikan semua item sudah di-assign 'Split dengan' dan 'Dibayar oleh' ya.",
+                    toast.error("Ada item yang belum lengkap", {
+                      description: "Pilih yang bayar dan split dengan siapa di semua item.",
                       duration: 4000,
                     });
                     return;
@@ -1587,14 +1733,11 @@ const SplitBillContent = () => {
                   handleFinalize();
                 }}
                 disabled={isFinalizing}
-                className="w-full h-14 text-lg font-bold bg-primary text-white shadow-xl shadow-primary/30 active:scale-95 transition-all !disabled:opacity-70 flex items-center justify-center"
+                className="w-full h-14 text-lg font-bold bg-primary text-white active:scale-95 transition-all !disabled:opacity-70 flex items-center justify-center"
               >
                 {isFinalizing ? (
                   <div className="flex items-center justify-center gap-2.5">
-                    <div className="relative flex h-3 w-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
-                    </div>
+                    <Loader2 className="w-5 h-5 animate-spin" />
                     <span>Wait, lagi disimpen... 💅</span>
                   </div>
                 ) : (
@@ -1615,7 +1758,14 @@ const SplitBillContent = () => {
         onSuccess={() => {
           handleFinalize();
         }}
-        iconSrc="/img/feature-splitbill-scan.png"
+        title="Simpan split bill kamu"
+        description="Login gratis biar hasilnya tersimpan dan bisa dibagikan."
+        benefits={[
+          "Link hasil bisa dibagikan ke teman",
+          "Riwayat split bill tersimpan di akun",
+          "Buka lagi dari HP mana aja",
+        ]}
+        iconSrc="/img/success-save-split-bill.png"
         redirectPath={(() => {
           const currentParams = new URLSearchParams(searchParams.toString());
           currentParams.set("step", step.toString());
@@ -1627,82 +1777,65 @@ const SplitBillContent = () => {
       <BottomSheet
         isOpen={showTotalMismatchModal}
         onClose={() => setShowTotalMismatchModal(false)}
-        title={
-          totalMismatchInfo
-            ? `Selisih ${formatToIDR(
-              Math.abs(totalMismatchInfo.scanTotal - totalMismatchInfo.addedTotal),
-            )} dari Struk 🧐`
-            : "Total Tidak Cocok 🧐"
-        }
+        title="Total belum cocok sama struk"
         showBackButton={false}
-        headerAction={<></>}
         footer={
           <div className="grid grid-cols-2 gap-3">
             <Button
               variant="outline"
               onClick={() => setShowTotalMismatchModal(false)}
-              className="h-12 font-bold cursor-pointer"
+              className="h-12 border-slate-200 font-semibold text-foreground cursor-pointer"
             >
-              Periksa
+              Periksa lagi
             </Button>
             <Button
               onClick={() => {
                 setShowTotalMismatchModal(false);
                 advanceStep();
               }}
-              className="h-12 font-bold shadow-lg cursor-pointer bg-primary text-white shadow-primary/20"
+              className="h-12 font-bold cursor-pointer"
             >
-              Lanjutkan
+              Tetap lanjut
             </Button>
           </div>
         }
       >
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 shrink-0 bg-primary/10 rounded-full flex items-center justify-center">
-            <ReceiptText className="w-5 h-5 text-primary" />
-          </div>
-          <p className="text-sm text-muted-foreground font-medium leading-relaxed line-clamp-2">
-            {totalMismatchInfo &&
-              totalMismatchInfo.addedTotal < totalMismatchInfo.scanTotal
-              ? "Kami mendeteksi ada kemungkinan item yang kelewat."
-              : "Kami mendeteksi ada kemungkinan item ganda atau salah nominal."}
+        <div className="flex flex-col items-center text-center">
+          <ReceiptMismatchSpot className="h-20 w-20" />
+          <p className="mt-2 max-w-[320px] text-sm leading-relaxed text-muted-foreground">
+            {totalMismatchInfo && totalMismatchInfo.addedTotal < totalMismatchInfo.scanTotal
+              ? "Kayaknya ada item yang kelewat. Cek lagi daftar item dengan struknya."
+              : "Kayaknya ada item dobel atau nominal yang salah. Cek lagi dengan struknya."}
           </p>
         </div>
 
         {totalMismatchInfo && (
-          <div className="rounded-sm bg-amber-50 border border-amber-200 p-3 mt-4 space-y-1.5 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-amber-800">Total hasil scan AI</span>
-              <span className="font-bold text-amber-950">
+          <div className="mt-4 rounded-sm border border-slate-200 bg-white text-sm">
+            <div className="flex items-center justify-between px-4 py-2.5">
+              <span className="text-muted-foreground">Total di struk</span>
+              <span className="font-semibold text-foreground tabular-nums">
                 {formatToIDR(totalMismatchInfo.scanTotal)}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-amber-800">Total yang ditambahkan</span>
-              <span className="font-bold text-amber-950">
+            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-2.5">
+              <span className="text-muted-foreground">Total item hasil scan</span>
+              <span className="font-semibold text-foreground tabular-nums">
                 {formatToIDR(totalMismatchInfo.addedTotal)}
               </span>
             </div>
-            <div className="flex items-center justify-between border-t border-amber-200 pt-1.5 mt-1.5">
-              <span className="text-amber-800">Selisih</span>
-              <span className="font-bold text-red-600">
-                {formatToIDR(
-                  Math.abs(
-                    totalMismatchInfo.scanTotal - totalMismatchInfo.addedTotal,
-                  ),
-                )}
+            <div className="flex items-center justify-between border-t border-slate-200 bg-amber-50 px-4 py-3">
+              <span className="font-bold text-amber-900">Selisih</span>
+              <span className="text-base font-black text-amber-700 tabular-nums">
+                {formatToIDR(Math.abs(totalMismatchInfo.scanTotal - totalMismatchInfo.addedTotal))}
               </span>
             </div>
           </div>
         )}
 
-        <div className="flex items-start gap-2 rounded-sm bg-primary/5 p-2.5 mt-3 text-xs text-muted-foreground">
-          <Info className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-          <span>
-            Verifikasi ini cuma bandingin item hasil scan struk AI. Item yang
-            kamu tambah manual gak dihitung di pengecekan ini.
-          </span>
-        </div>
+        <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+          Yang dibandingkan cuma item dari scan struk. Item yang kamu tambah manual gak ikut dihitung.
+        </p>
       </BottomSheet>
 
       {/* Auth Modal for AI Scan Entry Points */}
@@ -1710,7 +1843,12 @@ const SplitBillContent = () => {
         isOpen={showAIScanAuthModal}
         onClose={() => setShowAIScanAuthModal(false)}
         title="Masuk untuk Scan AI"
-        description="Yuk masuk sekarang untuk menikmati fitur Scan Struk Otomatis pakai AI secara gratis! ✨"
+        description="Foto struknya, AI yang baca item, harga, dan pajaknya. Gratis."
+        benefits={[
+          "Scan struk otomatis, gak perlu ketik satu-satu",
+          "Kuota scan lebih banyak tiap hari",
+          "Riwayat split bill tersimpan di akun",
+        ]}
         showRegisterLink={false}
         iconSrc="/img/feature-splitbill-scan.png"
         redirectPath={(() => {
@@ -1752,7 +1890,10 @@ const SplitBillContent = () => {
       />
 
       {/* SplitBill Chat Agent */}
-      <ChatAgentFAB bottomClass={step === 2 && expenses.length > 0 ? "bottom-32" : "bottom-24"} />
+      {/* When step 2 shows the Agent Billy entry card inline, one entry point is enough. */}
+      {(!SHOW_AGENT_BILLY_ENTRY_CARD || step !== 2) && (
+        <ChatAgentFAB bottomClass={step === 2 && expenses.length > 0 ? "bottom-32" : "bottom-24"} />
+      )}
       <ChatRoom />
     </div>
   );

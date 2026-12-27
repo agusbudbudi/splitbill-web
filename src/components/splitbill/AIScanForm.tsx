@@ -3,20 +3,18 @@
 import React, { useState, useRef, useCallback } from "react";
 import { Button } from "@/components/ui/Button";
 import {
-  Sparkles,
   CheckCircle2,
-  Info,
   History,
   Gift,
-  ShieldCheck,
-  Camera,
+  Loader2,
+  Check,
+  AlertCircle,
 } from "lucide-react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { scanReceipt, ReceiptScanResult, ReceiptItem } from "@/lib/AIService";
 import { LoadingModal } from "@/components/ui/LoadingModal";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import { toast } from "sonner";
 // Removed unused FeatureBanner import
 
@@ -26,11 +24,71 @@ import { AuthModal } from "@/components/auth/AuthModal";
 
 import { AIScanBenefits } from "@/components/ui/AIScanBenefits";
 import { GUEST_LIMIT, getGuestScanQuota, incrementGuestScanCount } from "@/lib/utils/guestQuota";
-import { getDefaultActivityName } from "@/lib/utils";
+import { formatToIDR, getDefaultActivityName } from "@/lib/utils";
 import { compressImageFile } from "@/lib/utils/imageCompress";
 import { ReceiptImagePicker } from "@/components/splitbill/ReceiptImagePicker";
+import { CheckMiniIcon, ScanAiMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { GoogleIcon } from "@/components/auth/GoogleIcon";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { PersonSelector } from "@/components/splitbill/PersonSelector";
+import { haptic } from "@/lib/utils/haptics";
+import { ScanLockedSpot } from "@/components/illustrations/spot/ScanLockedSpot";
+import { AIScanFormSkeleton } from "@/components/splitbill/AIScanFormSkeleton";
 
-export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
+/**
+ * Shown when the scan quota is used up: illustration, plain explanation, the
+ * one action that unlocks scanning, and a way out to manual input.
+ */
+/** Id that ties one imported scan's items to its receipt total. */
+const newScanId = () =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+function ScanQuotaBarrier({
+  title,
+  body,
+  action,
+  onManualClick,
+}: {
+  title: string;
+  body: React.ReactNode;
+  action: React.ReactNode;
+  onManualClick?: () => void;
+}) {
+  return (
+    <div className="space-y-4 animate-in fade-in duration-500">
+      <div className="flex flex-col items-center px-2 pt-2 text-center">
+        <ScanLockedSpot className="h-24 w-24" />
+        <h3 className="mt-3 text-lg font-bold text-foreground text-balance">{title}</h3>
+        <p className="mt-1 max-w-[320px] text-sm leading-relaxed text-muted-foreground">{body}</p>
+        <div className="mt-5 w-full space-y-2">
+          {action}
+          {onManualClick && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onManualClick}
+              className="h-11 w-full text-sm font-semibold text-primary hover:bg-primary/5"
+            >
+              Input manual aja
+            </Button>
+          )}
+        </div>
+      </div>
+      <AIScanBenefits />
+    </div>
+  );
+}
+
+export const AIScanForm = ({
+  onLoginClick,
+  onSwitchToManual,
+}: {
+  onLoginClick?: () => void;
+  /** Lets the quota barrier send the user to the manual tab instead of a dead end */
+  onSwitchToManual?: () => void;
+}) => {
   const [image, setImage] = useState<string | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanResult, setScanResult] = useState<ReceiptScanResult | null>(null);
@@ -41,9 +99,11 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
   );
   const [showImportAuthModal, setShowImportAuthModal] = useState(false);
   const [justImported, setJustImported] = useState<{ count: number } | null>(null);
+  // A scan result waiting for "who paid?" before it is added to the bill
+  const [pendingImport, setPendingImport] = useState<{ result: ReceiptScanResult; image: string | null } | null>(null);
   const scanStartTimeRef = useRef<number | null>(null);
 
-  const { addExpense, setActivityName, addAdditionalExpense, pendingCapturedImage, clearPendingCapturedImage, addScannedReceiptImage, addScannedTotalAmount } =
+  const { people, addExpense, setActivityName, addAdditionalExpense, pendingCapturedImage, clearPendingCapturedImage, addScannedReceiptImage, addScannedReceipt } =
     useSplitBillStore();
   const { isAuthenticated, user, getCurrentUser, isInitialized } =
     useAuthStore();
@@ -114,7 +174,7 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
 
           // Delayed import to ensure store and DOM are fully synchronized
           setTimeout(() => {
-            importItemsDirectly(parsed.result, parsed.image);
+            requestImport(parsed.result, parsed.image);
           }, 100);
         } catch (e) {
           console.error("Failed to parse pending scan result:", e);
@@ -124,8 +184,15 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
   }, [isAuthenticated]);
 
   // Helper function to run import directly without relying on state update timing
-  const importItemsDirectly = (result: ReceiptScanResult, imgStr: string | null) => {
+  /**
+   * Adds a scan result to the bill. `payer` fills "Dibayar oleh" on every item
+   * and positive extra cost in one go (a receipt is usually paid by one person);
+   * negative lines (discounts) are paid by the merchant. Empty payer = set later.
+   */
+  const importScanResult = (result: ReceiptScanResult, imgStr: string | null, payer: string) => {
+    const scanId = newScanId();
     if (!result) return;
+    const payerFor = (amount: number) => (amount < 0 ? "merchant" : payer);
     if (imgStr) {
       addScannedReceiptImage(imgStr);
     }
@@ -136,8 +203,9 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
           item: item.name,
           amount: item.price,
           who: [],
-          paidBy: "",
+          paidBy: payer,
           source: "scan",
+          scanId,
         });
       });
     }
@@ -151,13 +219,16 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
       const val = result[key];
       if (val !== null && val !== undefined && val !== 0) {
         additionalCount += 1;
+        const amount = key === "discount" ? -Math.abs(val) : val;
         addAdditionalExpense({
           name: label,
-          amount: key === "discount" ? -Math.abs(val) : val,
-          who: [],
-          paidBy: "",
+          amount,
+          // Tax, service, discounts are shared by everyone by default
+          who: [...people],
+          paidBy: payerFor(amount),
           splitType: "proportionally",
           source: "scan",
+          scanId,
         });
       }
     });
@@ -166,24 +237,22 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
       addAdditionalExpense({
         name: charge.label,
         amount: charge.amount,
-        who: [],
-        paidBy: "",
+        who: [...people],
+        paidBy: payerFor(charge.amount),
         splitType: "proportionally",
         source: "scan",
+        scanId,
       });
     });
 
     if (result.total_amount) {
-      addScannedTotalAmount(result.total_amount);
+      addScannedReceipt({ scanId, total: result.total_amount });
     }
 
     setImage(null);
     setScanResult(null);
     setJustImported({ count: (result.items?.length || 0) + additionalCount });
-    toast.success("Berhasil import struk! 🧾✨", {
-      description: "Data belanja kamu sudah masuk ke daftar.",
-      duration: 3000,
-    });
+    // No toast: the success card right here already says how many items came in
     setTimeout(() => {
       const element = document.getElementById("expense-list-section");
       if (element) {
@@ -195,6 +264,19 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
       result.items?.length || 0,
       result.merchant_name || undefined,
     );
+  };
+
+  /**
+   * Every import path goes through here: ask who paid first (one tap sets the
+   * payer on all lines), unless there's nobody to pick yet.
+   */
+  const requestImport = (result: ReceiptScanResult | null, imgStr: string | null) => {
+    if (!result) return;
+    if (people.length === 0) {
+      importScanResult(result, imgStr, "");
+      return;
+    }
+    setPendingImport({ result, image: imgStr });
   };
 
   // Refresh user data on mount to ensure quota is up to date
@@ -238,7 +320,7 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
     if (!isAuthenticated) {
       const quota = getGuestScanQuota();
       if (!quota.allowed) {
-        toast.error("Batas scan gratis untuk tamu hari ini sudah habis.");
+        toast.error("Scan gratis hari ini udah habis");
         if (onLoginClick) {
           onLoginClick();
         } else {
@@ -262,10 +344,7 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
       setScanResult(result);
 
       // Show success toast
-      toast.success("Scan Berhasil! ✨", {
-        description: "Data belanja kamu sudah terbaca otomatis.",
-        duration: 2000,
-      });
+      toast.success("Struk berhasil dibaca", { duration: 2000 });
 
       trackSplitBill.aiScan(
         "success",
@@ -310,142 +389,39 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
     }
   };
 
-  const importItems = () => {
-    if (!scanResult) return;
 
-    if (image) {
-      addScannedReceiptImage(image);
-    }
+  // Shared formatter (CLAUDE.md: always formatToIDR) so totals match the rest of the wizard
+  const formatCurrency = formatToIDR;
 
-    // 1. Map Merchant Name
-    setActivityName(scanResult.merchant_name || getDefaultActivityName());
-
-    // 2. Map Items
-    if (scanResult.items && Array.isArray(scanResult.items)) {
-      scanResult.items.forEach((item: ReceiptItem) => {
-        addExpense({
-          item: item.name,
-          amount: item.price,
-          who: [],
-          paidBy: "",
-          source: "scan",
-        });
-      });
-    }
-
-    // 3. Map Additional Expenses (Automated Proportionally)
-    const addtionalFields = [
-      { key: "tax", label: "Tax" },
-      { key: "service_charge", label: "Service Charge" },
-      { key: "discount", label: "Discount" },
-    ];
-
-    let additionalCount = 0;
-    addtionalFields.forEach(({ key, label }) => {
-      const val = scanResult[key];
-      if (val !== null && val !== undefined && val !== 0) {
-        additionalCount += 1;
-        addAdditionalExpense({
-          name: label,
-          amount: key === "discount" ? -Math.abs(val) : val,
-          who: [],
-          paidBy: "",
-          splitType: "proportionally",
-          source: "scan",
-        });
-      }
-    });
-    (scanResult.additional_charges ?? []).forEach((charge) => {
-      additionalCount += 1;
-      addAdditionalExpense({
-        name: charge.label,
-        amount: charge.amount,
-        who: [],
-        paidBy: "",
-        splitType: "proportionally",
-        source: "scan",
-      });
-    });
-
-    if (scanResult.total_amount) {
-      addScannedTotalAmount(scanResult.total_amount);
-    }
-
-    // Reset
-    setImage(null);
-    setScanResult(null);
-    setJustImported({ count: (scanResult.items?.length || 0) + additionalCount });
-    // Show success toast
-    toast.success("Berhasil import struk! 🧾✨", {
-      description: "Data belanja kamu sudah masuk ke daftar.",
-      duration: 3000,
-    });
-
-    // Auto scroll to Expense List section
-    setTimeout(() => {
-      const element = document.getElementById("expense-list-section");
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }, 100);
-
-    trackSplitBill.aiImport(
-      scanResult.items?.length || 0,
-      scanResult.merchant_name || undefined,
-    );
-  };
-
-  const formatCurrency = (amt: number) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      minimumFractionDigits: 0,
-    }).format(amt);
-  };
-
-  // Show premium skeleton while initializing or before mounting (to avoid hydration mismatch)
+  // Skeleton while auth/quota initialize (and before mount, to avoid a hydration
+  // mismatch). Same component the page uses while this file's code loads.
   if (!isMounted || !isInitialized) {
-    return (
-      <div className="space-y-4 py-2 animate-pulse">
-        <div className="relative overflow-hidden rounded-sm p-6 bg-gradient-to-br from-primary/20 via-primary/10 to-violet-600/10 border border-primary/5">
-          <div className="relative z-10 flex flex-col items-center text-center gap-4">
-            <div className="w-16 h-16 rounded-sm bg-primary/5 backdrop-blur-md flex items-center justify-center border border-primary/10">
-              <div className="w-8 h-8 rounded-sm bg-primary/20" />
-            </div>
-            <div className="space-y-2 w-full flex flex-col items-center">
-              <div className="h-6 w-32 bg-primary/20 rounded-full" />
-              <div className="h-3 w-48 bg-primary/10 rounded-full" />
-            </div>
-            <div className="w-full max-w-[200px] h-11 bg-primary/10 rounded-sm mt-2" />
-          </div>
-        </div>
-      </div>
-    );
+    return <AIScanFormSkeleton />;
   }
 
   // Success card — replaces the upload area/CTAs/benefits banner right after an import
   if (justImported) {
     return (
-      <div className="space-y-4 animate-in fade-in duration-500">
-        <div className="relative overflow-hidden rounded-sm border border-success/20 bg-gradient-to-br from-success/10 to-white p-4 text-center space-y-4">
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-foreground flex items-center justify-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
-              {justImported.count} item berhasil ditambahkan
+      <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="flex items-start gap-3 rounded-sm bg-success/10 p-4">
+          <CheckMiniIcon className="h-9 w-9" hue="green" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-foreground">
+              {justImported.count} item masuk dari struk
             </p>
-            <p className="text-xs text-muted-foreground font-medium">
-              Scroll ke bawah untuk mengatur pembagian
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              Tinggal atur siapa yang bayar dan siapa ikut patungan di tiap item.
             </p>
           </div>
-          <Button
-            onClick={() => setJustImported(null)}
-            variant="outline"
-            className="w-full max-w-[200px] mx-auto font-bold"
-          >
-            <Camera className="w-4 h-4 mr-2" />
-            Scan Lagi
-          </Button>
         </div>
+        <Button
+          onClick={() => setJustImported(null)}
+          variant="outline"
+          className="mt-3 h-12 w-full border-slate-200 font-semibold text-foreground"
+        >
+          <ScanAiMiniIcon className="mr-1.5 h-5 w-5" hue="violet" />
+          Scan struk lain
+        </Button>
       </div>
     );
   }
@@ -453,57 +429,32 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
   // Guest Quota Exhausted Barrier - Prompt Login / Register
   if (!isAuthenticated && guestRemainingScans <= 0 && !scanResult) {
     return (
-      <div className="space-y-4 animate-in fade-in duration-500 relative">
-        <div className="relative p-[1.5px] rounded-sm bg-gradient-to-br from-violet-400 via-pink-400 to-primary/60 shadow-lg shadow-primary/5 overflow-hidden">
-          <div className="relative overflow-hidden bg-white rounded-[10.5px] p-6">
-            {/* Subtle background glow */}
-            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-violet-500/5 rounded-full blur-2xl -ml-12 -mb-12 pointer-events-none" />
-
-            <div className="relative z-10 flex flex-col items-center text-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-primary/5 flex items-center justify-center border border-primary/10 shadow-inner">
-                <Image
-                  src="/img/ai-icon.png"
-                  alt="AI Icon"
-                  width={32}
-                  height={32}
-                  className="w-8 h-8 object-contain"
-                />
-              </div>
-
-              <div className="space-y-1 max-w-[340px]">
-                <h3 className="text-xl font-bold tracking-tight text-foreground">
-                  Scan Gratis Habis! 🚀
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                  Batas scan gratis untuk kamu hari ini sudah habis. Yuk daftar sekarang (gratis!) biar bisa lanjut scan! ✨
-                </p>
-              </div>
-
-              <Button
-                onClick={() => {
-                  trackSubscription.premiumFeatureClick(
-                    "ai_scan_guest_quota_barrier",
-                  );
-                  trackSubscription.initiateCheckout("guest_quota_barrier");
-                  if (onLoginClick) {
-                    onLoginClick();
-                  } else {
-                    const currentQuery = typeof window !== 'undefined' ? window.location.search : '';
-                    router.push(
-                      `/register?redirect=${encodeURIComponent(`/split-bill${currentQuery}`)}`,
-                    );
-                  }
-                }}
-                className="w-full max-w-[200px] h-10 bg-primary hover:bg-primary/90 text-white font-bold shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98] mt-1 text-sm"
-              >
-                Login / Daftar Gratis
-              </Button>
-            </div>
-          </div>
-        </div>
-        <AIScanBenefits />
-      </div>
+      <ScanQuotaBarrier
+        title="Scan gratis hari ini udah habis"
+        body="Daftar gratis buat lanjut scan sekarang, atau tunggu besok saat kuota tamu terisi lagi."
+        onManualClick={onSwitchToManual}
+        action={
+          <Button
+            onClick={() => {
+              trackSubscription.premiumFeatureClick("ai_scan_guest_quota_barrier");
+              trackSubscription.initiateCheckout("guest_quota_barrier");
+              if (onLoginClick) {
+                onLoginClick();
+              } else {
+                const currentQuery = typeof window !== "undefined" ? window.location.search : "";
+                router.push(`/register?redirect=${encodeURIComponent(`/split-bill${currentQuery}`)}`);
+              }
+            }}
+            className="h-12 w-full text-base font-bold"
+          >
+            {/* Google mark on a white disc; still opens the login/register sheet */}
+            <span className="mr-2 flex h-6 w-6 items-center justify-center rounded-full bg-white">
+              <GoogleIcon className="h-4 w-4" />
+            </span>
+            Daftar Gratis & Lanjut Scan
+          </Button>
+        }
+      />
     );
   }
 
@@ -517,62 +468,40 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
     !scanResult
   ) {
     return (
-      <div className="space-y-4 animate-in fade-in duration-500 relative">
-        <div className="relative p-[1.5px] rounded-sm bg-gradient-to-br from-violet-400 via-pink-400 to-primary/60 shadow-lg shadow-primary/5 overflow-hidden">
-          <div className="relative overflow-hidden bg-white rounded-[10.5px] p-6">
-            {/* Subtle background glow */}
-            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-violet-500/5 rounded-full blur-2xl -ml-12 -mb-12 pointer-events-none" />
-
-            <div className="relative z-10 flex flex-col items-center text-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-primary/5 flex items-center justify-center border border-primary/10 shadow-inner">
-                <Image
-                  src="/img/ai-icon.png"
-                  alt="AI Icon"
-                  width={32}
-                  height={32}
-                  className="w-8 h-8 object-contain"
-                />
-              </div>
-
-              <div className="space-y-1 max-w-[340px]">
-                <h3 className="text-xl font-bold tracking-tight text-foreground">
-                  Scan Habis! 🚀
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                  Kuota gratis kamu sudah habis. Upgrade ke{" "}
-                  <span className="bg-gradient-to-r from-primary to-premium bg-clip-text text-transparent inline-block font-black">VIP</span> untuk{" "}
-                  <span className="text-foreground font-bold">
-                    Scan Tanpa Batas
-                  </span>{" "}
-                  dan fitur eksklusif lainnya!
-                </p>
-              </div>
-
-              <Button
-                onClick={() => {
-                  trackSubscription.premiumFeatureClick(
-                    "ai_scan_quota_barrier",
-                  );
-                  trackSubscription.initiateCheckout("quota_barrier");
-                  router.push("/subscription");
-                }}
-                className="w-full max-w-[200px] h-10 bg-primary hover:bg-primary/90 text-white font-bold shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98] mt-1 text-sm"
-              >
-                Upgrade ke VIP
-              </Button>
-            </div>
-          </div>
-        </div>
-        <AIScanBenefits />
-      </div>
+      <ScanQuotaBarrier
+        title="Kuota scan gratis kamu udah habis"
+        body={
+          <>
+            Upgrade ke <span className="font-bold text-foreground">VIP</span> buat scan tanpa batas dan fitur
+            eksklusif lainnya.
+          </>
+        }
+        onManualClick={onSwitchToManual}
+        action={
+          <Button
+            onClick={() => {
+              trackSubscription.premiumFeatureClick("ai_scan_quota_barrier");
+              trackSubscription.initiateCheckout("quota_barrier");
+              router.push("/subscription");
+            }}
+            className="h-12 w-full text-base font-bold"
+          >
+            Upgrade ke VIP
+          </Button>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-4 animate-in fade-in duration-500">
       {!image ? (
-        <ReceiptImagePicker image={null} onFileSelect={handleFileSelect} onRemove={() => { }} />
+        <ReceiptImagePicker
+          image={null}
+          onFileSelect={handleFileSelect}
+          onRemove={() => { }}
+          subtitle="AI langsung baca item, harga, dan pajaknya."
+        />
       ) : (
         <div className="space-y-4">
           <ReceiptImagePicker
@@ -581,12 +510,21 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
             onRemove={() => {
               trackSplitBill.removeImage();
               setImage(null);
+              setScanResult(null);
+              setError(null);
             }}
+            compact={!!scanResult}
             footerNote={
               !scanResult ? (
-                <p className="text-[11px] font-bold text-foreground/80 flex items-center justify-center gap-1">
-                  <span>💡 Pastikan struk terlihat jelas, terang, dan tidak terpotong</span>
-                </p>
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
+                  <span className="font-semibold text-foreground/80">Cek dulu:</span>
+                  {["Terang", "Lurus", "Gak kepotong"].map((tip) => (
+                    <span key={tip} className="flex items-center gap-1 font-medium text-muted-foreground">
+                      <Check className="w-3.5 h-3.5 text-success" />
+                      {tip}
+                    </span>
+                  ))}
+                </div>
               ) : undefined
             }
           />
@@ -594,61 +532,72 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
           {!scanResult ? (
             <div className="space-y-3">
               {error && (
-                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-sm text-destructive text-[10px] font-bold text-center">
-                  {error}
+                <div role="alert" className="flex items-start gap-2 rounded-sm bg-destructive/10 p-3 text-destructive">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <p className="text-sm font-semibold leading-snug">{error}</p>
                 </div>
               )}
               <Button
                 onClick={handleScan}
                 disabled={isScanning}
-                className="w-full h-12 text-base font-bold shadow-glow"
+                className="w-full h-12 text-base font-bold"
               >
-                {isScanning ? "Processing..." : "Mulai Scan AI"}
-                <Sparkles className="w-4 h-4 ml-2" />
+                {isScanning ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Lagi baca struk...
+                  </>
+                ) : (
+                  <>
+                    <ScanAiMiniIcon className="w-6 h-6 mr-2" hue="violet" />
+                    Mulai Scan AI
+                  </>
+                )}
               </Button>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-success px-1">
-                <CheckCircle2 className="w-4 h-4" />
-                <p className="text-xs font-bold uppercase">Preview Hasil Scan ✨</p>
+            <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="flex items-start gap-2.5 px-1">
+                <CheckCircle2 className="w-5 h-5 shrink-0 text-success mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-foreground">Hasil scan</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Cek dulu, cocokkan dengan struk. Semua bisa diedit setelah dipakai.
+                  </p>
+                </div>
               </div>
 
-              <div className="bg-gradient-to-b from-card to-card/90 p-5 rounded-sm border border-primary/20 relative overflow-hidden space-y-4">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl pointer-events-none" />
-
-                {/* Merchant Name Preview */}
-                {scanResult.merchant_name && (
-                  <div className="pb-3 border-b border-border/80">
-                    <p className="text-[9px] uppercase font-black text-primary/60 tracking-wider leading-none mb-1.5">
-                      Merchant
-                    </p>
-                    <p className="text-base font-black text-foreground">
-                      {scanResult.merchant_name}
-                    </p>
+              <div className="rounded-sm border border-slate-200 bg-white">
+                {/* Merchant */}
+                {!!scanResult.merchant_name && (
+                  <div className="border-b border-slate-100 px-4 py-3">
+                    <p className="text-xs font-semibold text-muted-foreground">Merchant</p>
+                    <p className="text-base font-bold text-foreground">{scanResult.merchant_name}</p>
                   </div>
                 )}
 
-                {/* Items Preview */}
-                <div className="space-y-3">
-                  <p className="text-[9px] uppercase font-black text-muted-foreground tracking-wider leading-none mb-1">
-                    Items ({scanResult.items?.length || 0})
+                {/* Items */}
+                <div className="px-4 py-3 space-y-2.5">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    {scanResult.items?.length || 0} item terbaca
                   </p>
-                  <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
+                  <div className="space-y-2.5 max-h-[240px] overflow-y-auto pr-1">
                     {scanResult.items?.map((item: ReceiptItem, idx: number) => (
-                      <div
-                        key={idx}
-                        className="flex justify-between items-center text-xs"
-                      >
-                        <div className="flex items-center gap-2 flex-1 min-w-0 pr-4">
-                          <span className="text-primary font-bold shrink-0 bg-primary/5 px-2 py-0.5 rounded text-[10px]">
+                      <div key={idx} className="flex items-center justify-between gap-3 text-sm">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary tabular-nums">
                             {item.quantity}x
                           </span>
-                          <span className="font-medium truncate text-foreground/90">
-                            {item.name}
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium text-foreground">{item.name}</span>
+                            {item.quantity > 1 && (
+                              <span className="block text-xs text-muted-foreground tabular-nums">
+                                {item.quantity} × {formatCurrency(Math.round(item.price / item.quantity))}
+                              </span>
+                            )}
                           </span>
                         </div>
-                        <span className="font-black text-foreground shrink-0">
+                        <span className="shrink-0 font-semibold text-foreground tabular-nums">
                           {formatCurrency(item.price)}
                         </span>
                       </div>
@@ -656,99 +605,79 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
                   </div>
                 </div>
 
-                {/* Summary / Tax Preview */}
-                {(scanResult.tax ||
-                  scanResult.service_charge ||
-                  scanResult.discount ||
-                  scanResult.additional_charges?.length) && (
-                    <div className="pt-3 border-t border-border/80 space-y-2">
-                      {scanResult.tax && (
-                        <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-muted-foreground font-bold">
-                            Tax (PPN)
-                          </span>
-                          <span className="font-bold text-foreground">
-                            {formatCurrency(scanResult.tax)}
-                          </span>
-                        </div>
-                      )}
-                      {scanResult.service_charge && (
-                        <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-muted-foreground font-bold">
-                            Service Charge
-                          </span>
-                          <span className="font-bold text-foreground">
-                            {formatCurrency(scanResult.service_charge)}
-                          </span>
-                        </div>
-                      )}
-                      {scanResult.discount && (
-                        <div className="flex justify-between items-center text-[11px]">
-                          <span className="text-success font-bold">
-                            Discount
-                          </span>
-                          <span className="font-bold text-success">
-                            -{formatCurrency(Math.abs(scanResult.discount))}
-                          </span>
-                        </div>
-                      )}
-                      {scanResult.additional_charges?.map((charge, idx) => (
-                        <div key={idx} className="flex justify-between items-center text-[11px]">
-                          <span className="text-muted-foreground font-bold">
-                            {charge.label}
-                          </span>
-                          <span className="font-bold text-foreground">
-                            {formatCurrency(charge.amount)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                {/* Extra costs */}
+                {/* Explicit booleans: `a || b || arr.length && …` renders a stray "0" when everything is empty */}
+                {((scanResult.tax ?? 0) > 0 ||
+                  (scanResult.service_charge ?? 0) > 0 ||
+                  Math.abs(scanResult.discount ?? 0) > 0 ||
+                  (scanResult.additional_charges?.length ?? 0) > 0) && (
+                  <div className="border-t border-dashed border-slate-200 px-4 py-3 space-y-2 text-sm">
+                    {(scanResult.tax ?? 0) > 0 && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Pajak (PPN)</span>
+                        <span className="font-semibold text-foreground tabular-nums">{formatCurrency(scanResult.tax ?? 0)}</span>
+                      </div>
+                    )}
+                    {(scanResult.service_charge ?? 0) > 0 && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Service charge</span>
+                        <span className="font-semibold text-foreground tabular-nums">{formatCurrency(scanResult.service_charge ?? 0)}</span>
+                      </div>
+                    )}
+                    {Math.abs(scanResult.discount ?? 0) > 0 && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-success">Diskon</span>
+                        <span className="font-semibold text-success tabular-nums">
+                          -{formatCurrency(Math.abs(scanResult.discount ?? 0))}
+                        </span>
+                      </div>
+                    )}
+                    {scanResult.additional_charges?.map((charge, idx) => (
+                      <div key={idx} className="flex items-center justify-between">
+                        <span className="text-muted-foreground">{charge.label}</span>
+                        <span className="font-semibold text-foreground tabular-nums">{formatCurrency(charge.amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Total, to compare with the printed receipt */}
+                {scanResult.total_amount ? (
+                  <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+                    <span className="text-sm font-bold text-foreground">Total di struk</span>
+                    <span className="text-base font-black text-primary tabular-nums">
+                      {formatCurrency(scanResult.total_amount)}
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               {/* Post-scan nudge for guest: value prop before import gate */}
               {!isAuthenticated && (
                 <div className="rounded-sm bg-primary/5 px-4 py-3.5">
-                  <p className="text-sm font-black text-primary mb-3">
-                    Daftar gratis untuk import & simpan hasil scan!
+                  <p className="text-sm font-bold text-primary mb-2.5">
+                    Daftar gratis untuk pakai & simpan hasil scan
                   </p>
-                  <div className="space-y-3">
+                  <ul className="space-y-2">
                     {[
-                      { icon: "✅", text: "Simpan & akses riwayat split bill kapan saja" },
-                      { icon: "⚡", text: "Kuota scan AI lebih banyak setiap hari" },
-                      { icon: "🎁", text: "100% gratis, tanpa kartu kredit" },
-                    ].map(({ icon, text }) => (
-                      <div key={text} className="flex items-center gap-2">
-                        <span className="text-sm leading-none">{icon}</span>
-                        <p className="text-xs text-foreground/70 font-semibold leading-none">{text}</p>
-                      </div>
+                      "Simpan & akses riwayat split bill kapan saja",
+                      "Kuota scan AI lebih banyak setiap hari",
+                      "100% gratis, tanpa kartu kredit",
+                    ].map((text) => (
+                      <li key={text} className="flex items-start gap-2 text-xs font-medium text-foreground/80">
+                        <CheckMiniIcon className="mt-px h-4 w-4" hue="green" />
+                        {text}
+                      </li>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Info Banner: Editable After Import - V2 Design Style (only for authenticated) */}
-              {isAuthenticated && (
-                <div className="flex gap-3 items-start p-4 bg-secondary/30 dark:bg-secondary/10 rounded-sm border border-secondary/20">
-                  <div className="p-2 bg-white rounded-sm border border-primary/10 shrink-0 flex items-center justify-center">
-                    <Info className="w-4 h-4 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[10px] font-black uppercase text-secondary-foreground/60 tracking-wider leading-none mb-1.5">
-                      💡 Info Penting
-                    </p>
-                    <p className="text-xs leading-relaxed text-secondary-foreground font-medium">
-                      Jangan khawatir! Semua data bisa diedit setelah ditambahkan
-                      jika ada yang belum sesuai.
-                    </p>
-                  </div>
+                  </ul>
                 </div>
               )}
 
               {/* Import button — hard-gated for guests */}
               {isAuthenticated ? (
-                <Button onClick={importItems} className="w-full font-bold">
-                  Gunakan Hasil Scan
+                <Button onClick={() => requestImport(scanResult, image)} className="w-full h-12 text-base font-bold">
+                  <Check className="w-4 h-4 mr-1.5" />
+                  Pakai {scanResult.items?.length || 0} item ini
                 </Button>
               ) : (
                 <>
@@ -764,9 +693,12 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
                       trackSubscription.premiumFeatureClick("ai_scan_import_gate");
                       setShowImportAuthModal(true);
                     }}
-                    className="w-full h-12 font-bold bg-primary hover:bg-primary/90 shadow-lg shadow-primary/20"
+                    className="w-full h-12 text-base font-bold"
                   >
-                    <ShieldCheck className="w-4 h-4 mr-2" />
+                    {/* Google mark on a white disc (brand logos need a light ground); still opens the auth sheet */}
+                    <span className="mr-2 flex h-6 w-6 items-center justify-center rounded-full bg-white">
+                      <GoogleIcon className="h-4 w-4" />
+                    </span>
                     Daftar Gratis & Import Hasil Scan
                   </Button>
                 </>
@@ -778,14 +710,55 @@ export const AIScanForm = ({ onLoginClick }: { onLoginClick?: () => void }) => {
 
       <LoadingModal isOpen={isScanning} image={image} />
 
+      {/* Who paid this receipt? One tap sets the payer on every imported line */}
+      <BottomSheet
+        isOpen={!!pendingImport}
+        onClose={() => setPendingImport(null)}
+        title="Siapa yang bayar bill ini?"
+        showBackButton={false}
+        footer={
+          <Button
+            variant="ghost"
+            onClick={() => {
+              if (!pendingImport) return;
+              importScanResult(pendingImport.result, pendingImport.image, "");
+              setPendingImport(null);
+            }}
+            className="h-11 w-full text-sm font-semibold text-muted-foreground"
+          >
+            Atur nanti
+          </Button>
+        }
+      >
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Semua item dan biaya tambahan dari struk ini dicatat dibayar orang yang kamu pilih. Masih bisa diubah per item.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-5 pb-2">
+          {people.map((name) => (
+            <PersonSelector
+              key={name}
+              name={name}
+              isSelected={false}
+              onClick={(n) => {
+                if (!pendingImport) return;
+                haptic("medium");
+                importScanResult(pendingImport.result, pendingImport.image, n);
+                setPendingImport(null);
+              }}
+              size="md"
+            />
+          ))}
+        </div>
+      </BottomSheet>
+
       {/* Auth modal triggered when guest tries to import scan result */}
       <AuthModal
         isOpen={showImportAuthModal}
         onClose={() => setShowImportAuthModal(false)}
         onSuccess={() => {
           setShowImportAuthModal(false);
-          // After login, auto-import the scan result
-          importItems();
+          // After login, continue the import (asks who paid first)
+          requestImport(scanResult, image);
         }}
         redirectPath={typeof window !== "undefined" ? window.location.pathname + window.location.search : "/split-bill?step=2"}
         title="Hampir Selesai! 🎉"

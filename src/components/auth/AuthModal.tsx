@@ -5,7 +5,8 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ShieldCheck, Mail } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { CheckMiniIcon, EmailMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import Image from "next/image";
 
 interface AuthModalProps {
@@ -17,6 +18,8 @@ interface AuthModalProps {
   description?: string;
   showRegisterLink?: boolean;
   iconSrc?: string;
+  /** Short reasons to sign in, shown as a checklist under the description */
+  benefits?: string[];
 }
 
 export function AuthModal({
@@ -27,7 +30,8 @@ export function AuthModal({
   title = "Simpan Split Bill Kamu",
   description = "Yuk masuk, supaya split bill tersimpan dan siap di-share kapan aja.",
   showRegisterLink = false,
-  iconSrc
+  iconSrc,
+  benefits,
 }: AuthModalProps) {
   const searchParams = useSearchParams();
   const currentRedirect = searchParams.get("redirect") || redirectPath;
@@ -48,35 +52,38 @@ export function AuthModal({
       onClose={onClose}
       showBackButton={false}
     >
-      <div className="flex flex-col items-center text-center p-2 space-y-6">
-        {/* Safe Icon */}
-        <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0 overflow-hidden relative">
-          {iconSrc ? (
-            <Image
-              src={iconSrc}
-              alt="Icon"
-              width={64}
-              height={64}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <ShieldCheck className="w-9 h-9 animate-pulse" />
-          )}
-        </div>
+      <div className="flex flex-col items-center text-center px-1 pt-1 pb-2">
+        {/* Illustration: shown whole (no circle crop) */}
+        {iconSrc ? (
+          <Image
+            src={iconSrc}
+            alt=""
+            width={96}
+            height={96}
+            className="h-24 w-24 object-contain"
+          />
+        ) : (
+          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <ShieldCheck className="h-8 w-8" />
+          </div>
+        )}
 
-        {/* Text Details */}
-        <div className="space-y-2 max-w-sm">
-          <h3 className="text-xl font-black text-foreground">
-            {title}
-          </h3>
-          <p className="text-sm text-muted-foreground font-semibold leading-relaxed">
-            {description}
-          </p>
-        </div>
+        <h3 className="mt-3 text-xl font-bold text-foreground text-balance">{title}</h3>
+        <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</p>
 
-        {/* Auth Buttons */}
-        <div className="w-full space-y-3 pt-2">
-          {/* Google Button */}
+        {benefits && benefits.length > 0 && (
+          <ul className="mt-4 w-full max-w-sm space-y-2 rounded-sm bg-slate-50 px-4 py-3 text-left">
+            {benefits.map((text) => (
+              <li key={text} className="flex items-start gap-2.5 text-sm text-foreground/80">
+                <CheckMiniIcon className="mt-0.5 h-4 w-4" hue="green" />
+                {text}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {/* Auth buttons */}
+        <div className="mt-5 w-full space-y-3">
           <GoogleLoginButton
             callbackUrl={googleCallbackUrl}
             onSuccess={() => {
@@ -85,38 +92,31 @@ export function AuthModal({
             }}
           />
 
-          {/* Email Divider & Link */}
-          <div className="relative flex items-center justify-center py-2">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-100"></div>
-            </div>
-            <span className="relative px-3 bg-white text-[11px] font-bold text-muted-foreground/40 uppercase tracking-wider">
-              atau
-            </span>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-slate-200" />
+            atau
+            <span className="h-px flex-1 bg-slate-200" />
           </div>
 
           <Link
             href={loginUrl}
             onClick={onClose}
-            className="w-full h-14 border border-dashed border-primary/20 hover:border-primary/40 text-primary transition-colors rounded-md flex items-center justify-center gap-3 font-bold cursor-pointer"
+            className="flex h-12 w-full items-center justify-center gap-2.5 rounded-sm border border-slate-200 bg-white font-semibold text-foreground transition-colors hover:bg-slate-50 active:bg-slate-100"
           >
-            <Mail className="w-5 h-5" />
+            <EmailMiniIcon className="h-6 w-6" hue="blue" />
             <span>Masuk dengan Email</span>
           </Link>
         </div>
 
-        {/* Footer/Register link */}
+        <p className="mt-4 text-xs text-muted-foreground">Gratis, tanpa kartu kredit.</p>
+
         {showRegisterLink && (
-          <div className="text-xs font-semibold text-muted-foreground pt-2">
+          <p className="mt-2 text-xs text-muted-foreground">
             Belum punya akun?{" "}
-            <Link
-              href={registerUrl}
-              onClick={onClose}
-              className="text-primary font-black hover:underline"
-            >
+            <Link href={registerUrl} onClick={onClose} className="font-bold text-primary hover:underline">
               Daftar sekarang
             </Link>
-          </div>
+          </p>
         )}
       </div>
     </BottomSheet>

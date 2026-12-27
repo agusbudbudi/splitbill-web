@@ -1,26 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { Badge } from "@/components/ui/Badge";
-import { Plus, Info, Check } from "lucide-react";
+import { Plus, Check, CheckCircle2, ArrowDown } from "lucide-react";
 import { cn, formatToIDR } from "@/lib/utils";
 import { PersonSelector } from "./PersonSelector";
 import { AddButton } from "@/components/ui/AddButton";
 import { toast } from "sonner";
-import { InfoModal } from "@/components/ui/InfoModal";
+import { haptic } from "@/lib/utils/haptics";
+import { revealRow } from "@/lib/utils/revealRow";
 
 export const ManualInputForm = () => {
-  const { people, addExpense, lastPaidBy, lastWho } = useSplitBillStore();
+  const { people, expenses, addExpense, lastPaidBy, lastWho } = useSplitBillStore();
 
   const [item, setItem] = useState("");
   const [amountStr, setAmountStr] = useState("");
   const [selectedWho, setSelectedWho] = useState<string[]>(lastWho);
   const [paidBy, setPaidBy] = useState(lastPaidBy);
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  // Inline confirmation instead of a toast: the new row lands far below the
+  // form, so say where it went and offer a jump to it.
+  const [lastAddedName, setLastAddedName] = useState<string | null>(null);
+  const itemInputRef = useRef<HTMLInputElement>(null);
 
   // Update defaults if store defaults change and current is empty
   React.useEffect(() => {
@@ -35,6 +38,7 @@ export const ManualInputForm = () => {
   const amount = parseFloat(amountStr.replace(/[^0-9]/g, "")) || 0;
 
   const handleToggleWho = (name: string) => {
+    haptic();
     setSelectedWho((prev) =>
       prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name],
     );
@@ -42,7 +46,8 @@ export const ManualInputForm = () => {
 
   const handleAddExpense = () => {
     if (!item || amount <= 0 || selectedWho.length === 0 || !paidBy) {
-      toast.error("Mohon lengkapi semua data pengeluaran");
+      haptic("error");
+      toast.error("Lengkapi nama, jumlah, yang bayar, dan split dulu ya");
       return;
     }
 
@@ -56,7 +61,15 @@ export const ManualInputForm = () => {
     // Reset form but keep the assignments for next item
     setItem("");
     setAmountStr("");
-    toast.success("Item berhasil ditambahkan! 🛒");
+    setLastAddedName(item);
+    haptic("medium");
+    itemInputRef.current?.focus();
+  };
+
+  const scrollToNewestItem = () => {
+    const rows = document.querySelectorAll<HTMLElement>('[id^="expense-row-"]');
+    // The add-time tint has usually faded by now; point at the row again
+    revealRow(rows[rows.length - 1], { color: "rgba(71, 159, 234, 0.18)" });
   };
 
   return (
@@ -67,13 +80,18 @@ export const ManualInputForm = () => {
             Nama Item
           </label>
           <Input
+            ref={itemInputRef}
             placeholder="Makan malam, Tiket..."
             value={item}
-            onChange={(e) => setItem(e.target.value)}
+            onChange={(e) => {
+              setItem(e.target.value);
+              setLastAddedName(null);
+            }}
             className="bg-white border-primary/10 h-12"
-            tabIndex={1}
+            enterKeyHint="next"
+            autoComplete="off"
             onKeyDown={(e) => {
-              if (e.key === "Tab" && !e.shiftKey) {
+              if (e.key === "Enter") {
                 e.preventDefault();
                 document.getElementById("manual-amount-input")?.focus();
               }
@@ -83,14 +101,6 @@ export const ManualInputForm = () => {
         <div className="space-y-1">
           <label className="text-sm font-bold flex items-center gap-1 px-1 h-6">
             Jumlah (Rp)
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={() => setIsInfoOpen(true)}
-              className="inline-flex items-center justify-center hover:text-primary transition-colors cursor-pointer"
-            >
-              <Info className="w-3.5 h-3.5 text-muted-foreground/40" />
-            </button>
           </label>
           <Input
             id="manual-amount-input"
@@ -101,14 +111,39 @@ export const ManualInputForm = () => {
               setAmountStr(val ? formatToIDR(parseInt(val)) : "");
             }}
             className="bg-white border-primary/10 h-12 font-bold text-primary"
-            tabIndex={2}
+            inputMode="numeric"
+            enterKeyHint="done"
+            autoComplete="off"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleAddExpense();
+              }
+            }}
           />
         </div>
       </div>
 
-      <Card className="shadow-soft">
-        <CardContent className="p-4 space-y-5">
+      <div className="space-y-5 border-t border-slate-100 pt-4">
           <div className="space-y-3">
+            <label className="text-sm font-bold px-1">Dibayar oleh</label>
+            <div className="flex flex-wrap gap-4">
+              {people.map((name) => (
+                <PersonSelector
+                  key={name}
+                  name={name}
+                  isSelected={paidBy === name}
+                  onClick={(name) => {
+                    haptic();
+                    setPaidBy(name);
+                  }}
+                  size="md"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-primary/10 pt-4">
             <div className="flex items-center justify-between px-1">
               <label className="text-sm font-bold">Split dengan Siapa</label>
               <button
@@ -117,7 +152,7 @@ export const ManualInputForm = () => {
                     selectedWho.length === people.length ? [] : [...people],
                   )
                 }
-                className="text-[10px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                className="h-7 px-2.5 rounded-full bg-primary/5 hover:bg-primary/10 text-xs font-bold text-primary flex items-center gap-1 cursor-pointer active:scale-95 transition-all"
               >
                 {selectedWho.length === people.length ? (
                   "Batal Pilih Semua"
@@ -146,39 +181,38 @@ export const ManualInputForm = () => {
               )}
             </div>
           </div>
-
-          <div className="space-y-3 border-t border-primary/10 pt-4">
-            <label className="text-sm font-bold px-1">Dibayar oleh</label>
-            <div className="flex flex-wrap gap-4">
-              {people.map((name) => (
-                <PersonSelector
-                  key={name}
-                  name={name}
-                  isSelected={paidBy === name}
-                  onClick={setPaidBy}
-                  size="md"
-                />
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      </div>
 
       <Button
         onClick={handleAddExpense}
         variant="default"
-        className="w-full h-12 font-bold text-sm shadow-lg shadow-primary/20 transition-all active:scale-95"
+        className="w-full h-12 font-bold text-sm transition-all active:scale-95"
       >
         <Plus className="w-5 h-5 mr-2" />
         Tambah Item ke Daftar
       </Button>
 
-      <InfoModal
-        isOpen={isInfoOpen}
-        onClose={() => setIsInfoOpen(false)}
-        title="ℹ️ Informasi Jumlah"
-        description={`• Isi jumlah pengeluaran seperti: Rp 50.000\n• Untuk diskon atau pengurangan, kamu bisa menambahkan di bagian Biaya Tambahan`}
-      />
+      {lastAddedName && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-sm bg-success/10 px-3 py-2 animate-in fade-in slide-in-from-top-1 duration-200"
+        >
+          <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-success">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {lastAddedName} masuk daftar ({expenses.length} item)
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={scrollToNewestItem}
+            className="flex shrink-0 items-center gap-1 h-8 px-2 text-xs font-bold text-success cursor-pointer"
+          >
+            Lihat
+            <ArrowDown className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

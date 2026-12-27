@@ -12,11 +12,21 @@ interface ChatAgentFABProps {
 }
 
 const TOOLTIP_VISIBLE_MS = 4000;
+// The "Split lewat chat" hint shows once per browser session; resuming an
+// unfinished chat still shows its own hint every time.
+const TOOLTIP_SEEN_KEY = "sb-chat-tooltip-seen";
+const tooltipSeen = () => {
+  try {
+    return sessionStorage.getItem(TOOLTIP_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 const AUTO_HIDE_MS = 6000;
 
 export function ChatAgentFAB({ bottomClass = "bottom-24" }: ChatAgentFABProps) {
   const { openChat, isOpen, step, messages } = useSplitBillChatStore();
-  const [showTooltip, setShowTooltip] = useState(true);
+  const [showTooltip, setShowTooltip] = useState(() => !tooltipSeen());
   const [autoHidden, setAutoHidden] = useState(false);
   // A manual hide/show wins over auto-hide from then on, so the FAB never slides
   // away right after the user asked to see it.
@@ -29,7 +39,13 @@ export function ChatAgentFAB({ bottomClass = "bottom-24" }: ChatAgentFABProps) {
   const isHidden = manualHidden ?? (autoHidden && !hasActiveSession);
 
   useEffect(() => {
+    if (!hasActiveSession && tooltipSeen()) return;
     setShowTooltip(true);
+    try {
+      if (!hasActiveSession) sessionStorage.setItem(TOOLTIP_SEEN_KEY, "1");
+    } catch {
+      // storage blocked: the hint may show again, which is harmless
+    }
     const timer = setTimeout(() => setShowTooltip(false), TOOLTIP_VISIBLE_MS);
     return () => clearTimeout(timer);
   }, [hasActiveSession]);
@@ -81,8 +97,8 @@ export function ChatAgentFAB({ bottomClass = "bottom-24" }: ChatAgentFABProps) {
             className="pointer-events-none"
           >
             <div className="relative bg-white/95 backdrop-blur-sm rounded-xl px-3 py-1.5 shadow-lg border border-border/60">
-              <p className="text-[11px] font-bold text-foreground whitespace-nowrap">
-                {hasActiveSession ? "Lanjut Split Bill 💬" : "Split via Chat ✨"}
+              <p className="text-xs font-semibold text-foreground whitespace-nowrap">
+                {hasActiveSession ? "Lanjutkan chat split bill" : "Split lewat chat"}
               </p>
             </div>
           </motion.div>

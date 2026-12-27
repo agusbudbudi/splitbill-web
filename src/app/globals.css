@@ -311,6 +311,39 @@ body {
   animation: shimmer 2s infinite;
 }
 
+/* Testimonials auto-slider: the track holds the list twice, so shifting it by
+   half loops seamlessly. Pauses on hover/focus; reduced motion gets a plain
+   swipeable row with the duplicate hidden. */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  animation: marquee var(--marquee-duration, 40s) linear infinite;
+}
+
+.marquee-viewport:hover .marquee-track,
+.marquee-viewport:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-viewport {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .marquee-track {
+    animation: none;
+  }
+
+  .marquee-clone {
+    display: none;
+  }
+}
+
 /* Scroll reveal for landing sections. Pure CSS (scroll-driven), so content is
    visible in the server HTML instead of sitting at opacity 0 until hydration.
    Browsers without animation-timeline, or with reduced motion, show it static. */

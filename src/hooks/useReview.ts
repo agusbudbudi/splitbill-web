@@ -23,6 +23,8 @@ export interface Review extends ReviewData {
   createdAt: string;
   updatedAt: string;
   showOnLanding?: boolean;
+  /** Reviewer's profile photo (public endpoint only); null for guests/no photo. */
+  avatarUrl?: string | null;
 }
 
 export function useReview() {

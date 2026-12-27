@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { Zap, Check, X } from "lucide-react";
 import { ActiveSubscriptionCard } from "@/components/subscription/ActiveSubscriptionCard";
 import { getCurrentUser, type User } from "@/lib/api/auth";
 import { getAccessToken } from "@/lib/auth/tokens";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 export function MembershipPanel() {
   const router = useRouter();
@@ -112,13 +112,7 @@ export function MembershipPanel() {
                   Gratis
                 </span>
                 <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-primary flex items-center justify-center gap-1">
-                  <Image
-                    src="/img/icon-vip.png"
-                    alt="VIP"
-                    width={20}
-                    height={20}
-                    className="object-contain"
-                  />
+                  <VipMiniIcon className="w-5 h-5" />
                   VIP
                 </span>
               </div>
@@ -162,13 +156,7 @@ export function MembershipPanel() {
           {/* Promo Card - Bright & Vibrant */}
           <div className="relative overflow-hidden rounded-lg p-4 sm:p-6">
             <div className="relative z-10 flex flex-col items-center text-center space-y-6">
-              <Image
-                src="/img/icon-vip.png"
-                alt="VIP"
-                width={80}
-                height={80}
-                className="object-contain mb-3"
-              />
+              <VipMiniIcon className="w-20 h-20 mb-3" title="VIP" />
 
               <div className="space-y-2">
                 <h1 className="text-3xl font-black tracking-tight leading-tight text-foreground">
@@ -191,13 +179,7 @@ export function MembershipPanel() {
                       Gratis
                     </span>
                     <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-primary flex items-center justify-center gap-1">
-                      <Image
-                        src="/img/icon-vip.png"
-                        alt="VIP"
-                        width={14}
-                        height={14}
-                        className="object-contain"
-                      />
+                      <VipMiniIcon className="w-3.5 h-3.5" />
                       VIP
                     </span>
                   </div>

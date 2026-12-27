@@ -14,8 +14,10 @@ import { useNavFeatures } from "@/hooks/useNavFeatures";
 import { scrollBelowHeader } from "@/lib/landing/scroll";
 import { getTone } from "@/lib/landing/tones";
 import { isUnoptimizableSrc } from "@/lib/landing/image";
+import { AllFeaturesMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import type { NavFeature } from "@/lib/landing/navFeatures";
 import { usePathname, useRouter } from "next/navigation";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface NavLink {
   label: string;
@@ -33,6 +35,7 @@ const DEFAULT_NAV_LINKS: NavLink[] = [
 interface FeatureShortcut {
   imageSrc: string;
   title: string;
+  description: string;
   href: string;
   bgLight: string;
   badge?: string;
@@ -49,9 +52,10 @@ const buildFeatureShortcuts = (features: NavFeature[]): FeatureShortcut[] => {
   const seen = new Set([LIBURAN_HREF]);
   const unique = features.filter(({ href }) => !seen.has(href) && seen.add(href));
   return [
-    ...unique.map(({ imageUrl, title, href, tone, badge }) => ({
+    ...unique.map(({ imageUrl, title, description, href, tone, badge }) => ({
       imageSrc: imageUrl,
       title,
+      description,
       href,
       bgLight: getTone(tone).cardIcon,
       badge,
@@ -59,12 +63,39 @@ const buildFeatureShortcuts = (features: NavFeature[]): FeatureShortcut[] => {
     {
       imageSrc: "/img/menu-split-later.png",
       title: "Split Bill Liburan",
+      description: "Atur patungan trip bareng teman, dari tiket, penginapan, sampai makan.",
       href: LIBURAN_HREF,
       bgLight: "bg-sky-100/90",
       wide: unique.length % 2 === 0,
     },
   ];
 };
+
+// "Cara Pakai" tray: one guide per active feature that has a guide page.
+interface GuideShortcut {
+  imageSrc: string;
+  title: string;
+  description: string;
+  href: string;
+  bgLight: string;
+}
+
+const buildGuideShortcuts = (features: NavFeature[]): GuideShortcut[] => {
+  const seen = new Set<string>();
+  return features
+    .filter(({ guideHref }) => !!guideHref?.trim() && !seen.has(guideHref) && seen.add(guideHref))
+    .map(({ imageUrl, title, description, guideHref, tone }) => ({
+      imageSrc: imageUrl,
+      title,
+      description,
+      href: guideHref,
+      bgLight: getTone(tone).cardIcon,
+    }));
+};
+
+/** Desktop nav items that open a full-width tray instead of scrolling. */
+type TrayKey = "fitur" | "caraPakai";
+const TRAY_BY_HREF: Record<string, TrayKey> = { "#fitur": "fitur", "#cara-pakai": "caraPakai" };
 
 // Badges are free text in the CMS; the tray displays them uppercase either way.
 const isNewBadge = (badge: string) => /^(new|baru)$/i.test(badge.trim());
@@ -75,6 +106,36 @@ const FeatureShortcutsSkeleton = () => (
       <div key={i} className="flex items-center gap-3 p-2.5" aria-hidden>
         <div className="w-10 h-10 shrink-0 rounded-sm bg-slate-100 animate-pulse" />
         <div className="h-3 w-20 rounded-sm bg-slate-100 animate-pulse" />
+      </div>
+    ))}
+  </>
+);
+
+const TrayBadge = ({ badge }: { badge: string }) => (
+  <span
+    className={cn(
+      "shrink-0 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full",
+      isNewBadge(badge) ? "text-emerald-700 bg-emerald-50" : "text-amber-700 bg-amber-50"
+    )}
+  >
+    {badge}
+  </span>
+);
+
+const TraySkeleton = () => (
+  <>
+    <div className="row-span-2 rounded-md bg-slate-50 p-5 space-y-3" aria-hidden>
+      <div className="w-16 h-16 rounded-md bg-slate-100 animate-pulse" />
+      <div className="h-4 w-28 rounded-sm bg-slate-100 animate-pulse" />
+      <div className="h-3 w-full rounded-sm bg-slate-100 animate-pulse opacity-70" />
+    </div>
+    {[0, 1, 2, 3, 4, 5].map((i) => (
+      <div key={i} className="flex items-start gap-3.5 p-3" aria-hidden>
+        <div className="w-12 h-12 shrink-0 rounded-md bg-slate-100 animate-pulse" />
+        <div className="flex-1 space-y-2 pt-1">
+          <div className="h-3.5 w-24 rounded-sm bg-slate-100 animate-pulse" />
+          <div className="h-3 w-full rounded-sm bg-slate-100 animate-pulse opacity-70" />
+        </div>
       </div>
     ))}
   </>
@@ -107,13 +168,7 @@ const AuthCTA = ({ user, isLoggedIn, className }: AuthCTAProps) => (
         </div>
         {user?.subscriptionStatus === "active" && (
           <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow-sm border border-slate-100 z-10 p-[1px]">
-            <Image
-              src="/img/icon-vip.png"
-              alt=""
-              width={14}
-              height={14}
-              className="w-full h-full object-contain"
-            />
+            <VipMiniIcon className="w-full h-full" />
           </div>
         )}
       </Link>
@@ -152,17 +207,27 @@ export const HomepageNavbar = ({
   const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [fiturHover, setFiturHover] = useState(false);
-  const [fiturPinned, setFiturPinned] = useState(false);
-  const fiturOpen = fiturHover || fiturPinned;
-  const [mobileFiturOpen, setMobileFiturOpen] = useState(false);
-  const fetchedFeatures = useNavFeatures(!features && (fiturOpen || mobileFiturOpen));
+  // Hover wins over a pinned (clicked) tray, so moving across the nav previews the others
+  const [trayHover, setTrayHover] = useState<TrayKey | null>(null);
+  const [trayPinned, setTrayPinned] = useState<TrayKey | null>(null);
+  const openTray = trayHover ?? trayPinned;
+  // Mobile drawer accordion: one section (Fitur / Cara Pakai) open at a time
+  const [mobileTray, setMobileTray] = useState<TrayKey | null>(null);
+  const fetchedFeatures = useNavFeatures(!features && (openTray !== null || mobileTray !== null));
   const trayFeatures = features ?? fetchedFeatures;
   const featureShortcuts = trayFeatures ? buildFeatureShortcuts(trayFeatures) : [];
+  // Desktop tray: Split Bill (or the first feature, if the CMS drops it) leads
+  const featuredShortcut =
+    featureShortcuts.find((f) => f.href === "/split-bill") ?? featureShortcuts[0];
+  const otherShortcuts = featureShortcuts.filter((f) => f !== featuredShortcut);
+  const guideShortcuts = trayFeatures ? buildGuideShortcuts(trayFeatures) : [];
+  const featuredGuide =
+    guideShortcuts.find((g) => g.href === "/split-bill/cara-pakai") ?? guideShortcuts[0];
+  const otherGuides = guideShortcuts.filter((g) => g !== featuredGuide);
   const [headerHeight, setHeaderHeight] = useState(64);
   const headerRef = useRef<HTMLElement>(null);
-  const fiturTrayRef = useRef<HTMLDivElement>(null);
-  const fiturCloseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const trayRefs = useRef<Partial<Record<TrayKey, HTMLDivElement | null>>>({});
+  const trayCloseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { user, isAuthenticated, isInitialized, initialize } = useAuthStore();
   const { isInstallable, isStandalone, isIOS, installPWA } = usePWA();
   const [pwaHidden, setPwaHidden] = useState(false);
@@ -207,19 +272,20 @@ export const HomepageNavbar = ({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Close the "Fitur" tray on outside click / Escape / route change
+  // Close the open tray on outside click / Escape / route change
   useEffect(() => {
-    if (!fiturOpen) return;
+    if (!openTray) return;
     const onClickOutside = (e: MouseEvent) => {
-      if (fiturTrayRef.current && !fiturTrayRef.current.contains(e.target as Node)) {
-        setFiturHover(false);
-        setFiturPinned(false);
+      const inside = Object.values(trayRefs.current).some((el) => el?.contains(e.target as Node));
+      if (!inside) {
+        setTrayHover(null);
+        setTrayPinned(null);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setFiturHover(false);
-        setFiturPinned(false);
+        setTrayHover(null);
+        setTrayPinned(null);
       }
     };
     document.addEventListener("mousedown", onClickOutside);
@@ -228,48 +294,50 @@ export const HomepageNavbar = ({
       document.removeEventListener("mousedown", onClickOutside);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [fiturOpen]);
+  }, [openTray]);
 
   // Reset menus while rendering, not in an effect, so the stale open state
   // never paints (React's "adjust state when a prop changes" pattern).
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
-    setFiturHover(false);
-    setFiturPinned(false);
-    setMobileFiturOpen(false);
+    setTrayHover(null);
+    setTrayPinned(null);
+    setMobileTray(null);
   }
   const [prevMenuOpen, setPrevMenuOpen] = useState(menuOpen);
   if (menuOpen !== prevMenuOpen) {
     setPrevMenuOpen(menuOpen);
-    if (!menuOpen) setMobileFiturOpen(false);
+    // Drawer opens with Fitur expanded; closing it collapses everything
+    setMobileTray(menuOpen ? "fitur" : null);
   }
 
   useEffect(() => {
-    if (fiturCloseTimeout.current) clearTimeout(fiturCloseTimeout.current);
+    if (trayCloseTimeout.current) clearTimeout(trayCloseTimeout.current);
   }, [pathname]);
 
-  const handleFiturMouseEnter = () => {
-    if (fiturCloseTimeout.current) {
-      clearTimeout(fiturCloseTimeout.current);
-      fiturCloseTimeout.current = null;
+  const handleTrayMouseEnter = (key: TrayKey) => {
+    if (trayCloseTimeout.current) {
+      clearTimeout(trayCloseTimeout.current);
+      trayCloseTimeout.current = null;
     }
-    setFiturHover(true);
+    setTrayHover(key);
   };
 
-  const handleFiturMouseLeave = () => {
-    if (fiturCloseTimeout.current) clearTimeout(fiturCloseTimeout.current);
-    fiturCloseTimeout.current = setTimeout(() => setFiturHover(false), 150);
+  const handleTrayMouseLeave = () => {
+    if (trayCloseTimeout.current) clearTimeout(trayCloseTimeout.current);
+    trayCloseTimeout.current = setTimeout(() => setTrayHover(null), 200);
   };
 
-  const handleFiturClick = () => {
-    setFiturPinned((v) => !v);
+  const handleTrayClick = (key: TrayKey) => {
+    setTrayPinned((v) => (v === key ? null : key));
   };
 
-  const closeFiturTray = () => {
-    setFiturHover(false);
-    setFiturPinned(false);
+  const closeTray = () => {
+    setTrayHover(null);
+    setTrayPinned(null);
   };
+
 
   // Track exact header height to keep mobile drawer flush below it
   useEffect(() => {
@@ -308,9 +376,12 @@ export const HomepageNavbar = ({
       <header ref={headerRef}
         className={cn(
           "fixed top-0 left-0 right-0 z-50 transition-all duration-300 pt-safe",
-          scrolled
-            ? "bg-white/90 backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.03)]"
-            : "bg-transparent"
+          // Solid while the tray is open, so header + tray read as one surface
+          openTray
+            ? "bg-white"
+            : scrolled
+              ? "bg-white/90 backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.03)]"
+              : "bg-transparent"
         )}
       >
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -333,85 +404,211 @@ export const HomepageNavbar = ({
             {/* Desktop Nav Links */}
             <div className="hidden lg:flex items-center gap-1">
               {navLinks.map((link) =>
-                link.href === "#fitur" ? (
+                TRAY_BY_HREF[link.href] ? (
                   <div
                     key={link.href}
-                    ref={fiturTrayRef}
-                    className="relative"
-                    onMouseEnter={handleFiturMouseEnter}
-                    onMouseLeave={handleFiturMouseLeave}
+                    ref={(el) => {
+                      trayRefs.current[TRAY_BY_HREF[link.href]] = el;
+                    }}
+                    // Not `relative`: the tray positions against the fixed
+                    // <header>, spanning its full width right below it
+                    onMouseEnter={() => handleTrayMouseEnter(TRAY_BY_HREF[link.href])}
+                    onMouseLeave={handleTrayMouseLeave}
                   >
                     <button
                       type="button"
-                      onClick={handleFiturClick}
+                      onClick={() => handleTrayClick(TRAY_BY_HREF[link.href])}
+                      aria-expanded={openTray === TRAY_BY_HREF[link.href]}
                       className={cn(
                         "flex items-center gap-1 px-4 py-2 rounded-sm text-sm font-semibold transition-all duration-200 cursor-pointer",
-                        fiturOpen ? "text-primary bg-slate-100" : "text-slate-700 hover:text-primary hover:bg-slate-100"
+                        openTray === TRAY_BY_HREF[link.href]
+                          ? "text-primary bg-slate-100"
+                          : "text-slate-700 hover:text-primary hover:bg-slate-100"
                       )}
                     >
                       {link.label}
-                      <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-200", fiturOpen && "rotate-180")} />
+                      <ChevronDown
+                        className={cn(
+                          "w-3.5 h-3.5 transition-transform duration-200",
+                          openTray === TRAY_BY_HREF[link.href] && "rotate-180"
+                        )}
+                      />
                     </button>
 
                     <AnimatePresence>
-                      {fiturOpen && (
+                      {openTray === TRAY_BY_HREF[link.href] && (
                         <motion.div
-                          initial={{ opacity: 0, y: -8, scale: 0.98 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                          initial={{ opacity: 0, y: -6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
                           transition={{ duration: 0.15, ease: "easeOut" }}
-                          className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-[420px] bg-white rounded-md border border-slate-100 shadow-2xl shadow-slate-900/10 p-4 z-50"
+                          className="absolute inset-x-0 top-full bg-white border-t border-b border-slate-100 shadow-[0_24px_40px_-12px_rgba(15,23,42,0.12)] z-50"
                         >
-                          <div className="grid grid-cols-2 gap-1">
-                            {!trayFeatures && <FeatureShortcutsSkeleton />}
-                            {featureShortcuts.map((feat) => (
-                              <Link
-                                key={feat.href}
-                                href={feat.href}
-                                onClick={closeFiturTray}
-                                className={cn(
-                                  "group flex items-center gap-3 p-2.5 rounded-sm hover:bg-slate-50 transition-colors duration-150",
-                                  feat.wide && "col-span-2"
-                                )}
-                              >
-                                <div className={`w-10 h-10 shrink-0 ${feat.bgLight} rounded-sm flex items-center justify-center p-1.5`}>
-                                  <Image
-                                    src={feat.imageSrc}
-                                    alt=""
-                                    width={40}
-                                    height={40}
-                                    unoptimized={isUnoptimizableSrc(feat.imageSrc)}
-                                    className="w-full h-full object-contain"
-                                  />
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors truncate">
-                                    {feat.title}
-                                  </p>
-                                  {feat.badge && (
-                                    <span
-                                      className={cn(
-                                        "text-[9px] font-black uppercase tracking-wider",
-                                        isNewBadge(feat.badge) ? "text-emerald-600" : "text-amber-600"
-                                      )}
-                                    >
-                                      {feat.badge}
-                                    </span>
-                                  )}
-                                </div>
-                              </Link>
-                            ))}
+                          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                            {TRAY_BY_HREF[link.href] === "caraPakai" ? (
+                            /* Split Bill guide leads; the other guides fill a 2-col grid */
+                            <div className="grid grid-cols-[1.25fr_1fr_1fr] gap-2">
+                              {!trayFeatures && <TraySkeleton />}
+                              {featuredGuide && (
+                                <Link
+                                  href={featuredGuide.href}
+                                  onClick={closeTray}
+                                  className="group row-span-2 flex flex-col justify-between gap-5 p-5 rounded-md bg-gradient-to-br from-primary/[0.07] to-sky-50 border border-primary/10 hover:border-primary/30 transition-colors duration-150"
+                                >
+                                  <div>
+                                    <div className={`w-16 h-16 ${featuredGuide.bgLight} rounded-md flex items-center justify-center p-2.5 mb-4 shadow-sm shadow-primary/10`}>
+                                      <Image
+                                        src={featuredGuide.imageSrc}
+                                        alt=""
+                                        width={64}
+                                        height={64}
+                                        unoptimized={isUnoptimizableSrc(featuredGuide.imageSrc)}
+                                        className="w-full h-full object-contain"
+                                      />
+                                    </div>
+                                    <p className="text-[10px] font-black uppercase tracking-wider text-primary mb-1">Panduan</p>
+                                    <p className="text-lg font-black text-slate-900 group-hover:text-primary transition-colors mb-1.5">
+                                      Cara pakai {featuredGuide.title}
+                                    </p>
+                                    <p className="text-sm font-medium text-slate-600 leading-relaxed">
+                                      {featuredGuide.href === "/split-bill/cara-pakai"
+                                        ? "Langkah demi langkah dari foto struk sampai tagihan terkirim ke teman."
+                                        : "Panduan langkah demi langkah, lengkap dengan contoh."}
+                                    </p>
+                                  </div>
+                                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+                                    Baca panduan
+                                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                                  </span>
+                                </Link>
+                              )}
+                              {otherGuides.map((guide) => (
+                                <Link
+                                  key={guide.href}
+                                  href={guide.href}
+                                  onClick={closeTray}
+                                  className="group flex items-start gap-3.5 p-3 rounded-md hover:bg-slate-50 transition-colors duration-150"
+                                >
+                                  <div className={`w-12 h-12 shrink-0 ${guide.bgLight} rounded-md flex items-center justify-center p-2`}>
+                                    <Image
+                                      src={guide.imageSrc}
+                                      alt=""
+                                      width={48}
+                                      height={48}
+                                      unoptimized={isUnoptimizableSrc(guide.imageSrc)}
+                                      className="w-full h-full object-contain"
+                                    />
+                                  </div>
+                                  <div className="min-w-0 pt-0.5">
+                                    <p className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors truncate">
+                                      Cara pakai {guide.title}
+                                    </p>
+                                    {guide.description && (
+                                      <p className="mt-1 text-xs font-medium text-slate-500 leading-relaxed line-clamp-3">
+                                        {guide.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </Link>
+                              ))}
+                            </div>
+                            ) : (
+                            <>
+                            {/* Split Bill leads as a tall card on the left; the rest
+                                fill a 3-col grid, closed by the "all features" tile */}
+                            <div className="grid grid-cols-[1.25fr_1fr_1fr_1fr] gap-2">
+                              {!trayFeatures && <TraySkeleton />}
+                              {featuredShortcut && (
+                                <Link
+                                  href={featuredShortcut.href}
+                                  onClick={closeTray}
+                                  className="group row-span-2 flex flex-col justify-between gap-5 p-5 rounded-md bg-gradient-to-br from-primary/[0.07] to-sky-50 border border-primary/10 hover:border-primary/30 transition-colors duration-150"
+                                >
+                                  <div>
+                                    <div className={`w-16 h-16 ${featuredShortcut.bgLight} rounded-md flex items-center justify-center p-2.5 mb-4 shadow-sm shadow-primary/10`}>
+                                      <Image
+                                        src={featuredShortcut.imageSrc}
+                                        alt=""
+                                        width={64}
+                                        height={64}
+                                        unoptimized={isUnoptimizableSrc(featuredShortcut.imageSrc)}
+                                        className="w-full h-full object-contain"
+                                      />
+                                    </div>
+                                    <div className="flex items-center gap-2 mb-1.5">
+                                      <p className="text-lg font-black text-slate-900 group-hover:text-primary transition-colors">
+                                        {featuredShortcut.title}
+                                      </p>
+                                      {featuredShortcut.badge && <TrayBadge badge={featuredShortcut.badge} />}
+                                    </div>
+                                    {featuredShortcut.description && (
+                                      <p className="text-sm font-medium text-slate-600 leading-relaxed">
+                                        {featuredShortcut.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+                                    Coba sekarang
+                                    <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                                  </span>
+                                </Link>
+                              )}
+                              {otherShortcuts.map((feat) => (
+                                <Link
+                                  key={feat.href}
+                                  href={feat.href}
+                                  onClick={closeTray}
+                                  className="group flex items-start gap-3.5 p-3 rounded-md hover:bg-slate-50 transition-colors duration-150"
+                                >
+                                  <div className={`w-12 h-12 shrink-0 ${feat.bgLight} rounded-md flex items-center justify-center p-2`}>
+                                    <Image
+                                      src={feat.imageSrc}
+                                      alt=""
+                                      width={48}
+                                      height={48}
+                                      unoptimized={isUnoptimizableSrc(feat.imageSrc)}
+                                      className="w-full h-full object-contain"
+                                    />
+                                  </div>
+                                  <div className="min-w-0 pt-0.5">
+                                    <div className="flex items-center gap-2">
+                                      <p className="text-sm font-bold text-slate-800 group-hover:text-primary transition-colors truncate">
+                                        {feat.title}
+                                      </p>
+                                      {feat.badge && <TrayBadge badge={feat.badge} />}
+                                    </div>
+                                    {feat.description && (
+                                      <p className="mt-1 text-xs font-medium text-slate-500 leading-relaxed line-clamp-3">
+                                        {feat.description}
+                                      </p>
+                                    )}
+                                  </div>
+                                </Link>
+                              ))}
+                              {trayFeatures && (
+                                <Link
+                                  href="/all-feature"
+                                  onClick={closeTray}
+                                  className="group flex items-start gap-3.5 p-3 rounded-md hover:bg-slate-50 transition-colors duration-150"
+                                >
+                                  <div className="w-12 h-12 shrink-0 bg-violet-100/90 group-hover:bg-violet-200/90 rounded-md flex items-center justify-center transition-colors">
+                                    <AllFeaturesMiniIcon hue="violet" className="w-7 h-7" />
+                                  </div>
+                                  <div className="min-w-0 pt-0.5">
+                                    <p className="flex items-center gap-1 text-sm font-bold text-slate-800 group-hover:text-primary transition-colors">
+                                      Lihat semua fitur
+                                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                                    </p>
+                                    <p className="mt-1 text-xs font-medium text-slate-500 leading-relaxed line-clamp-3">
+                                      Jelajahi semua alat patungan SplitBill dalam satu halaman.
+                                    </p>
+                                  </div>
+                                </Link>
+                              )}
+                            </div>
+                            </>
+                            )}
                           </div>
-
-                          <div className="h-px bg-slate-100 my-3" />
-
-                          <Link
-                            href="/all-feature"
-                            onClick={closeFiturTray}
-                            className="flex items-center justify-center gap-1.5 text-xs font-bold text-primary hover:underline cursor-pointer"
-                          >
-                            Lihat semua fitur <ArrowRight className="w-3 h-3" />
-                          </Link>
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -541,18 +738,26 @@ export const HomepageNavbar = ({
           >
             <div className="max-w-7xl mx-auto px-4 py-6 flex flex-col gap-1">
               {navLinks.map((link) =>
-                link.href === "#fitur" ? (
+                TRAY_BY_HREF[link.href] ? (
                   <div key={link.href}>
                     <button
                       type="button"
-                      onClick={() => setMobileFiturOpen((v) => !v)}
+                      onClick={() =>
+                        setMobileTray((v) => (v === TRAY_BY_HREF[link.href] ? null : TRAY_BY_HREF[link.href]))
+                      }
+                      aria-expanded={mobileTray === TRAY_BY_HREF[link.href]}
                       className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-base font-semibold text-slate-700 hover:text-primary hover:bg-primary/5 transition-all duration-200 cursor-pointer"
                     >
                       {link.label}
-                      <ChevronDown className={cn("w-4 h-4 transition-transform duration-200", mobileFiturOpen && "rotate-180")} />
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform duration-200",
+                          mobileTray === TRAY_BY_HREF[link.href] && "rotate-180"
+                        )}
+                      />
                     </button>
                     <AnimatePresence>
-                      {mobileFiturOpen && (
+                      {mobileTray === TRAY_BY_HREF[link.href] && (
                         <motion.div
                           initial={{ height: 0, opacity: 0 }}
                           animate={{ height: "auto", opacity: 1 }}
@@ -562,27 +767,34 @@ export const HomepageNavbar = ({
                         >
                           <div className="grid grid-cols-2 gap-1 px-2 pb-2 pt-1">
                             {!trayFeatures && <FeatureShortcutsSkeleton />}
-                            {featureShortcuts.map((feat) => (
+                            {(TRAY_BY_HREF[link.href] === "caraPakai"
+                              ? guideShortcuts.map((g, i, all) => ({
+                                  ...g,
+                                  // Odd count: the last guide takes the full row, like the Fitur list
+                                  wide: all.length % 2 === 1 && i === all.length - 1,
+                                }))
+                              : featureShortcuts
+                            ).map((item) => (
                               <Link
-                                key={feat.href}
-                                href={feat.href}
+                                key={item.href}
+                                href={item.href}
                                 onClick={() => setMenuOpen(false)}
                                 className={cn(
                                   "flex items-center gap-2.5 p-2.5 rounded-lg hover:bg-primary/5 transition-colors duration-150",
-                                  feat.wide && "col-span-2"
+                                  item.wide && "col-span-2"
                                 )}
                               >
-                                <div className={`w-9 h-9 shrink-0 ${feat.bgLight} rounded-md flex items-center justify-center p-1.5`}>
+                                <div className={`w-9 h-9 shrink-0 ${item.bgLight} rounded-md flex items-center justify-center p-1.5`}>
                                   <Image
-                                    src={feat.imageSrc}
+                                    src={item.imageSrc}
                                     alt=""
                                     width={36}
                                     height={36}
-                                    unoptimized={isUnoptimizableSrc(feat.imageSrc)}
+                                    unoptimized={isUnoptimizableSrc(item.imageSrc)}
                                     className="w-full h-full object-contain"
                                   />
                                 </div>
-                                <span className="text-sm font-bold text-slate-700 truncate">{feat.title}</span>
+                                <span className="text-sm font-bold text-slate-700 truncate">{item.title}</span>
                               </Link>
                             ))}
                           </div>
@@ -622,24 +834,22 @@ export const HomepageNavbar = ({
                   className="flex items-center gap-3 px-4 py-3 rounded-lg text-base font-semibold text-slate-600 hover:text-primary hover:bg-primary/5 transition-all duration-200"
                   onClick={() => setMenuOpen(false)}
                 >
-                  <div className={cn(
-                    "relative w-6 h-6 rounded-full overflow-hidden bg-slate-100 border border-slate-200",
-                    user?.subscriptionStatus === "active" && "border-amber-400"
-                  )}>
-                    <img
-                      src={getAvatarUrl(user)}
-                      alt="Avatar Profil"
-                      className="w-full h-full object-cover"
-                    />
+                  {/* Photo is clipped to a circle; the VIP badge sits outside the
+                      clip so it isn't cut off by the avatar's overflow-hidden */}
+                  <div className="relative w-6 h-6 shrink-0">
+                    <div className={cn(
+                      "w-full h-full rounded-full overflow-hidden bg-slate-100 border border-slate-200",
+                      user?.subscriptionStatus === "active" && "border-amber-400"
+                    )}>
+                      <img
+                        src={getAvatarUrl(user)}
+                        alt="Avatar Profil"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                     {user?.subscriptionStatus === "active" && (
-                      <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-white rounded-full flex items-center justify-center shadow-xs border border-slate-100 z-10 p-[0.5px]">
-                        <Image
-                          src="/img/icon-vip.png"
-                          alt=""
-                          width={8}
-                          height={8}
-                          className="w-full h-full object-contain"
-                        />
+                      <div className="absolute -bottom-1 -right-1.5 w-3.5 h-3.5 bg-white rounded-full flex items-center justify-center shadow-xs border border-slate-100 z-10 p-[1px]">
+                        <VipMiniIcon className="w-full h-full" title="VIP" />
                       </div>
                     )}
                   </div>

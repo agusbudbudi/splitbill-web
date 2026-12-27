@@ -11,6 +11,7 @@ import { useAuthStore } from "@/lib/stores/authStore";
 import { getGuestScanQuota, GUEST_LIMIT } from "@/lib/utils/guestQuota";
 import { Button } from "@/components/ui/Button";
 import { trackSubscription } from "@/lib/gtag";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface AIScanQuotaBannerProps {
   className?: string;
@@ -251,7 +252,7 @@ const StripVariant = ({ className }: { className?: string }) => {
       >
         {isSubscribed ? (
           <>
-            <Image src="/img/icon-vip.png" alt="VIP" width={10} height={10} className="w-2.5 h-2.5 object-contain" />
+            <VipMiniIcon className="w-2.5 h-2.5" />
             <span>VIP</span>
           </>
         ) : (

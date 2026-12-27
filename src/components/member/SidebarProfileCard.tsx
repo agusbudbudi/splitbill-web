@@ -1,12 +1,12 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn, getAvatarUrl } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { PremiumBanner } from "@/components/subscription/PremiumBanner";
+import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface SidebarProfileCardProps {
   onNavigate?: () => void;
@@ -42,7 +42,7 @@ export function SidebarProfileCard({ onNavigate }: SidebarProfileCardProps) {
           </div>
           {isVip && (
             <div className="absolute -bottom-0 -right-0 w-4.5 h-4.5 bg-white rounded-full flex items-center justify-center shadow-lg border border-slate-100 z-10 p-0.5">
-              <Image src="/img/icon-vip.png" alt="VIP" width={16} height={16} className="w-full h-full object-contain" />
+              <VipMiniIcon className="w-full h-full" title="VIP" />
             </div>
           )}
         </div>

@@ -13,6 +13,7 @@
  */
 import * as React from "react";
 import {
+  AllFeaturesMiniIcon,
   CheckMiniIcon,
   DiscountMiniIcon,
   EmailMiniIcon,
@@ -22,6 +23,7 @@ import {
   ScanAiMiniIcon,
   ServiceMiniIcon,
   TaxMiniIcon,
+  VipMiniIcon,
   WalletMiniIcon,
 } from "./icons/MiniIcons";
 import { EmptyReceiptSpot } from "./spot/EmptyReceiptSpot";
@@ -205,6 +207,36 @@ export const ICONS: IconEntry[] = [
     usedIn: ["Tutorial split bill step 3: Dompet penerima", "Split bill step 3: empty state dompet penerima"],
     addedOn: "2026-12-27",
     render: (c) => <WalletMiniIcon className={c} hue="blue" />,
+  },
+  {
+    id: "sb-mini-all-features",
+    name: "Semua Fitur",
+    tier: "mini",
+    component: "AllFeaturesMiniIcon",
+    importPath: MINI,
+    hue: "violet",
+    description: "Grid 2x2 tile fitur, tile terakhir berpanah: lihat semua fitur / menu lengkap.",
+    tags: ["semua fitur", "all features", "menu", "grid", "apps", "lihat semua", "see all", "katalog", "lainnya", "more"],
+    usedIn: ["Navbar tray Fitur (desktop): tile Lihat semua fitur"],
+    addedOn: "2026-12-27",
+    render: (c) => <AllFeaturesMiniIcon className={c} hue="violet" />,
+  },
+  {
+    id: "sb-mini-vip",
+    name: "VIP",
+    tier: "mini",
+    component: "VipMiniIcon",
+    importPath: MINI,
+    hue: "royal",
+    description: "Badge perisai melengkung: bingkai royal, muka emas berkilau bertulisan VIP. Penanda member VIP (dua hue, pengecualian).",
+    tags: ["vip", "member", "premium", "langganan", "subscription", "badge", "permata", "gem", "eksklusif"],
+    usedIn: [
+      "Badge VIP di avatar: navbar homepage (desktop + drawer), Header, SidebarProfileCard, ProfilePanel",
+      "Halaman /subscription: header, kartu promo + tabel perbandingan (MembershipPanel), ActiveSubscriptionCard",
+      "PremiumBanner, chip VIP di AIScanQuotaBanner",
+    ],
+    addedOn: "2026-12-27",
+    render: (c) => <VipMiniIcon className={c} />,
   },
   {
     id: "sb-spot-empty-receipt",

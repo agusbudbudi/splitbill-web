@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { HUES, type HueName } from "../spot/tokens";
+import { useHueGradients } from "../spot/useHueGradients";
 
 /**
  * SplitBill mini icons: small solid glyphs (24 x 24) for tiles, list rows and
@@ -253,5 +254,88 @@ export function WalletMiniIcon(props: MiniIconProps) {
         </>
       )}
     </MiniIcon>
+  );
+}
+
+/** All features: a 2x2 grid of feature tiles, the last one carries a "see more" arrow. */
+export function AllFeaturesMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-all-features">
+      {(fill) => (
+        <>
+          <rect x="2.5" y="2.5" width="8.5" height="8.5" rx="2.6" fill={fill} />
+          <rect x="13" y="2.5" width="8.5" height="8.5" rx="2.6" fill={fill} fillOpacity="0.55" />
+          <rect x="2.5" y="13" width="8.5" height="8.5" rx="2.6" fill={fill} fillOpacity="0.55" />
+          <rect x="13" y="13" width="8.5" height="8.5" rx="2.6" fill={fill} />
+          {/* "see all" arrow on the last tile */}
+          <path d="M15.4 17.25 H19 M17.4 15.6 L19.05 17.25 L17.4 18.9" stroke={WHITE} strokeWidth="1.6" />
+          {/* glint on the first tile */}
+          <circle cx="5.3" cy="5.3" r="1.05" fill={WHITE} fillOpacity="0.85" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+const VIP_RIM =
+  "M5.6 3.3 H18.4 Q19.4 3.3 20 4.1 L22 7.2 Q22.6 8.2 22 9.2 Q19.2 15 15 19 Q12 21.6 9 19 Q4.8 15 2 9.2 Q1.4 8.2 2 7.2 L4 4.1 Q4.6 3.3 5.6 3.3 Z";
+const VIP_FACE =
+  "M7 5.2 H17 Q17.8 5.2 18.3 5.9 L19.6 7.9 Q20 8.6 19.6 9.3 Q17.3 14 14 17.1 Q12 18.9 10 17.1 Q6.7 14 4.4 9.3 Q4 8.6 4.4 7.9 L5.7 5.9 Q6.2 5.2 7 5.2 Z";
+const VIP_LETTERS =
+  "M6 7.6 H7.4 L7.8 10.2 L8.2 7.6 H9.6 L8.6 12.2 H7 Z M10.2 7.6 H11.6 V12.2 H10.2 Z M12.2 7.6 H14.8 Q16.4 7.6 16.4 9.35 Q16.4 11.1 14.8 11.1 H13.6 V12.2 H12.2 Z M13.6 8.7 V10 H14.6 Q15.1 10 15.1 9.35 Q15.1 8.7 14.6 8.7 Z";
+const sparkle = (cx: number, cy: number, r: number) => {
+  const k = r * 0.14;
+  return `M${cx} ${cy - r} Q${cx + k} ${cy - k} ${cx + r} ${cy} Q${cx + k} ${cy + k} ${cx} ${cy + r} Q${cx - k} ${cy + k} ${cx - r} ${cy} Q${cx - k} ${cy - k} ${cx} ${cy - r} Z`;
+};
+
+/**
+ * VIP: a rounded shield badge, royal rim around a glossy gold face with "VIP"
+ * lettering. The one two-hue mini icon (royal + gold), on purpose: it is the
+ * membership mark and mirrors the old icon-vip.png, so it does not use the
+ * single-hue frame. Depth comes from flat layers, no filters or clipPaths:
+ * a light bevel on the rim's inner edge, a deep-gold lip under the face, an
+ * embossed shadow under the letters, a gloss band and two glints.
+ */
+export function VipMiniIcon({ className, title }: { className?: string; title?: string }) {
+  const g = useHueGradients(["royal", "gold"] as const);
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={cn("w-7 h-7 shrink-0", className)}
+      // Decorative by default; pass `title` where the badge is the only label
+      {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      data-icon="sb-mini-vip"
+    >
+      {g.defs}
+      {/* rim: sides bow out and close in a wide, blunt round bottom */}
+      <path d={VIP_RIM} fill={g.fill("royal")} />
+      {/* bevel: the face outline stroked light; the face covers its inner half */}
+      <path d={VIP_FACE} stroke={WHITE} strokeOpacity="0.45" strokeWidth="0.9" />
+      {/* deep-gold lip: shows as a band along the bottom of the face */}
+      <path d={VIP_FACE} fill={HUES.gold.to} />
+      {/* gold face, squashed from its top edge so the lip peeks out below */}
+      <path d={VIP_FACE} fill={g.fill("gold")} transform="translate(0 5.2) scale(1 0.955) translate(0 -5.2)" />
+      {/* gloss: a soft white band under the top edge of the face */}
+      <path
+        d="M7 5.9 H17 Q17.6 5.9 18 6.5 L18.9 7.8 Q12 9.6 5.1 7.8 L6 6.5 Q6.4 5.9 7 5.9 Z"
+        fill={WHITE}
+        fillOpacity="0.55"
+      />
+      {/* side gloss: same idea as the top band, a soft white crescent hugging
+          the face's right edge (inset 0.45), ~1 thick mid-way, tapered ends */}
+      <path d="M17.77 11.7 Q16.34 14.02 14.61 15.86 Q14.74 12.82 17.77 11.7 Z" fill={WHITE} fillOpacity="0.35" />
+      {/* VIP lettering: embossed shadow, then the letters in the rim's deep tone */}
+      <g transform="translate(0.8 0.4)">
+        <path fillRule="evenodd" fill={HUES.amber.to} fillOpacity="0.7" d={VIP_LETTERS} transform="translate(0.25 0.45)" />
+        <path fillRule="evenodd" fill={HUES.royal.to} d={VIP_LETTERS} />
+      </g>
+      {/* glints: a big one on the top-left cut, a small one by the P's bowl */}
+      <path d={sparkle(6, 4.4, 2)} fill={WHITE} />
+      <path d={sparkle(18.2, 9.6, 1.15)} fill={WHITE} />
+    </svg>
   );
 }

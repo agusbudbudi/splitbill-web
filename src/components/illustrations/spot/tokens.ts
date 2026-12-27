@@ -43,6 +43,10 @@ export const HUES = {
   amber: { from: "#FFD37A", to: "#F59E0B" },
   green: { from: "#6EE7B7", to: "#0EA371" },
   violet: { from: "#C4B5FD", to: "#7C4DFF" },
+  /** Royal indigo: the VIP badge rim (matches the old icon-vip.png frame). */
+  royal: { from: "#5F72FF", to: "#3326C9" },
+  /** Bright gold: the VIP badge face, lighter and more saturated than amber. */
+  gold: { from: "#FFF3A3", to: "#FFB300" },
 } as const;
 
 export type HueName = keyof typeof HUES;

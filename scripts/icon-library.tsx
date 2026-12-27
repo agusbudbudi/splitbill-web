@@ -37,7 +37,7 @@ function svgFor(entry: IconEntry, px?: number) {
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const HUE_LABEL: Record<string, string> = { blue: "Biru", amber: "Amber", green: "Hijau", violet: "Ungu" };
+const HUE_LABEL: Record<string, string> = { blue: "Biru", amber: "Amber", green: "Hijau", violet: "Ungu", royal: "Royal" };
 const TIER_LABEL = { mini: "Mini icon", spot: "Spot illustration" } as const;
 
 function card(e: IconEntry) {
@@ -179,6 +179,7 @@ section.tier-section { display: flex; flex-direction: column; gap: 14px; }
 .hue-amber { background: linear-gradient(135deg, #FFD37A, #F59E0B); }
 .hue-green { background: linear-gradient(135deg, #6EE7B7, #0EA371); }
 .hue-violet { background: linear-gradient(135deg, #C4B5FD, #7C4DFF); }
+.hue-royal { background: linear-gradient(135deg, #5F72FF, #3326C9); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tags span { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--bg); border-radius: 6px; padding: 2px 7px; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }

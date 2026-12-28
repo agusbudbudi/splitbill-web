@@ -47,6 +47,8 @@ export const HUES = {
   royal: { from: "#5F72FF", to: "#3326C9" },
   /** Bright gold: the VIP badge face, lighter and more saturated than amber. */
   gold: { from: "#FFF3A3", to: "#FFB300" },
+  /** Neutral slate: the inactive state of icons that switch on/off (bottom nav). */
+  slate: { from: "#D3DBE5", to: "#9AA8BA" },
 } as const;
 
 export type HueName = keyof typeof HUES;

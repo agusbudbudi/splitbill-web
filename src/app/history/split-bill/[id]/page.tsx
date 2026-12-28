@@ -7,7 +7,11 @@ import { Footer } from "@/components/layout/Footer";
 import { useWalletStore } from "@/store/useWalletStore";
 import { Button } from "@/components/ui/Button";
 import { BillSummary, BillSummaryHandle } from "@/components/splitbill/BillSummary";
-import { ChevronRight } from "lucide-react";
+import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider, SectionCard } from "@/components/ui/SectionCard";
+import { SplitBillAgainBanner } from "@/components/splitbill/SplitBillAgainBanner";
+import { BillSummarySkeleton } from "@/components/splitbill/BillSummarySkeleton";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
+import { cn } from "@/lib/utils";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { ReviewBanner } from "@/components/splitbill/ReviewBanner";
 import { AnimatePresence } from "framer-motion";
@@ -18,7 +22,7 @@ import { useBillCalculations } from "@/hooks/useBillCalculations";
 import confetti from "canvas-confetti";
 
 import { useAuthStore } from "@/lib/stores/authStore";
-import { trackPublic, trackSplitBill } from "@/lib/gtag";
+import { trackPublic } from "@/lib/gtag";
 
 function SplitBillDetailContent() {
   const params = useParams();
@@ -32,11 +36,23 @@ function SplitBillDetailContent() {
   const [showBanner, setShowBanner] = useState(false);
   const [bill, setBill] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // "notfound": the bill doesn't exist (or was deleted); "failed": couldn't load it
+  const [error, setError] = useState<"notfound" | "failed" | null>(null);
 
   useEffect(() => {
     if (isNew && !isLoading && bill) {
       setShowBanner(true);
+
+      // Drop ?new=true once the celebration is over, so a refresh or a copied
+      // URL doesn't replay the confetti and the "Baru" badge
+      const clearNewParam = setTimeout(() => {
+        router.replace(`/history/split-bill/${id}`, { scroll: false });
+      }, 3500);
+
+      // Confetti is pure decoration: skip it for reduced-motion users
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return () => clearTimeout(clearNewParam);
+      }
 
       // Trigger Confetti Celebration
       const duration = 3 * 1000;
@@ -67,8 +83,12 @@ function SplitBillDetailContent() {
           colors: ["#7c3aed", "#a78bfa", "#ddd6fe"],
         });
       }, 250);
+      return () => {
+        clearInterval(interval);
+        clearTimeout(clearNewParam);
+      };
     }
-  }, [isNew, isLoading, bill]);
+  }, [isNew, isLoading, bill, router, id]);
 
   useEffect(() => {
     const loadBill = async () => {
@@ -91,11 +111,13 @@ function SplitBillDetailContent() {
           const mappedBill = mapBackendToFrontend(record);
           setBill(mappedBill);
         } else {
-          setError("Split bill tidak ditemukan");
+          setError("notfound");
         }
       } catch (err) {
         console.error("Failed to fetch bill detail:", err);
-        setError("Gagal memuat detail split bill");
+        // The API client throws the backend message; a 404 reads "tidak ditemukan"
+        const message = err instanceof Error ? err.message : "";
+        setError(/tidak ditemukan|not found/i.test(message) ? "notfound" : "failed");
       } finally {
         setIsLoading(false);
       }
@@ -113,32 +135,75 @@ function SplitBillDetailContent() {
   }, [bill, isInitialized, isAuthenticated, id]);
 
   if (isLoading) {
+    // Skeleton of the real page (header, gradient, floating summary card, flat
+    // sections), so the content lands in place instead of after a spinner
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
-        <LoadingIndicator size={48} className="mb-6" />
-        <div className="space-y-2 animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <h2 className="text-xl font-black text-foreground tracking-tight">
-            Memuat Detail Split Bill...
-          </h2>
-          <p className="text-sm text-muted-foreground font-medium max-w-[250px] mx-auto leading-relaxed">
-            Sabar ya, lagi siapin rincian patungan kamu biar makin rapi! ✨
-          </p>
+      <div className="w-full max-w-[600px] min-h-screen flex flex-col relative bg-background">
+        <Header
+          title="Detail Split Bill"
+          showBackButton
+          onBack={() => router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")}
+        />
+        <div className={cn("relative w-full flex-1 flex flex-col", FLAT_BACKDROP)}>
+          <div className="absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary via-primary/50 to-transparent pointer-events-none z-0" />
+          <main className="relative z-10 px-3 pt-3 pb-8 max-sm:px-4">
+            <p className="sr-only" role="status">Memuat detail split bill</p>
+            <FlatSectionsProvider>
+              <BillSummarySkeleton floatingHeader />
+            </FlatSectionsProvider>
+          </main>
         </div>
       </div>
     );
   }
 
   if (error || !bill) {
+    const failed = error === "failed";
     return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        <h1 className="text-xl font-bold">{error || "Split bill tidak ditemukan"}</h1>
-        <Button
-          onClick={() => router.push(isAuthenticated ? "/member/history" : "/")}
-          className="mt-4"
-          variant="outline"
-        >
-          {isAuthenticated ? "Kembali ke Riwayat" : "Ke Beranda"}
-        </Button>
+      <div className="w-full max-w-[600px] min-h-screen flex flex-col bg-background">
+        <Header
+          title="Detail Split Bill"
+          showBackButton
+          onBack={() => router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")}
+        />
+        <main className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+          <BillNotFoundSpot className="mb-3 h-28 w-28" />
+          <h1 className="text-lg font-bold text-foreground">
+            {failed ? "Gagal memuat split bill" : "Split bill gak ketemu"}
+          </h1>
+          <p className="mt-1 max-w-[300px] text-sm text-muted-foreground">
+            {failed
+              ? "Cek koneksi internet kamu, lalu coba lagi."
+              : "Link-nya mungkin salah, atau bill ini udah dihapus sama pembuatnya."}
+          </p>
+          <div className="mt-6 flex w-full max-w-[300px] flex-col gap-2">
+            {failed ? (
+              <Button className="h-12 w-full font-bold" onClick={() => window.location.reload()}>
+                Coba lagi
+              </Button>
+            ) : (
+              <Button
+                className="h-12 w-full font-bold"
+                onClick={() => router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")}
+              >
+                {isAuthenticated ? "Ke riwayat split bill" : "Ke beranda"}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="h-12 w-full border-slate-200 font-bold shadow-none"
+              onClick={() =>
+                failed
+                  ? router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")
+                  : router.push("/split-bill")
+              }
+            >
+              {failed
+                ? isAuthenticated ? "Ke riwayat split bill" : "Ke beranda"
+                : "Bikin split bill baru"}
+            </Button>
+          </div>
+        </main>
       </div>
     );
   }
@@ -227,89 +292,69 @@ function SplitBillDetailView({
         onBack={() => router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")}
       />
 
-      <div className="relative w-full flex-1 flex flex-col">
+      <div className={cn("relative w-full flex-1 flex flex-col", FLAT_BACKDROP)}>
         {/* Gradient background */}
         <div className="absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary via-primary/50 to-transparent pointer-events-none z-0" />
 
         {/* Content section — default background */}
         <main className="relative z-10 flex-1 flex flex-col">
-          <div className="px-3 pt-3 space-y-3">
+          {/* Mobile: native-style flat sections like split bill step 4, except
+              the summary card on top, which floats over the gradient. px-4 is
+              what the flat sections cancel to bleed edge to edge. */}
+          <div className="px-3 pt-3 space-y-3 max-sm:px-4">
             {ctaVariant === "acquisition" && (
               <PublicBillAcquisitionCta billId={bill.id} people={bill.people} placement="top" />
             )}
-            <BillSummary ref={billSummaryRef} billData={bill} isPublic={isPublic} hideShareActions hideMonitorButton />
+            <FlatSectionsProvider>
+              <BillSummary ref={billSummaryRef} billData={bill} isPublic={isPublic} hideShareActions hideMonitorButton floatingHeader />
+            </FlatSectionsProvider>
           </div>
 
-          {/* Share section — gradient background to visually separate from detail above */}
-          <div className="relative px-3 pt-4 pb-8 space-y-4 rounded-t-lg overflow-hidden">
-            <div className="absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary via-primary/50 to-transparent pointer-events-none z-0" />
-            <div className="relative z-10 space-y-4">
-              <div className="space-y-1 px-1">
-                <h2 className="text-lg font-black text-white">
-                  Bagikan Hasil Split Bill!
-                </h2>
-                <p className="text-xs text-white/80 font-medium">
-                  Biar temen-temen langsung tau nominal yang harus dibayar.
-                </p>
-              </div>
-
-              <SocialReceiptPreviewBanner
-                activityName={bill.activityName}
-                people={bill.people}
-                totalSpent={totalSpent}
-                settlementInstructions={settlementInstructions}
-                balances={balances}
-                badges={badges}
-                selectedMethods={selectedMethods}
-                expenses={bill.expenses}
-                additionalExpenses={bill.additionalExpenses}
-                onShareClick={handlePreviewShare}
-                onCopyLink={handleCopyLink}
-                isSharing={isSharingFromPreview}
-              />
-
-              {!isPublic && (
-                <MonitorStatusButton
-                  billId={bill.id}
-                  activityName={bill.activityName}
-                  settlementInstructions={settlementInstructions}
-                  selectedPaymentMethodIds={bill.selectedPaymentMethodIds || []}
-                />
-              )}
-
-              {ctaVariant === "acquisition" && (
-                <PublicBillAcquisitionCta billId={bill.id} people={bill.people} placement="bottom" />
-              )}
-
-              {/* "Split Bill Lagi?" CTA banner — after Monitor Status Bayar */}
-              {ctaVariant === "owner" && (
-                <div
-                  onClick={() => {
-                    trackSplitBill.reEntry();
-                    router.push("/split-bill");
-                  }}
-                  className="relative rounded-md p-5 text-white active:scale-[0.98] transition-all group cursor-pointer bg-brand-reversed"
-                >
-                  <div className="absolute -top-1 right-4 p-1 opacity-100 transition-transform group-hover:scale-110 group-hover:rotate-6 z-20">
-                    <img
-                      src="/img/feature-splitbill-scan.png"
-                      alt="Split Bill Icon"
-                      className="w-24 h-24 object-contain drop-shadow-sm"
-                    />
-                  </div>
-                  <div className="relative z-10 flex flex-col gap-1">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-xl font-black">Split Bill Lagi?</h3>
-                      <ChevronRight className="w-5 h-5 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
-                    </div>
-                    <p className="text-xs text-white/80 font-medium max-w-[280px]">
-                      Banyak patungan belum beres? Yuk, bagi tagihan sekarang biar gak
-                      ribet!
-                    </p>
-                  </div>
+          {/* Share + follow-ups, same flat sections as the summary above */}
+          <div className="px-3 pt-3 pb-8 max-sm:px-4 max-sm:pt-2">
+            <FlatSectionsProvider>
+              <div className={cn("space-y-3", FLAT_GAP)}>
+                <SectionCard className="space-y-3 p-4">
+                <div className="space-y-0.5 px-1">
+                  <h2 className="text-base font-bold text-foreground">Bagikan ke teman</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Kirim gambar rincian atau link-nya ke grup, biar semua tau harus bayar berapa.
+                  </p>
                 </div>
-              )}
-            </div>
+                <SocialReceiptPreviewBanner
+                  activityName={bill.activityName}
+                  people={bill.people}
+                  totalSpent={totalSpent}
+                  settlementInstructions={settlementInstructions}
+                  balances={balances}
+                  badges={badges}
+                  selectedMethods={selectedMethods}
+                  expenses={bill.expenses}
+                  additionalExpenses={bill.additionalExpenses}
+                  onShareClick={handlePreviewShare}
+                  onCopyLink={handleCopyLink}
+                  isSharing={isSharingFromPreview}
+                />
+                </SectionCard>
+
+                {!isPublic && (
+                  <SectionCard className="overflow-hidden p-0">
+                    <MonitorStatusButton
+                      billId={bill.id}
+                      activityName={bill.activityName}
+                      settlementInstructions={settlementInstructions}
+                      selectedPaymentMethodIds={bill.selectedPaymentMethodIds || []}
+                    />
+                  </SectionCard>
+                )}
+
+                {ctaVariant === "acquisition" && (
+                  <PublicBillAcquisitionCta billId={bill.id} people={bill.people} placement="bottom" />
+                )}
+
+                {ctaVariant === "owner" && <SplitBillAgainBanner className="max-sm:!mt-3" />}
+              </div>
+            </FlatSectionsProvider>
           </div>
         </main>
       </div>

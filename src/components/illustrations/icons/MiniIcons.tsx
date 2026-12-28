@@ -71,6 +71,98 @@ export function TaxMiniIcon(props: MiniIconProps) {
   );
 }
 
+/** Receipt items: a receipt with three item rows (bullet + name), a count of items. */
+export function ReceiptItemsMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-receipt-items">
+      {(fill) => (
+        <>
+          <path
+            d="M7.75 3 H16.25 Q19 3 19 5.75 V20.5 l-1.75 -1.6 l-1.75 1.6 l-1.75 -1.6 l-1.75 1.6 l-1.75 -1.6 l-1.75 1.6 l-1.75 -1.6 l-1.75 1.6 V5.75 Q5 3 7.75 3 Z"
+            fill={fill}
+          />
+          {[7.75, 11.25, 14.75].map((y) => (
+            <React.Fragment key={y}>
+              <circle cx="8.6" cy={y} r="1.05" fill={WHITE} />
+              <path d={`M11 ${y} H15.6`} stroke={WHITE} strokeOpacity="0.85" strokeWidth="1.5" />
+            </React.Fragment>
+          ))}
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Share: a picture card with a share arrow leaving its corner (send as image or link). */
+export function ShareMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-share">
+      {(fill) => (
+        <>
+          <rect x="2.5" y="4.5" width="16" height="16" rx="3.5" fill={fill} />
+          {/* picture inside the card */}
+          <path d="M5.5 17.25 L9 13 L11.5 15.5 L13 14 L15.5 17.25 Z" fill={WHITE} fillOpacity="0.9" />
+          <circle cx="7.6" cy="9" r="1.35" fill={WHITE} fillOpacity="0.9" />
+          {/* share arrow out of the top-right corner */}
+          <circle cx="18" cy="6" r="4.75" fill={WHITE} />
+          <circle cx="18" cy="6" r="3.6" fill={fill} />
+          <path d="M16.4 7.6 L19.6 4.4 M17 4.4 H19.6 V7" stroke={WHITE} strokeWidth="1.3" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Cloud save: a cloud with an upload arrow (keep data in the account, not just this device). */
+export function CloudSaveMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-cloud-save">
+      {(fill) => (
+        <>
+          <path
+            d="M7 19.5 H17.25 A4.75 4.75 0 0 0 18.1 10.08 A6.25 6.25 0 0 0 6.1 11.1 A4.25 4.25 0 0 0 7 19.5 Z"
+            fill={fill}
+          />
+          <path d="M12 17 V11.6 M9.6 13.8 L12 11.4 L14.4 13.8" stroke={WHITE} strokeWidth="1.8" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Transfer: two opposite arrows in a rounded tile (who sends money to whom). */
+export function TransferMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-transfer">
+      {(fill) => (
+        <>
+          <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill={fill} />
+          <path d="M7 9.25 H16.5 M13.75 6.5 L16.5 9.25 L13.75 12" stroke={WHITE} strokeWidth="1.8" />
+          <path d="M17 14.75 H7.5 M10.25 12 L7.5 14.75 L10.25 17.5" stroke={WHITE} strokeOpacity="0.75" strokeWidth="1.8" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Payment status: a clipboard with two ticked rows (track who already paid). */
+export function PaymentStatusMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-payment-status">
+      {(fill) => (
+        <>
+          <rect x="4" y="3.5" width="16" height="18" rx="3.5" fill={fill} />
+          <rect x="8.5" y="2" width="7" height="3.5" rx="1.5" fill={WHITE} fillOpacity="0.92" />
+          <path d="M7.4 10.4 L8.7 11.7 L11 9.4" stroke={WHITE} strokeWidth="1.6" />
+          <path d="M13 10.6 H16.6" stroke={WHITE} strokeOpacity="0.85" strokeWidth="1.5" />
+          <path d="M7.4 15.6 L8.7 16.9 L11 14.6" stroke={WHITE} strokeWidth="1.6" />
+          <path d="M13 15.8 H16.6" stroke={WHITE} strokeOpacity="0.85" strokeWidth="1.5" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
 /** Service charge: a serving cloche on a tray. */
 export function ServiceMiniIcon(props: MiniIconProps) {
   return (
@@ -337,5 +429,131 @@ export function VipMiniIcon({ className, title }: { className?: string; title?: 
       <path d={sparkle(6, 4.4, 2)} fill={WHITE} />
       <path d={sparkle(18.2, 9.6, 1.15)} fill={WHITE} />
     </svg>
+  );
+}
+
+/*
+ * Bottom nav icons. Same family as the mini icons; a nav item renders them
+ * with hue "blue" when active and "slate" when inactive.
+ */
+
+/** Nav Home: a house with a rounded roof and a white door. */
+export function NavHomeMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-nav-home">
+      {(fill) => (
+        <>
+          <path
+            d="M10.6 3.6 Q12 2.5 13.4 3.6 L20.1 9 Q21 9.7 21 10.9 V18.4 Q21 21 18.4 21 H5.6 Q3 21 3 18.4 V10.9 Q3 9.7 3.9 9 Z"
+            fill={fill}
+          />
+          <rect x="9.6" y="13.6" width="4.8" height="7.4" rx="2.1" fill={WHITE} />
+          <path d="M6.6 10.8 L8.6 9.2" stroke={WHITE} strokeOpacity="0.8" strokeWidth="1.5" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Nav Split Bill: a whole receipt with a white three-stroke lightning tear down the middle. */
+export function NavSplitBillMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-nav-split-bill">
+      {(fill) => (
+        <>
+          <path
+            d="M7.75 3 H16.25 Q19 3 19 5.75 V20.5 l-1.75 -1.6 l-1.75 1.6 l-1.75 -1.6 l-1.75 1.6 l-1.75 -1.6 l-1.75 1.6 l-1.75 -1.6 l-1.75 1.6 V5.75 Q5 3 7.75 3 Z"
+            fill={fill}
+          />
+          <path d="M13.6 5.75 L10.7 11.4 H13.3 L10.4 17.25" stroke={WHITE} strokeWidth="1.8" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Nav Invoice: a document with a folded corner and two text lines. */
+export function NavInvoiceMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-nav-invoice">
+      {(fill) => (
+        <>
+          <path
+            d="M7.6 3 H13.6 Q14.4 3 15 3.6 L18.4 7 Q19 7.6 19 8.4 V18.4 Q19 21 16.4 21 H7.6 Q5 21 5 18.4 V5.6 Q5 3 7.6 3 Z"
+            fill={fill}
+          />
+          <path d="M14 3.3 V6.6 Q14 8 15.4 8 H18.7 Z" fill={WHITE} fillOpacity="0.55" />
+          <path d="M8.5 12.25 H15.5" stroke={WHITE} strokeWidth="1.6" />
+          <path d="M8.5 16 H12.5" stroke={WHITE} strokeOpacity="0.8" strokeWidth="1.6" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Nav Aktivitas: a clock face with white hands and a small sheen. */
+export function NavActivityMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-nav-activity">
+      {(fill) => (
+        <>
+          <circle cx="12" cy="12" r="9" fill={fill} />
+          <path d="M12 7.5 V12 L15 13.9" stroke={WHITE} strokeWidth="1.8" />
+          <path d="M6.6 9.4 Q7.4 7.6 9 6.7" stroke={WHITE} strokeOpacity="0.8" strokeWidth="1.5" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/**
+ * Nav Scan: a receipt inside four scan corner brackets. `onColor` draws it
+ * white (rows in the hue's deep tone) for the colored scan button in the
+ * middle of the bottom nav.
+ */
+export function NavScanMiniIcon({ onColor = false, ...props }: MiniIconProps & { onColor?: boolean }) {
+  const deep = HUES[props.hue ?? "blue"].to;
+  return (
+    <MiniIcon {...props} iconId="sb-mini-nav-scan">
+      {(fill) => {
+        const body = onColor ? WHITE : fill;
+        const row = onColor ? deep : WHITE;
+        return (
+          <>
+            <path
+              d="M3.25 8 V5.75 Q3.25 3.25 5.75 3.25 H8 M16 3.25 H18.25 Q20.75 3.25 20.75 5.75 V8 M20.75 16 V18.25 Q20.75 20.75 18.25 20.75 H16 M8 20.75 H5.75 Q3.25 20.75 3.25 18.25 V16"
+              stroke={body}
+              strokeWidth="2"
+            />
+            <path
+              d="M9.1 6.5 H14.9 Q16.5 6.5 16.5 8.1 V17.6 l-1.5 -1.1 l-1.5 1.1 l-1.5 -1.1 l-1.5 1.1 l-1.5 -1.1 l-1.5 1.1 V8.1 Q7.5 6.5 9.1 6.5 Z"
+              fill={body}
+            />
+            <path d="M9.75 10 H14.25" stroke={row} strokeWidth="1.5" />
+            <path d="M9.75 13 H12.75" stroke={row} strokeOpacity="0.8" strokeWidth="1.5" />
+          </>
+        );
+      }}
+    </MiniIcon>
+  );
+}
+
+/** Split later: a receipt with a clock badge in its corner (save now, split later). */
+export function SplitLaterMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-split-later">
+      {(fill) => (
+        <>
+          <path
+            d="M5.75 2.5 H13.25 Q15.75 2.5 15.75 5 V10.2 A7 7 0 0 0 10.4 19.2 l-0.65 0.55 l-1.5 -1.4 l-1.5 1.4 l-1.5 -1.4 l-1.55 1.4 V5 Q3.5 2.5 5.75 2.5 Z"
+            fill={fill}
+            fillOpacity="0.6"
+          />
+          <path d="M6.5 6.75 H12.5 M6.5 10 H10.5" stroke={WHITE} strokeWidth="1.5" />
+          <circle cx="16.25" cy="16.25" r="6.25" fill={fill} />
+          <path d="M16.25 13 V16.25 L18.4 17.6" stroke={WHITE} strokeWidth="1.7" />
+        </>
+      )}
+    </MiniIcon>
   );
 }

@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useRef, useCallback, useState, useEffect } from "react";
-import { ReceiptText, ScrollText, History, Home, Camera } from "lucide-react";
+import {
+  NavActivityMiniIcon,
+  NavHomeMiniIcon,
+  NavInvoiceMiniIcon,
+  NavScanMiniIcon,
+  NavSplitBillMiniIcon,
+  type MiniIconProps,
+} from "@/components/illustrations/icons/MiniIcons";
 import { cn, isNativeAppWebView } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -34,12 +41,12 @@ export const Footer = () => {
     {
       path: "/member",
       label: "Home",
-      icon: Home,
+      icon: NavHomeMiniIcon,
     },
     {
       path: "/member/split-bill",
       label: "Split Bill",
-      icon: ReceiptText,
+      icon: NavSplitBillMiniIcon,
     },
   ];
 
@@ -47,13 +54,13 @@ export const Footer = () => {
     {
       path: "/member/invoice",
       label: "Invoice",
-      icon: ScrollText,
+      icon: NavInvoiceMiniIcon,
     },
     {
       path: isAuthenticated ? "/member/history" : "/login",
       activePath: "/member/history",
       label: "Aktivitas",
-      icon: History,
+      icon: NavActivityMiniIcon,
     },
   ];
 
@@ -68,8 +75,8 @@ export const Footer = () => {
 
       const onCaptured = (dataUrl: string) => {
         setPendingCapturedImage(dataUrl);
-        toast.success("Foto tersimpan! 📸", {
-          description: "Tambahkan teman dulu, lalu lanjut ke scan AI.",
+        toast.success("Foto struk tersimpan", {
+          description: "Tambahin teman dulu, habis itu lanjut scan AI.",
           duration: 3000,
         });
         router.push("/split-bill?step=1");
@@ -98,13 +105,14 @@ export const Footer = () => {
   }: {
     path: string;
     label: string;
-    icon: React.ElementType;
+    icon: React.ComponentType<MiniIconProps>;
     activePath?: string;
   }) => {
     const active = isActive(activePath || path);
     return (
       <Link
         href={path}
+        aria-current={active ? "page" : undefined}
         className={cn(
           "relative flex flex-col items-center justify-center gap-1 transition-all duration-300 cursor-pointer min-w-[64px]",
           active
@@ -117,20 +125,13 @@ export const Footer = () => {
           <span className="absolute -top-3 w-8 h-1 bg-primary rounded-full shadow-[0_0_15px_rgba(var(--primary),0.6)] animate-in fade-in slide-in-from-top-1 duration-500" />
         )}
 
-        <div
+        <Icon
+          hue={active ? "blue" : "slate"}
           className={cn(
-            "p-1.5 rounded-sm transition-all duration-300",
-            active ? "bg-primary/5" : "hover:bg-accent/40",
+            "h-6 w-6 transition-transform duration-300 motion-reduce:transition-none",
+            active && "scale-110",
           )}
-        >
-          <Icon
-            className={cn(
-              "w-5 h-5 transition-all duration-300",
-              active ? "text-primary scale-105" : "text-muted-foreground/60",
-            )}
-            strokeWidth={active ? 2.2 : 1.8}
-          />
-        </div>
+        />
 
         <span
           className={cn(
@@ -162,25 +163,21 @@ export const Footer = () => {
 
         {/* Center: Camera Scan FAB */}
         <div className="relative flex flex-col items-center justify-center -mt-7">
-          {/* Glow ring */}
-          <div className="absolute inset-0 rounded-full bg-primary/20 blur-md scale-110 animate-pulse pointer-events-none" />
-
           <button
             onClick={() => setIsScanChoiceOpen(true)}
-            aria-label="Scan Bill"
+            aria-label="Scan struk"
             className={cn(
-              "relative w-14 h-14 rounded-full flex items-center justify-center",
-              "bg-gradient-to-br from-primary via-primary to-violet-600",
-              "shadow-lg shadow-primary/40",
-              "border-[4px] border-background",
-              "transition-all duration-200 active:scale-95 hover:scale-105 hover:shadow-primary/60 cursor-pointer",
-              // "ring-2 ring-primary/30 ring-offset-1 ring-offset-background",
+              "relative flex h-14 w-14 items-center justify-center rounded-full cursor-pointer",
+              "bg-gradient-to-br from-[#5AAEF0] via-primary to-violet-600",
+              "border-4 border-background",
+              "shadow-[0_6px_16px_-4px_rgba(71,159,234,0.55),inset_0_1px_0_rgba(255,255,255,0.35)]",
+              "transition-transform duration-200 active:scale-95 motion-reduce:transition-none",
             )}
           >
-            <Camera className="w-6 h-6 text-white" strokeWidth={2} />
+            <NavScanMiniIcon onColor className="h-[26px] w-[26px]" />
           </button>
 
-          <span className="mt-1.5 text-[10px] font-medium text-muted-foreground/60 tracking-tight">
+          <span className="mt-1 text-[10px] font-semibold tracking-tight text-foreground/70">
             Scan
           </span>
 

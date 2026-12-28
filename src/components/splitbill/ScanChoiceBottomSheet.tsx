@@ -1,9 +1,13 @@
 "use client";
 
 import React from "react";
-import { Camera, Clock, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cn } from "@/lib/utils";
+import {
+  NavScanMiniIcon,
+  SplitLaterMiniIcon,
+} from "@/components/illustrations/icons/MiniIcons";
 
 interface ScanChoiceBottomSheetProps {
   isOpen: boolean;
@@ -15,18 +19,21 @@ interface ScanChoiceBottomSheetProps {
 const OPTIONS = [
   {
     key: "now" as const,
-    icon: Camera,
-    title: "Split Sekarang 📸",
-    subtitle: "Foto struk, langsung lanjut split bareng temen",
+    icon: <NavScanMiniIcon hue="blue" className="h-9 w-9" />,
+    title: "Split sekarang",
+    subtitle: "Foto struknya, langsung bagi bareng teman",
+    chip: "Paling cepat",
   },
   {
     key: "later" as const,
-    icon: Clock,
-    title: "Split Later 🗂️",
-    subtitle: "Simpan struk dulu, split kapan aja pas sempat",
+    icon: <SplitLaterMiniIcon hue="amber" className="h-9 w-9" />,
+    title: "Simpan, split nanti",
+    subtitle: "Foto struk sekarang, bagi tagihannya kapan aja",
+    chip: null,
   },
 ];
 
+/** "Mau split gimana?": the bottom nav scan button's choice sheet. */
 export const ScanChoiceBottomSheet = ({
   isOpen,
   onClose,
@@ -43,28 +50,33 @@ export const ScanChoiceBottomSheet = ({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Mau Split Gimana?"
+      title="Mau split gimana?"
       showBackButton={false}
     >
-      <div className="space-y-3">
-        {OPTIONS.map(({ key, icon: Icon, title, subtitle }) => (
+      <div className="space-y-2.5 pb-2">
+        {OPTIONS.map(({ key, icon, title, subtitle, chip }) => (
           <button
             key={key}
             type="button"
             onClick={() => handleSelect(key)}
             className={cn(
-              "w-full flex items-center gap-4 p-4 rounded-sm border-2 border-primary/10 bg-primary/5",
-              "hover:bg-primary/10 hover:border-primary/30 active:scale-[0.98] transition-all cursor-pointer text-left",
+              "flex w-full items-center gap-3.5 rounded-md border border-slate-200/80 bg-white px-4 py-3.5 text-left cursor-pointer",
+              "transition-colors hover:bg-slate-50 active:bg-slate-100",
             )}
           >
-            <div className="w-12 h-12 shrink-0 rounded-full bg-white shadow-soft flex items-center justify-center text-primary">
-              <Icon className="w-6 h-6" />
+            {icon}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-sm font-bold text-foreground">{title}</p>
+                {chip && (
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                    {chip}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm text-foreground">{title}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
-            </div>
-            <ChevronRight className="w-5 h-5 text-muted-foreground/50 shrink-0" />
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground/50" />
           </button>
         ))}
       </div>

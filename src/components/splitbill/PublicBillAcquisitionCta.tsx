@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { trackPublic } from "@/lib/gtag";
+import { SplitBillAgainBanner } from "./SplitBillAgainBanner";
 
 const TITLE = "Giliran kamu yang bayarin?";
 const DESCRIPTION = "Bagi tagihanmu dalam 1 menit, gratis.";
@@ -55,43 +56,32 @@ export function PublicBillAcquisitionCta({
       <Link
         href="/split-bill"
         onClick={handleClick}
-        className="flex items-center gap-3 rounded-md bg-card p-3 shadow-soft active:scale-[0.98] transition-all group"
+        className="flex items-center gap-3 rounded-md bg-white p-3 shadow-[0_6px_20px_rgba(15,23,42,0.08)] transition-transform active:scale-[0.99] group"
       >
         <img
           src="/img/feature-splitbill-scan.png"
           alt=""
-          className="w-11 h-11 object-contain shrink-0"
+          className="h-11 w-11 shrink-0 object-contain"
         />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-black text-foreground">{TITLE}</p>
-          <p className="text-xs font-medium text-muted-foreground">{DESCRIPTION}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-foreground">{TITLE}</p>
+          <p className="text-xs text-muted-foreground">{DESCRIPTION}</p>
         </div>
-        <ChevronRight className="w-5 h-5 text-primary shrink-0 group-hover:translate-x-1 transition-transform" />
+        <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-3 text-xs font-bold text-primary">
+          Coba
+          <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+        </span>
       </Link>
     );
   }
 
+  // Bottom: same banner as the owner's "Split bill lagi?", with this copy
   return (
-    <Link
-      href="/split-bill"
+    <SplitBillAgainBanner
+      title={TITLE}
+      description={DESCRIPTION}
+      ctaLabel="Coba gratis"
       onClick={handleClick}
-      className="relative block rounded-md p-5 text-white active:scale-[0.98] transition-all group cursor-pointer bg-brand-reversed"
-    >
-      <div className="absolute -top-1 right-4 p-1 opacity-100 transition-transform group-hover:scale-110 group-hover:rotate-6 z-20">
-        <img
-          src="/img/feature-splitbill-scan.png"
-          alt=""
-          className="w-24 h-24 object-contain drop-shadow-sm"
-        />
-      </div>
-      <div className="relative z-10 flex flex-col gap-1">
-        <div className="flex items-center justify-between">
-          {/* Capped so this longer copy wraps instead of running under the image. */}
-          <h3 className="text-xl font-black max-w-[200px]">{TITLE}</h3>
-          <ChevronRight className="w-5 h-5 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
-        </div>
-        <p className="text-xs text-white/80 font-medium max-w-[200px]">{DESCRIPTION}</p>
-      </div>
-    </Link>
+    />
   );
 }

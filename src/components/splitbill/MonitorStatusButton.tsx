@@ -2,7 +2,8 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { PiggyBank } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { PaymentStatusMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCollectMoneyStore } from "@/store/useCollectMoneyStore";
@@ -41,14 +42,14 @@ export const MonitorStatusButton: React.FC<MonitorStatusButtonProps> = ({
       if (existingCollection) {
         useCollectMoneyStore.getState().setActiveCollection(existingCollection.id);
         router.push("/collect-money?autoOpen=true");
-        toast.success("Membuka monitor status bayar...");
+        toast.success("Membuka status bayar");
         return;
       }
     }
 
     // 2. If no existing collection or no billId (unsaved draft), create new
     if (settlementInstructions.length === 0) {
-      toast.success("Semua orang sudah lunas/impas! 🎉");
+      toast.success("Semua orang sudah lunas");
       return;
     }
 
@@ -68,21 +69,30 @@ export const MonitorStatusButton: React.FC<MonitorStatusButtonProps> = ({
       .createCollection(activityName || "Split Bill", payers, finalPaymentMethodIds, billId);
 
     router.push("/collect-money?autoOpen=true");
-    toast.success("Monitoring Patungan dibuat!");
+    toast.success("Pantauan status bayar dibuat");
   };
 
+  // A list row (icon, label, hint, chevron); the parent supplies the card or
+  // section around it
   return (
     <button
+      type="button"
       onClick={handleClick}
       disabled={disabled}
       className={cn(
-        "w-full h-12 rounded-sm font-bold gap-2 text-sm transition-all active:scale-[0.98] bg-white border border-primary/20 text-primary hover:bg-primary/5 flex items-center justify-center group cursor-pointer",
-        disabled && "opacity-50 blur-[0.5px] pointer-events-none",
+        "flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-slate-50 active:bg-slate-100 cursor-pointer",
+        disabled && "opacity-50 pointer-events-none",
         className,
       )}
     >
-      <PiggyBank className="w-4 h-4 group-hover:scale-110 transition-transform" />
-      Monitor Status Bayar
+      <PaymentStatusMiniIcon className="h-9 w-9" hue="green" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold text-foreground">Pantau status bayar</span>
+        <span className="block text-xs text-muted-foreground">
+          Tandai siapa aja yang udah transfer
+        </span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
     </button>
   );
 };

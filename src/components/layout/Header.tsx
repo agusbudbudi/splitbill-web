@@ -59,15 +59,33 @@ export const Header = ({
     setIsNativeApp(isNativeAppWebView());
   }, []);
 
+  // A sticky header lets the page scroll underneath it, and iOS 26 standalone
+  // PWAs then draw their scroll-edge fade over the status bar (washing out the
+  // header). A fixed header plus a spacer of its measured height keeps content
+  // out from under it. Until measured, the spacer uses the mobile height.
+  const [headerHeight, setHeaderHeight] = React.useState<number | null>(null);
+  const observerRef = React.useRef<ResizeObserver | null>(null);
+  const headerRef = React.useCallback((node: HTMLElement | null) => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+    if (!node) return;
+    const measure = () => setHeaderHeight(node.offsetHeight);
+    measure();
+    observerRef.current = new ResizeObserver(measure);
+    observerRef.current.observe(node);
+  }, []);
+
   // Native shell renders its own header — avoid a duplicate here, on every
   // page that uses this component (not just /member).
   if (isNativeApp) return null;
 
   return (
+    <>
     <header
+      ref={sticky ? headerRef : undefined}
       className={cn(
         "z-50 w-full flex flex-col items-center bg-primary pointer-events-auto transition-all duration-500 mx-auto",
-        sticky && "sticky top-0",
+        sticky && "fixed inset-x-0 top-0",
         wide ? "max-w-full" : "max-w-[600px]",
         className,
       )}
@@ -207,5 +225,13 @@ export const Header = ({
         {children}
       </div>
     </header>
+    {sticky && (
+      <div
+        aria-hidden
+        className={cn("w-full shrink-0", headerHeight === null && "h-[calc(3.5rem+env(safe-area-inset-top))]")}
+        style={headerHeight !== null ? { height: headerHeight } : undefined}
+      />
+    )}
+    </>
   );
 };

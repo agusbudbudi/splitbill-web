@@ -6,7 +6,7 @@ import {
   BillBalances,
   SettlementInstruction,
 } from "@/hooks/useBillCalculations";
-import { Share2, Copy } from "lucide-react";
+import { Share2, Copy, Loader2 } from "lucide-react";
 import { PaymentMethod } from "@/store/useWalletStore";
 
 interface SocialReceiptPreviewBannerProps {
@@ -64,17 +64,18 @@ export const SocialReceiptPreviewBanner = ({
   // How tall the receipt content should be before fade (unscaled)
   const visibleReceiptHeight = scale > 0 ? PREVIEW_HEIGHT / scale : 0;
 
+  // Preview of the share image (its top part, faded out) + the two share
+  // actions. No card of its own: the parent section frames it.
   return (
-    <div className="rounded-md overflow-hidden bg-white shadow-[0_8px_32px_rgba(0,0,0,0.05)]">
-      {/* Measurement anchor + scaled receipt */}
-      <div
-        ref={containerRef}
-        className="relative w-full overflow-hidden"
-        style={{ height: `${PREVIEW_HEIGHT}px` }}
-      >
-        {scale > 0 && (
-          <>
-            {/* Scaled-down receipt — display only, no pointer events */}
+    <div className="space-y-3">
+      <div className="relative overflow-hidden rounded-md border border-slate-200 bg-white">
+        <div
+          ref={containerRef}
+          className="relative w-full overflow-hidden"
+          style={{ height: `${PREVIEW_HEIGHT}px` }}
+          aria-hidden
+        >
+          {scale > 0 && (
             <div
               style={{
                 width: `${RECEIPT_WIDTH}px`,
@@ -100,29 +101,31 @@ export const SocialReceiptPreviewBanner = ({
                 }}
               />
             </div>
-          </>
-        )}
+          )}
+        </div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-white to-transparent" />
+        <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-slate-900/75 px-2.5 py-1 text-[11px] font-semibold text-white">
+          Preview gambar
+        </span>
       </div>
 
-      {/* Action buttons row */}
-      <div className="border-t border-primary/5 p-3 grid grid-cols-2 gap-2 bg-white">
+      <div className="grid grid-cols-2 gap-2">
         <button
+          type="button"
           onClick={onShareClick}
           disabled={isSharing}
-          className="h-11 rounded-sm font-bold text-sm transition-all active:scale-[0.98] bg-primary text-white shadow-lg shadow-primary/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+          className="flex h-12 items-center justify-center gap-2 rounded-md bg-primary text-sm font-bold text-white transition-all active:scale-[0.98] disabled:opacity-70 cursor-pointer"
         >
-          <Share2
-            className={`w-4 h-4 ${isSharing ? "animate-pulse" : "group-hover:rotate-12 transition-transform"}`}
-          />
-          {isSharing ? "..." : "Bagikan"}
+          {isSharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+          {isSharing ? "Menyiapkan..." : "Bagikan gambar"}
         </button>
-
         <button
+          type="button"
           onClick={onCopyLink}
-          className="h-11 rounded-sm font-bold text-sm transition-all active:scale-[0.98] bg-white border border-primary/20 text-primary hover:bg-primary/5 flex items-center justify-center gap-2 cursor-pointer"
+          className="flex h-12 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white text-sm font-bold text-primary transition-all hover:bg-primary/5 active:scale-[0.98] cursor-pointer"
         >
-          <Copy className="w-4 h-4 transition-transform" />
-          Salin Link
+          <Copy className="h-4 w-4" />
+          Salin link
         </button>
       </div>
     </div>

@@ -3,14 +3,12 @@
 import React from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { formatToIDR } from "@/lib/utils";
+import { ArrowRight, Sparkles, Calendar } from "lucide-react";
 import {
-  Users,
-  ReceiptText,
-  ArrowRight,
-  Sparkles,
-  Calendar,
-  DollarSign,
-} from "lucide-react";
+  FriendsMiniIcon,
+  TransferMiniIcon,
+  WalletMiniIcon,
+} from "@/components/illustrations/icons/MiniIcons";
 import {
   SplitBillData,
   BillBalances,
@@ -154,7 +152,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
         <h1 className="text-slate-900 text-5xl font-black tracking-tight mb-4 max-w-[900px]">
           {activityName || "Laporan Keuangan Tongkrongan"}
         </h1>
-        <div className="flex items-center gap-4 text-slate-500 text-2xl font-bold uppercase tracking-widest">
+        <div className="flex items-center gap-4 text-slate-500 text-3xl font-bold">
           <Calendar className="w-7 h-7 text-primary" />
           <span>{currentDate}</span>
         </div>
@@ -164,19 +162,19 @@ export const SocialSplitBillReceipt = React.forwardRef<
       <div className="relative z-10 w-full bg-white rounded-lg border border-primary/5 p-8 mt-8 flex flex-col gap-10">
         <div className="flex justify-between items-center py-10 px-10 bg-primary/5 rounded-lg border border-primary/10">
           <div className="flex flex-col gap-2">
-            <span className="text-primary text-2xl font-black uppercase tracking-widest opacity-60">
-              Total Tagihan
+            <span className="text-slate-500 text-3xl font-bold">
+              Total tagihan
             </span>
             <span className="text-7xl font-black text-primary tracking-tighter">
               {formatToIDR(totalSpent)}
             </span>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <span className="text-slate-500 text-2xl font-bold uppercase tracking-widest">
-              Members
+            <span className="text-slate-500 text-3xl font-bold">
+              Orang
             </span>
             <div className="flex items-center gap-3">
-              <Users className="w-8 h-8 text-primary" />
+              <FriendsMiniIcon className="w-12 h-12" />
               <span className="text-6xl font-black text-slate-800">
                 {
                   people.filter(
@@ -194,14 +192,17 @@ export const SocialSplitBillReceipt = React.forwardRef<
       <div className="relative z-10 w-full mt-8 px-4">
         <div className="flex flex-col gap-10">
           {/* Instructions */}
-          <div className="p-10 bg-primary rounded-lg shadow-sm space-y-10">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center shrink-0">
-                <ArrowRight className="w-7 h-7 text-white" />
+          <div className="p-10 bg-gradient-to-br from-primary to-blue-600 rounded-lg shadow-sm space-y-10">
+            <div className="flex items-center gap-5">
+              <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shrink-0">
+                <TransferMiniIcon className="w-12 h-12" hue="blue" />
               </div>
-              <h3 className="text-3xl font-black text-white tracking-tight">
-                Transfer Ke Sini Ya! 💸
-              </h3>
+              <div>
+                <h3 className="text-4xl font-black text-white tracking-tight">Instruksi transfer</h3>
+                <p className="text-2xl font-semibold text-white/80 mt-1">
+                  {settlementInstructions.length} transfer biar semua lunas
+                </p>
+              </div>
             </div>
             <div className="grid grid-cols-1 gap-5">
               {settlementInstructions.length > 0 ? (
@@ -233,22 +234,14 @@ export const SocialSplitBillReceipt = React.forwardRef<
                         </div>
                       </div>
                       <div className="flex flex-col gap-1 min-w-0">
-                        <p className="text-2xl font-bold text-slate-600">
-                          <span className="text-destructive font-black underline decoration-destructive/20 underline-offset-4">
-                            {inst.from}
-                          </span>
-                          {" Transfer ke "}
-                          <span className="text-emerald-600 font-black underline decoration-emerald-600/20 underline-offset-4">
-                            {inst.to}
-                          </span>
-                        </p>
-                        <p className="text-xl font-bold text-slate-400 uppercase tracking-widest">
-                          Settlement Order
+                        <p className="text-3xl font-black text-slate-800 truncate">{inst.from}</p>
+                        <p className="text-2xl font-semibold text-slate-500 truncate">
+                          transfer ke <span className="font-bold text-slate-700">{inst.to}</span>
                         </p>
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      <span className="text-3xl font-black text-primary">
+                      <span className="text-4xl font-black text-primary">
                         {formatToIDR(inst.amount)}
                       </span>
                     </div>
@@ -257,10 +250,10 @@ export const SocialSplitBillReceipt = React.forwardRef<
               ) : (
                 <div className="text-center py-20 bg-white/10 rounded-lg border border-dashed border-white/30">
                   <p className="text-3xl font-black text-white">
-                    Gak ada yang perlu ditransfer! 🎉
+                    Gak ada yang perlu transfer
                   </p>
                   <p className="text-xl font-bold text-white/70 mt-2">
-                    Semua orang sudah lunas/impas.
+                    Semua orang sudah lunas.
                   </p>
                 </div>
               )}
@@ -270,9 +263,9 @@ export const SocialSplitBillReceipt = React.forwardRef<
           {/* Payment Methods */}
           {selectedMethods.length > 0 && (
             <div className="space-y-8 mt-6">
-              <h3 className="text-3xl font-black text-slate-800 flex items-center gap-4">
-                <DollarSign className="w-8 h-8 text-primary" />
-                Detail Rekening Pembayaran 📥
+              <h3 className="text-4xl font-black text-slate-800 flex items-center gap-4">
+                <WalletMiniIcon className="w-12 h-12" />
+                Transfer ke rekening ini
               </h3>
               <div className="grid grid-cols-2 gap-6 p-6 bg-slate-50 rounded-lg border border-slate-100">
                 {selectedMethods.map((method) => (
@@ -284,7 +277,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
                       <ReceiptProviderLogo method={method} />
                     </div>
                     <div className="flex flex-col gap-1 min-w-0">
-                      <p className="text-lg font-black text-primary uppercase tracking-wider leading-none mb-1">
+                      <p className="text-2xl font-bold text-slate-500 leading-none mb-1">
                         {method.providerName}
                       </p>
                       <p className="text-3xl font-black text-slate-900 tracking-tight leading-none py-1 break-all">
@@ -304,9 +297,9 @@ export const SocialSplitBillReceipt = React.forwardRef<
 
       {/* Rincian Per Orang Section */}
       <div className="relative z-10 w-full mt-8 px-4">
-        <h3 className="text-3xl font-black text-slate-800 mb-10 flex items-center gap-4">
-          <Users className="w-8 h-8 text-primary" />
-          Rincian Per Orang 📊
+        <h3 className="text-4xl font-black text-slate-800 mb-10 flex items-center gap-4">
+          <FriendsMiniIcon className="w-12 h-12" />
+          Rincian per orang
         </h3>
         <div className="flex flex-col gap-8 w-full">
           {people
@@ -317,6 +310,8 @@ export const SocialSplitBillReceipt = React.forwardRef<
             .map((name) => {
               const b = balances[name];
               const diff = b.spent - b.paid;
+              // Unrounded shares: under half a rupiah counts as settled
+              const isSettled = Math.abs(diff) < 0.5;
               const isOwed = diff < 0;
 
               return (
@@ -340,14 +335,14 @@ export const SocialSplitBillReceipt = React.forwardRef<
                         </p>
                         <div className="flex items-center gap-6 text-2xl font-bold text-slate-400">
                           <p>
-                            Sudah Bayar:{" "}
+                            Sudah bayar{" "}
                             <span className="text-slate-600">
                               {formatToIDR(b.paid)}
                             </span>
                           </p>
                           <div className="w-2 h-2 rounded-full bg-slate-200" />
                           <p>
-                            Porsi:{" "}
+                            Bagian{" "}
                             <span className="text-slate-600">
                               {formatToIDR(b.spent)}
                             </span>
@@ -358,20 +353,20 @@ export const SocialSplitBillReceipt = React.forwardRef<
                     <div className="text-right">
                       <p
                         className={cn(
-                          "text-[16px] font-black tracking-widest px-6 py-2 rounded-full inline-block mb-2 border whitespace-nowrap",
-                          diff === 0
+                          "text-2xl font-bold px-6 py-2 rounded-full inline-block mb-2 border whitespace-nowrap",
+                          isSettled
                             ? "bg-slate-50 text-slate-400 border-slate-100"
                             : isOwed
                               ? "bg-emerald-50 text-emerald-600 border-emerald-100"
                               : "bg-destructive/5 text-destructive border-destructive/10",
                         )}
                       >
-                        {diff === 0 ? "Lunas" : isOwed ? "Akan Menerima" : "Harus Bayar"}
+                        {isSettled ? "Lunas" : isOwed ? "Akan terima" : "Harus bayar"}
                       </p>
                       <p
                         className={cn(
                           "text-5xl font-black tracking-tighter",
-                          diff === 0
+                          isSettled
                             ? "text-slate-400"
                             : isOwed
                               ? "text-emerald-600"
@@ -386,8 +381,8 @@ export const SocialSplitBillReceipt = React.forwardRef<
                   {/* Person's Items */}
                   {b.items.length > 0 && (
                     <div className="bg-slate-50/50 rounded-lg p-8 flex flex-col gap-6">
-                      <p className="text-[18px] font-black uppercase text-slate-400 tracking-widest pl-2">
-                        Item Terdaftar:
+                      <p className="text-2xl font-bold text-slate-500 pl-2">
+                        Item yang dia ikut
                       </p>
                       <div className="grid grid-cols-1 gap-4">
                         {b.items.map((item: BillItem, idx: number) => (
@@ -400,20 +395,20 @@ export const SocialSplitBillReceipt = React.forwardRef<
                                 {item.name}
                               </span>
                               {item.share < 0 && (
-                                <span className="text-[14px] font-black uppercase px-3 py-1 rounded bg-destructive/10 text-destructive border border-destructive/5">
-                                  Disc
+                                <span className="text-xl font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100">
+                                  Diskon
                                 </span>
                               )}
                               {item.isAdditional && (
                                 <span
                                   className={cn(
-                                    "text-[14px] font-black uppercase px-3 py-1 rounded border",
+                                    "text-xl font-bold px-3 py-1 rounded-full border",
                                     item.method === "prop"
                                       ? "bg-primary/5 text-primary border-primary/20"
                                       : "bg-slate-200 text-slate-500 border-slate-300",
                                   )}
                                 >
-                                  {item.method === "prop" ? "% Prop" : "= Rata"}
+                                  {item.method === "prop" ? "Proporsional" : "Bagi rata"}
                                 </span>
                               )}
                             </div>
@@ -434,9 +429,9 @@ export const SocialSplitBillReceipt = React.forwardRef<
       {/* Badges Section */}
       <div className="relative z-10 w-full mt-16 px-4">
         <div className="grid grid-cols-1 gap-6">
-          <h3 className="text-3xl font-black text-slate-800 flex items-center gap-4 mb-2">
-            <Sparkles className="w-8 h-8 text-primary" />
-            Hall of Fame ✨
+          <h3 className="text-4xl font-black text-slate-800 flex items-center gap-4 mb-2">
+            <Sparkles className="w-10 h-10 text-amber-500" />
+            Hall of Fame
           </h3>
           <div className="grid grid-cols-2 gap-6">
             {people.map((name) => {
@@ -446,7 +441,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
               return (
                 <div
                   key={name}
-                  className="flex items-center gap-5 p-6 bg-slate-50 rounded-lg border border-slate-100 transition-all hover:scale-105"
+                  className="flex items-center gap-5 p-6 bg-slate-50 rounded-lg border border-slate-100"
                 >
                   <div className="w-20 h-20 rounded-full border-4 border-white overflow-hidden bg-white shrink-0">
                     <img

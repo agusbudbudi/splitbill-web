@@ -7,6 +7,17 @@ Backlog implementasi berdasarkan data GA4. Dikerjakan satu per satu, centang ite
 - **Catatan**: angka step funnel bertanda `~` adalah gabungan dua versi nama step (typo "Bil" sebelum 1 Nov, sudah di-fix di `d18566c`), jadi user bisa terhitung dobel.
 - **BigQuery**: GA4 sudah di-link ke project `split-bill-498520` (daily export, mulai 29 Des 2026). Untuk ukur ulang setelah implementasi, pakai dataset `analytics_526447429`.
 
+## Status implementasi (per 29 Des 2026)
+
+| Branch | Isi | PR | Status |
+|---|---|---|---|
+| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open, `next build --webpack` lolos |
+| `feat/dicebear-jonna` | Di luar backlog: avatar DiceBear satu helper, style jonna | [#213](https://github.com/agusbudbudi/splitbill-web/pull/213) | Open, `next build --webpack` lolos |
+
+- `feat/analytics-audit-fase-1` sudah berisi commit Fase 0. Merge cukup lewat #212; branch `feat/analytics-audit-fase-0` tidak perlu di-PR terpisah.
+- **Wajib setelah #212 deploy**: cek GA4 Realtime. GA sekarang hanya dimuat kalau `VERCEL_ENV === "production"`; kalau Realtime kosong, env itu tidak ter-expose dan GA mati.
+- Item berikutnya yang bisa dikerjakan tanpa menunggu data: I6, D1, D2. I3 dan I4 menunggu ±2 minggu data setelah #212 deploy.
+
 ---
 
 ## Ringkasan
@@ -31,14 +42,14 @@ Masalah terbesar ada di wizard split bill. Dari 1.258 user yang mulai, cuma **10
 | 1 | T1 | Event untuk interstitial ad | Tracking | [x] |
 | 2 | T2 | Pisahkan jenis error AI scan | Tracking | [x] |
 | 3 | I1 | Buka gate import AI scan untuk tamu | Improve | [x] |
-| 4 | I2 | Default assign item di step 3 | Improve | [x] |
+| 4 | I2 | Bulk split item kosong di step 2 | Improve | [x] |
 | 5 | D1 | Hapus payment standalone | Deprecate | [ ] |
 | 6 | D2 | Hapus halaman Wallet | Deprecate | [ ] |
 | 7 | I3 | Ukur dan perbaiki drop step 3 → 4 (ad) | Improve | [ ] |
 | 8 | I4 | Fallback manual setelah scan gagal | Improve | [ ] |
 | 9 | T3 | `bill_input_method` cuma saat user ganti tab | Tracking | [x] |
 | 10 | T4 | Pisahkan sumber `checkout_initiated` | Tracking | [x] |
-| 11 | I5 | Investigasi subscription: 0 user sampai payment | Improve | [ ] |
+| 11 | I5 | Investigasi subscription: 0 user sampai payment | Investigasi | [x] |
 | 12 | I6 | Kurangi drop-off form tambah metode bayar | Improve | [ ] |
 | 13 | D3 | Deprecate Collect Money | Deprecate | [ ] |
 | 14 | D4 | Deprecate atau freeze Shared Goals | Deprecate | [ ] |
@@ -59,7 +70,7 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 - **Kode**: `src/app/split-bill/SplitBillClientPage.tsx` (`advanceStep`, sekitar baris 760–770; render `InterstitialAdModal` sekitar baris 1874), `src/components/ads/InterstitialAdModal.tsx`, `src/lib/gtag.ts`
 - **Solusi**: tambah event `ad_impression` (saat modal tampil), `ad_closed` (param `watched_ms`, `skipped: boolean`), dan pastikan `ad_cta_click` tetap jalan. Sertakan `placement: "wizard_step3_to_4"`.
 - **Selesai jika**: ketiga event muncul di GA4 DebugView. Param `placement` didaftarkan sebagai custom dimension.
-- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - Event baru: `ad_impression`, `ad_closed` (`watched_ms`, `close_method`: `skip_pill` | `continue_button`), `ad_abandoned` (`watched_ms`, `countdown_finished`). Semua event ad, termasuk `ad_cta_click`, sekarang membawa `placement`.
   - `placement`: `wizard_step3_to_4` (wizard) dan `chat_summary` (chat).
   - Iklan tidak bisa di-skip sebelum countdown habis, jadi param `skipped` diganti `close_method`.
@@ -72,7 +83,7 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 - **Kode**: `src/components/splitbill/AIScanForm.tsx` sekitar baris 366–385, `src/lib/gtag.ts` (`trackSplitBill.aiScan`)
 - **Solusi**: tambah param `error_type`: `quota_limit` | `ai_failed` | `network` | `unknown`. Daftarkan sebagai custom dimension.
 - **Selesai jika**: breakdown `error_type` terlihat di report Events.
-- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - `bill_scan_completed` dengan `status=error` sekarang membawa `error_type`. Klasifikasinya ada di `classifyScanError` (`src/lib/AIService.ts`).
   - **Bug yang ikut diperbaiki**: `scanReceipt` membungkus ulang error tanpa `status`, jadi cek `err.status === 429` di `AIScanForm` tidak pernah true. Tamu yang kuotanya habis selama ini melihat pesan "AI Billy lagi sibuk", bukan pesan limit scan. Sekarang `status` dan error asli (`cause`) ikut diteruskan. Pesan kuota dibedakan untuk tamu ("Daftar dulu yuk") dan user login ("Kuota scan AI kamu hari ini udah habis").
   - Respons 5xx non-JSON (SyntaxError saat parse) dihitung `ai_failed`. Gagal fetch gambar dari URL tersimpan dihitung `network`.
@@ -83,7 +94,7 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 - **Masalah**: event terpicu saat tab default dibuka (`SplitBillClientPage.tsx:286`), sehingga 100% user tercatat "ai". Angkanya bukan pilihan user.
 - **Kode**: `src/app/split-bill/SplitBillClientPage.tsx` baris 286, 1017, 1046
 - **Solusi**: hapus pemanggilan saat mount. Kirim event hanya saat user klik tab, dengan param `from` dan `to`.
-- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - Event saat mount dihapus. `bill_input_method` hanya terkirim saat tab benar-benar berganti.
   - Param: `method` (tujuan), `from` (asal), `trigger`: `tab` (klik tab) atau `scan_barrier` (link "isi manual" di form AI scan).
   - Pembagian AI vs manual secara keseluruhan sekarang dari param `input_method` di `bill_step_completed` step 3 (tab yang aktif saat user lanjut dari step 2).
@@ -93,7 +104,7 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 
 - **Masalah**: `checkout_initiated` dipicu dari halaman subscription dan dari barrier kuota AI scan (`AIScanForm.tsx:440, 484`, `AIScanQuotaBanner.tsx:97`). Funnel subscription jadi tercampur.
 - **Solusi**: barrier kuota cukup kirim `premium_feature_click`. `checkout_initiated` hanya dari `SubscriptionClientPage.tsx:52`. Atau tambah param `source`.
-- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - Tiga pemanggilan `initiateCheckout` di barrier kuota dihapus (`AIScanForm` x2, `AIScanQuotaBanner` x1). Barrier tetap mengirim `premium_feature_click`.
   - `checkout_initiated` sekarang membawa `source: "subscription_page"`, supaya data lama (campuran) dan baru bisa dibedakan.
 
@@ -101,7 +112,7 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 
 - **Data**: `/tmp-ad-check` (9 views), `/tmp-finalize-check` (4), `/preview/landing` (65 views dari 3 user) tercatat di production.
 - **Solusi**: hapus route `tmp-*` kalau sudah tidak dipakai. Untuk `/preview/landing`, matikan GA di route itu atau tambahkan internal traffic filter di GA4.
-- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - Route `tmp-*` sudah tidak ada di code, dan `/preview/landing` sudah mematikan GA (`ga-disable-<id>`) sejak dibuat. Jadi data ini hampir pasti datang dari **localhost dan preview deploy**: `NEXT_PUBLIC_GA_MEASUREMENT_ID` ada di `.env`, dan GA dimuat di semua environment.
   - Sekarang `src/app/layout.tsx` hanya memuat GA kalau `VERCEL_ENV === "production"`. Localhost (`next dev` maupun `next build && next start`) dan preview deploy tidak mengirim data lagi. Untuk tes di GA4 DebugView, set `NEXT_PUBLIC_GA_DEBUG=true`.
   - **Cek setelah deploy**: buka GA4 Realtime dan pastikan traffic production masih masuk. Kalau tidak ada, berarti system env `VERCEL_ENV` tidak ter-expose di project Vercel.
@@ -145,14 +156,14 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
   3. Tetap tampilkan benefit daftar sebagai teks di bawah tombol, bukan sebagai blocker.
 - **Risiko**: biaya Gemini per tamu tetap dibatasi kuota scan tamu yang sudah ada. Signup dari gate ini mungkin turun, jadi ukur signup total, bukan signup dari gate saja.
 - **Metric sukses**: `bill_scan_imported` / `bill_scan_completed success` naik dari ~25% ke >60%. Step 3 reach naik. `user_signup` total tidak turun signifikan.
-- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - Tamu dapat tombol "Pakai N item ini" yang sama dengan user login. Gate diganti nudge satu baris "Mau tersimpan di riwayat? **Daftar gratis ›**" (`premium_feature_click` `ai_scan_import_nudge`). Simpan di step 3 tetap wajib login.
   - `bill_scan_imported` membawa `auth_state` (`login` / `guest`) untuk memisahkan import tamu dan user login.
   - Kalau server membalas 429 untuk tamu, kuota lokal ditandai habis (`markGuestQuotaExhausted`) dan barrier daftar yang sama langsung tampil, bukan error di atas tombol scan.
   - Tombol "Lanjutkan dengan Google" di `AuthModal` jadi primary CTA (`GoogleLoginButton variant="primary"`). Halaman `/login` dan `/register` tetap outline.
   - **Risiko yang diterima**: setiap 429 untuk tamu dianggap kuota hari itu habis. Frontend tidak bisa membedakan rate limit per tamu dari rate limit global. Batas hari tetap UTC (reset 07.00 WIB), sama seperti sebelumnya.
 
-### I2. Default assign item di step 3
+### I2. Bulk split item kosong di step 2 (awalnya: default assign di step 3)
 
 - **Data**: `bill_validation_error`:
   - "Beberapa item belum di-assign..." **439 event, 124 user (rata-rata 3,5x per user)**
@@ -165,7 +176,7 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
   2. Biaya tambahan (pajak/service/diskon) default proporsional ke semua.
   3. Kalau tetap ada yang kosong, scroll ke item pertama yang belum lengkap dan beri highlight, jangan cuma toast.
 - **Metric sukses**: `bill_validation_error` per user turun di bawah 1,5x. Step 3 → 4 naik.
-- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - **Koreksi**: validasi ini terjadi saat keluar dari step 2 (Item), bukan step 3. Penyebab utama: item hasil scan masuk dengan `who: []`.
   - **Sudah ada sebagian sejak rilis 27 Des** (PR #209, masuk `main` 27 Des 23.44): highlight kuning per item, tombol "Atur N item lagi" yang scroll ke item belum lengkap, dan sheet "Siapa yang bayar?" saat import scan. Komponen bulk assign lama "Atur Cepat" (`QuickAssignHeader`) disembunyikan sejak 16 Jul (`SHOW_QUICK_ASSIGN = false`), jadi selama periode audit tidak ada cara bulk assign.
   - **Data awal setelah rilis 27 Des** (28 Des, 10 user mulai wizard vs 20–26 Des, 51 user): user kena error validasi 10% vs 12%, sampai Hasil 20% vs 12%. Sampel terlalu kecil untuk disimpulkan. Catatan: tombol "Atur N item lagi" sengaja memicu validasi untuk scroll ke item, jadi `bill_validation_error` sekarang juga terhitung saat user minta diantar, bukan cuma saat frustrasi.
@@ -181,32 +192,42 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
   1. Setelah T1 jalan 2 minggu, hitung: `ad_impression` → `bill_calculated`. Bandingkan VIP vs non-VIP.
   2. Kalau ad terbukti penyebab drop besar: pindahkan iklan ke setelah hasil tampil (misalnya banner di halaman Hasil), atau tampilkan hasil dulu lalu iklan saat share/simpan.
 - **Metric sukses**: step 3 → 4 di atas 50%, tanpa menurunkan `ad_impression` secara drastis.
-- **Hasil**:
+- **Hasil**: belum dikerjakan. Menunggu ±2 minggu data event iklan setelah #212 deploy. Cara baca: user dengan `ad_abandoned` **tanpa** `ad_closed` = benar-benar pergi saat iklan; filter `placement = wizard_step3_to_4`.
 
 ### I4. Fallback manual setelah scan gagal
 
 - **Bergantung pada**: T2
 - **Data**: 153 user mengalami error scan. Wizard tidak punya event fallback ke manual (`bill_scan_fallback_manual` cuma ada di flow chat), jadi belum diketahui berapa yang lanjut manual.
-- **Kode**: `src/components/splitbill/AIScanForm.tsx` sekitar baris 534 (render error)
+- **Kode**: `src/components/splitbill/AIScanForm.tsx`, blok `{error && (...)}` di atas tombol "Mulai Scan AI"
 - **Solusi**:
-  1. Di state error `ai_failed`, tampilkan tombol jelas "Isi manual aja" yang memanggil `onSwitchToManual`.
-  2. Track klik tombol itu dengan `bill_scan_fallback_manual` `flow_type: "wizard"`.
+  1. Di state error `ai_failed` / `network` / `unknown`, tampilkan tombol outline "Isi manual aja" yang memanggil `onSwitchToManual`, dan ubah label tombol utama jadi "Coba scan lagi". `quota_limit` tidak perlu, karena 429 sekarang langsung menampilkan barrier (I1) yang sudah punya link "Input manual aja".
+  2. Track klik tombol itu dengan `bill_scan_fallback_manual` (`flow_type: "wizard"`, `error_type`).
 - **Metric sukses**: >50% user dengan `error_type=ai_failed` lanjut ke step 3.
-- **Hasil**:
+- **Hasil**: belum dikerjakan. Butuh data `error_type` dari T2 dulu untuk tahu seberapa sering scan benar-benar gagal (di luar kuota). Baseline 26% error ternyata mencampur kuota tamu habis.
 
 ### I5. Investigasi subscription: 0 user sampai payment
 
 - **Data**: `/subscription` 59 views (39 user), `subscription_plans_viewed` 37 user, tapi `/subscription/payment/*` **0 views**.
 - **Langkah**: tes manual alur pilih paket → payment. Cek apakah halaman payment tidak memicu `page_view` (misalnya redirect eksternal) atau memang tidak ada yang lanjut. Lihat juga T4.
 - **Catatan**: saat audit ini ditulis, `src/app/subscription/payment/[orderId]/page.tsx` sedang dimodifikasi di branch `feat/ads-display-revamp`.
-- **Hasil**:
+- **Hasil** (investigasi 29 Des 2026, tanpa perubahan kode):
+  - **Bukan bug tracking.** `checkout_initiated` 43 user sama persis dengan jumlah klik barrier kuota AI scan (37 `ai_scan_guest_quota_barrier` + 6 `ai_scan_quota_barrier`), yang dulu ikut memicu event ini (sudah dipisah di T4). Artinya **tidak ada satu pun user yang klik beli** di halaman subscription.
+  - Alur kode wajar: `handleBuy` cek token → `createOrder` → `router.push('/subscription/payment/<id>')`. Tanpa klik beli, halaman payment memang tidak pernah dibuka.
+  - Kesimpulan: masalahnya di value proposition / pricing, bukan teknis. Setelah #212 deploy, `checkout_initiated` (dengan `source: "subscription_page"`) jadi angka bersih untuk minat beli.
 
 ### I6. Kurangi drop-off form tambah metode bayar
 
 - **Data**: `payment_method_add_started` 50 user → `payment_method_added` 28 user. `payment_method_drop_off` 22 user (44%).
-- **Kode**: cari pemanggil `trackPayment.addMethodInitiate` / `dropOff` (`src/lib/gtag.ts:204–209`)
-- **Solusi**: audit field form. Kurangi field wajib, tambahkan pilihan bank/e-wallet populer sebagai tombol cepat, dan pertahankan input kalau sheet tertutup tidak sengaja.
-- **Hasil**:
+- **Kode**: `src/components/wallet/AddPaymentMethodBottomSheet.tsx` (dibuka dari step 3 wizard lewat `openAddWallet` di `SplitBillClientPage.tsx`)
+- **Temuan kode (29 Des)**:
+  - Form sudah ringkas: grid pilihan bank/e-wallet (`ProviderPickerGrid`), lalu 2 field (nama pemilik + nomor), plus nama bank kalau "BankTransfer".
+  - `payment_method_drop_off` terkirim setiap sheet ditutup tanpa simpan, tanpa info sampai mana user mengisi.
+  - Isian **hilang** kalau sheet ditutup: `resetForm` hanya dipanggil saat simpan, tapi state ikut di-reset karena komponen remount (perlu dicek saat implementasi).
+- **Solusi** (rencana):
+  1. Param `stage` di `payment_method_drop_off`: `no_provider` / `provider_only` / `partial`.
+  2. Isian dipertahankan sampai berhasil disimpan.
+  3. Nama pemilik terisi otomatis dari nama akun kalau user login (tetap bisa diedit).
+- **Hasil**: belum dikerjakan.
 
 ---
 
@@ -280,6 +301,14 @@ Checklist umum untuk setiap fitur yang dihapus:
 | Split Later | ~150 views, ~20 user, ada user yang kembali | Masih baru, butuh waktu lebih lama |
 | Member level / membership / orders | 10 / 5 / 5 views | Terkait subscription, tunggu I5 |
 | Tutorial | `tutorial_complete` 35 user | Belum ada event `tutorial_shown`, rasio belum bisa dihitung |
+
+---
+
+## Di luar backlog
+
+| Perubahan | PR | Catatan |
+|---|---|---|
+| Avatar DiceBear: satu helper `getDicebearAvatarUrl` (`src/lib/utils/index.ts`), style personas 9.x → **jonna 11.x**, kulit terang saja (`f2ba8f,fccca6`) | [#213](https://github.com/agusbudbudi/splitbill-web/pull/213) | Invoice lama tetap menyimpan URL personas. Seed beda antar layar (misalnya `nama-0` di receipt vs `nama` di dashboard) belum diseragamkan. Penyesuaian avatar per gender sengaja tidak dibuat: tebakan dari nama tidak akurat dan API penebak gender mengirim nama teman ke pihak ketiga. |
 
 ---
 

@@ -80,9 +80,9 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 - **Solusi**: tambah event `ad_impression` (saat modal tampil), `ad_closed` (param `watched_ms`, `skipped: boolean`), dan pastikan `ad_cta_click` tetap jalan. Sertakan `placement: "wizard_step3_to_4"`.
 - **Selesai jika**: ketiga event muncul di GA4 DebugView. Param `placement` didaftarkan sebagai custom dimension.
 - **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
-  - Event baru: `ad_impression`, `ad_closed` (`watched_ms`, `close_method`: `skip_pill` | `continue_button`), `ad_abandoned` (`watched_ms`, `countdown_finished`). Semua event ad, termasuk `ad_cta_click`, sekarang membawa `placement`.
+  - Event baru: `ad_impression`, `ad_closed` (`watched_ms`, `method`: `skip_pill` | `continue_button`), `ad_abandoned` (`watched_ms`). Semua event ad, termasuk `ad_cta_click`, sekarang membawa `placement`.
   - `placement`: `wizard_step3_to_4` (wizard) dan `chat_summary` (chat).
-  - Iklan tidak bisa di-skip sebelum countdown habis, jadi param `skipped` diganti `close_method`.
+  - Iklan tidak bisa di-skip sebelum countdown habis, jadi param `skipped` diganti cara tutup (`method`).
   - `ad_abandoned` terkirim saat tab tersembunyi atau halaman ditinggal ketika iklan masih tampil, kecuali karena klik CTA (CTA membuka tab baru; setelah user kembali, pergi berikutnya dihitung abandon lagi). User yang pindah app lalu kembali tetap mengirim `ad_closed` setelahnya. Jadi drop sebenarnya = user dengan `ad_abandoned` tanpa `ad_closed`.
   - **Bug UI yang ikut diperbaiki**: countdown di-reset lewat effect, sehingga frame pertama iklan selalu menampilkan state "selesai" (tombol Lanjut / Skip ad). Sekarang di-reset saat render.
 
@@ -129,19 +129,35 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 
 ### Setelah deploy Fase 0
 
-Daftarkan custom definitions di GA4 (Admin → Custom definitions), supaya param baru bisa dipakai di report:
+Custom definitions di GA4 (Admin → Custom definitions). **Sudah didaftarkan 30 Des 2026.**
+
+Batas property standar: 50 custom dimension event-scoped, dan property ini sudah pakai 47. Jadi param baru di PR #212 **memakai ulang nama param yang sudah terdaftar**, dan hanya 1 dimension + 1 metric yang ditambah. `user_type` (tidak dikirim kode mana pun) di-archive. Posisi sekarang 47/50.
+
+Didaftarkan baru:
 
 | Nama | Scope | Param | Tipe |
 |---|---|---|---|
-| Ad Placement | Event | `placement` | Dimension (sudah ada untuk `bill_public_cta_click`, dipakai ulang) |
-| Ad Close Method | Event | `close_method` | Dimension |
-| Ad Countdown Finished | Event | `countdown_finished` | Dimension |
-| Ad Watched (ms) | Event | `watched_ms` | Metric (milidetik) |
 | Scan Error Type | Event | `error_type` | Dimension |
-| Input Method From | Event | `from` | Dimension |
-| Input Method Trigger | Event | `trigger` | Dimension |
-| Step Input Method | Event | `input_method` | Dimension |
-| Checkout Source | Event | `source` | Dimension |
+| Ad Watched | Event | `watched_ms` | Metric (milidetik) |
+
+Param yang memakai dimension/metric yang sudah ada (deskripsinya sudah diperbarui):
+
+| Event | Param dikirim | Isi |
+|---|---|---|
+| `ad_impression` / `ad_closed` / `ad_abandoned` | `placement` | `wizard_step3_to_4`, `chat_summary` |
+| `ad_closed` | `method` | `skip_pill`, `continue_button` (cara tutup iklan) |
+| `bill_input_method` | `method`, `entry_point` | metode baru; `tab` / `scan_form` (pemicu) |
+| `bill_step_completed` | `method` | `ai` / `manual` (step 3) |
+| `checkout_initiated` | `entry_point` | `subscription_page` |
+| `payment_method_provider_selected` | `provider`, `method_type`, `entry_point` | `grid` / `other_list` / `custom` |
+| `payment_method_added` | `provider`, `method_type`, `prefilled` | nama terisi otomatis atau tidak |
+| `payment_method_drop_off` | `step` | `pick_provider` / `form_empty` / `form_partial` |
+| `payment_method_shared` | `provider`, `method_count` (metric) | nama provider, atau `all_methods` |
+| `payment_method_removed` | `method_type` | |
+| `social_manage` | `type` | `open` / `edit_friend` / `delete_friend` / `create_group` / `edit_group` / `delete_group` |
+| `bill_scan_imported` | `auth_state` | `login` / `guest` |
+
+Tidak dikirim lagi (hemat slot): `from` di `bill_input_method` (selalu kebalikan dari `method`), `countdown_finished` di `ad_abandoned` (bisa dibaca dari `watched_ms`).
 
 Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
 
@@ -250,8 +266,8 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
   - Validasi inline: rekening 8–18 digit; HP diawali 08/62, 10–13 digit, `62…` disimpan jadi `0…`. Nomor tampil per 4 digit, disimpan tanpa spasi; caret tidak loncat saat edit di tengah.
   - Jenius pindah dari e-wallet ke bank. `getProviderLogoInfo` cari di dua map + alias (case-insensitive), jadi data lama dan bank yang diketik manual tetap dapat logo; bank yang diketik manual disimpan dengan nama kanonik (`bca` → `BCA`).
   - Kartu pilih dompet (step 3 split bill, Collect Money) pakai komponen yang sama dengan preview (`WalletIdentity`): logo, nomor lengkap, a.n. Logo tanpa nama (logo kotak / bank ketik manual) ikut menampilkan nama provider.
-  - Tracking: `payment_method_drop_off` + `stage` (`pick_provider` / `form_empty` / `form_partial`, titik terjauh); baru `payment_method_provider_selected` (`provider`, `method_type`, `source`: `grid` / `other_list` / `custom`); `payment_method_added` + `provider`, `prefilled_name`.
-  - Ukur setelah deploy: rasio `payment_method_added` / `payment_method_add_started` (sebelumnya 56%), dan sebaran `stage` di drop-off.
+  - Tracking: `payment_method_drop_off` + `step` (`pick_provider` / `form_empty` / `form_partial`, titik terjauh); baru `payment_method_provider_selected` (`provider`, `method_type`, `entry_point`: `grid` / `other_list` / `custom`); `payment_method_added` + `provider`, `prefilled`.
+  - Ukur setelah deploy: rasio `payment_method_added` / `payment_method_add_started` (sebelumnya 56%), dan sebaran `step` di drop-off.
 
 ---
 
@@ -320,7 +336,7 @@ Checklist umum untuk setiap fitur yang dihapus:
   - `BottomSheet` sekarang menghitung sheet yang terbuka, jadi sheet bertingkat (mis. `FriendForm` di dalam sheet bucket Split Later) tidak membuka kunci scroll halaman saat ditutup.
   - `FriendForm` sekarang cuma nama (field WhatsApp dibuang, tidak dipakai di mana pun), cek nama dobel, avatar pakai `getFriendAvatarUrl`. "Grup" diganti "circle" di `GroupForm`.
   - Dihapus: `src/app/member/friends/`, `FriendsPanel`. Redirect permanen `/member/friends` → `/split-bill`. Menu "Teman Saya" di sidebar member dibuang; langkah "Save Geng Squad" di `MemberGettingStarted` diarahkan ke `/split-bill`.
-  - Tracking: event baru `social_manage` (`action`: `open` / `edit_friend` / `delete_friend` / `create_group` / `edit_group` / `delete_group`).
+  - Tracking: event baru `social_manage` (`type`: `open` / `edit_friend` / `delete_friend` / `create_group` / `edit_group` / `delete_group`).
   - **Penyimpanan teman**: hanya lokal (`useFriendStore`, localStorage `friend-storage`), tidak ada panggilan API.
 
 ### D6. Keluarkan Donate dari navigasi

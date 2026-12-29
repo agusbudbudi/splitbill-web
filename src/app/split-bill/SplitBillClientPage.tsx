@@ -1007,7 +1007,7 @@ const SplitBillContent = () => {
                     onChange={(id) => {
                       const method = id as "ai" | "manual";
                       if (method !== activeTab) {
-                        trackSplitBill.inputMethod(method, activeTab, "tab");
+                        trackSplitBill.inputMethod(method, "tab");
                       }
                       setActiveTab(method);
                       if (method === "ai") {
@@ -1041,7 +1041,7 @@ const SplitBillContent = () => {
                         onLoginClick={() => setShowAIScanAuthModal(true)}
                         onSwitchToManual={() => {
                           setActiveTab("manual");
-                          trackSplitBill.inputMethod("manual", "ai", "scan_form");
+                          trackSplitBill.inputMethod("manual", "scan_form");
                         }}
                       />
                     )}

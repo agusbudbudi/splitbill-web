@@ -81,11 +81,6 @@ export const InterstitialAdModal = ({
   }
   // When this showing of the ad started, for watched_ms on ad_closed / ad_abandoned
   const shownAtRef = useRef<number | null>(null);
-  // Read inside the abandon listener without re-subscribing every countdown tick
-  const isFinishedRef = useRef(false);
-  useEffect(() => {
-    isFinishedRef.current = timeLeft <= 0;
-  }, [timeLeft]);
   const ctaClickedRef = useRef(false);
 
   useEffect(() => {
@@ -145,7 +140,6 @@ export const InterstitialAdModal = ({
       trackAds.abandoned({
         ...base,
         watchedMs: Date.now() - (shownAtRef.current ?? Date.now()),
-        countdownFinished: isFinishedRef.current,
       });
     };
     document.addEventListener("visibilitychange", handleLeave);

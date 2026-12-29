@@ -105,7 +105,7 @@ export const trackSubscription = {
   viewPlans: () => trackEvent("subscription_plans_viewed"),
   /** Only fire from the subscription page itself, so the checkout funnel stays clean */
   initiateCheckout: (planId: string) =>
-    trackEvent("checkout_initiated", { plan_id: planId, source: "subscription_page" }),
+    trackEvent("checkout_initiated", { plan_id: planId, entry_point: "subscription_page" }),
   /**
    * Upgrade/sign-up prompts (quota barriers, import gate). These used to also
    * fire checkout_initiated, which mixed them into the subscription funnel.
@@ -127,7 +127,8 @@ export const trackSplitBill = {
       flow_type: "wizard",
       step_number: stepNumber,
       step_name: stepName,
-      ...(inputMethod && { input_method: inputMethod }),
+      // "method" is the registered "ai/manual" dimension, shared with bill_input_method
+      ...(inputMethod && { method: inputMethod }),
     }),
   aiScan: (
     status: "start" | "success" | "error", 
@@ -178,10 +179,11 @@ export const trackSplitBill = {
   /** Fire only on a user switch, never for the default tab on mount */
   inputMethod: (
     method: "ai" | "manual",
-    from: "ai" | "manual",
     /** "tab" = user tapped the tab, "scan_form" = a manual link inside the AI scan form (quota barrier or failed scan; bill_scan_fallback_manual tells which) */
     trigger: "tab" | "scan_form" = "tab",
-  ) => trackEvent("bill_input_method", { flow_type: "wizard", method, from, trigger }),
+    // No "from": with two tabs it is always the other one. trigger goes in the
+    // registered entry_point dimension (GA4 custom dimensions are near the 50 cap).
+  ) => trackEvent("bill_input_method", { flow_type: "wizard", method, entry_point: trigger }),
   save: (params: { total_amount: number; num_participants: number; num_items: number; activity_name: string }) => 
     trackEvent("bill_created", { 
       flow_type: "wizard",
@@ -233,7 +235,7 @@ export const trackSocial = {
   useSuggestion: (type: "friend" | "group") => trackEvent("social_use_suggestion", { type }),
   /** Managing saved friends/circles from the wizard (the /member/friends page was removed). */
   manage: (action: "open" | "edit_friend" | "delete_friend" | "create_group" | "edit_group" | "delete_group") =>
-    trackEvent("social_manage", { action }),
+    trackEvent("social_manage", { type: action }), // "type" = registered dimension
   tutorialComplete: () => trackEvent("tutorial_complete"),
 };
 
@@ -248,22 +250,23 @@ export const trackWallet = {
   addMethodInitiate: () => trackEvent("payment_method_add_started"),
   /** Step 1 of the add sheet: which provider was tapped and from where. */
   selectProvider: (provider: string, type: string, source: "grid" | "other_list" | "custom") =>
-    trackEvent("payment_method_provider_selected", { provider, method_type: type, source }),
+    trackEvent("payment_method_provider_selected", { provider, method_type: type, entry_point: source }),
   addMethod: (type: string, provider?: string, prefilledName?: boolean) =>
     trackEvent("payment_method_added", {
       method_type: type,
       ...(provider ? { provider } : {}),
-      ...(prefilledName !== undefined ? { prefilled_name: prefilledName } : {}),
+      ...(prefilledName !== undefined ? { prefilled: prefilledName } : {}),
     }),
   selectPaymentMethod: (id: string, isSelected: boolean) => 
     trackEvent("payment_method_selected", { method_id: id, is_selected: isSelected }),
   copyAccount: (provider: string) => trackEvent("payment_method_account_copied", { provider }),
   /** scope = provider name for one card, "all_methods" for the share-all button. */
-  shareAccount: (scope: string, count: number) => trackEvent("payment_method_shared", { scope, count }),
+  shareAccount: (scope: string, count: number) =>
+    trackEvent("payment_method_shared", { provider: scope, method_count: count }),
   removeMethod: (type: string) => trackEvent("payment_method_removed", { method_type: type }),
   /** Closed the add sheet without saving. stage = how far the user got. */
   dropOff: (stage?: "pick_provider" | "form_empty" | "form_partial") =>
-    trackEvent("payment_method_drop_off", stage ? { stage } : undefined),
+    trackEvent("payment_method_drop_off", stage ? { step: stage } : undefined),
 };
 
 export const trackMarketing = {
@@ -294,14 +297,14 @@ export const trackAds = {
     trackEvent("ad_closed", {
       ...adParams(params),
       watched_ms: params.watchedMs,
-      close_method: params.closeMethod,
+      method: params.closeMethod, // registered "method" dimension; filter by event
     }),
   /** Tab hidden or page left while the ad was still on screen */
-  abandoned: (params: AdEventBase & { watchedMs: number; countdownFinished: boolean }) =>
+  /** No countdown flag: compare watched_ms with the ad's countdown instead (dimension slots are scarce) */
+  abandoned: (params: AdEventBase & { watchedMs: number }) =>
     trackEvent("ad_abandoned", {
       ...adParams(params),
       watched_ms: params.watchedMs,
-      countdown_finished: params.countdownFinished,
     }),
   ctaClick: (
     params: AdEventBase & {

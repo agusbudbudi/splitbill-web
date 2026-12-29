@@ -11,12 +11,11 @@ Backlog implementasi berdasarkan data GA4. Dikerjakan satu per satu, centang ite
 
 | Branch | Isi | PR | Status |
 |---|---|---|---|
-| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 + I4 + I6, D1 + D2 (+ redesign `/member/wallet`), D5 | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open (build webpack dicek sampai I2; I4, I6, D1, D2 baru typecheck) |
+| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 + I4 + I6, D1 + D2 (+ redesign `/member/wallet`), D5 | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open, `next build --webpack` lolos di `34f4b37` (30 Des) |
 | `feat/dicebear-jonna` | Di luar backlog: avatar DiceBear satu helper, style jonna | [#213](https://github.com/agusbudbudi/splitbill-web/pull/213) | Open, `next build --webpack` lolos |
 
 - `feat/analytics-audit-fase-1` sudah berisi commit Fase 0. Merge cukup lewat #212; branch `feat/analytics-audit-fase-0` tidak perlu di-PR terpisah.
 - **Wajib setelah #212 deploy**: cek GA4 Realtime. GA sekarang hanya dimuat kalau `VERCEL_ENV === "production"`; kalau Realtime kosong, env itu tidak ter-expose dan GA mati.
-- **Sebelum merge #212**: jalankan `next build --webpack` sekali lagi (route dihapus di D1 dan D2, redirect baru di `next.config`, matcher middleware berubah).
 - Semua item yang bisa dikerjakan tanpa menunggu data sudah selesai. I3 menunggu ±2 minggu data setelah #212 deploy. D3–D7 butuh keputusan produk.
 
 ### Tindak lanjut di luar branch ini

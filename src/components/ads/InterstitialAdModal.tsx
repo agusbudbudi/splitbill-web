@@ -154,29 +154,20 @@ export const InterstitialAdModal = ({
               />
             </div>
 
-            <div className="flex items-center justify-between gap-3 p-3">
-              <div className="flex items-center gap-2 min-w-0 bg-black/50 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
-                <span className="text-[10px] font-black uppercase text-white/70 tracking-wider shrink-0">
-                  Sponsor
-                </span>
-                <span className="text-xs font-black text-white tracking-tight truncate">
-                  {ad.sponsorName}
-                </span>
-              </div>
-
-              {/* Countdown spinner OR blue chevron to close */}
+            <div className="flex items-center justify-end gap-3 p-3">
+              {/* Countdown spinner OR "Skip ad" pill to close */}
               {!isFinished ? (
-                <div className="flex items-center gap-2 shrink-0 text-xs font-bold text-white bg-black/50 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10 pointer-events-auto">
-                  <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                <div className="flex items-center gap-2 shrink-0 px-3.5 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold shadow-[0_4px_20px_rgba(0,0,0,0.08)] pointer-events-auto">
+                  <span className="w-3.5 h-3.5 rounded-full border-2 border-slate-200 border-t-slate-900 animate-spin" />
                   <span>{Math.ceil(timeLeft)}s</span>
                 </div>
               ) : (
                 <button
                   onClick={onClose}
-                  className="flex items-center justify-center shrink-0 p-1.5 rounded-full text-blue-400 bg-blue-950/70 hover:bg-blue-900/80 active:scale-95 transition-all cursor-pointer shadow-md pointer-events-auto"
+                  className="shrink-0 px-3.5 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer pointer-events-auto"
                   aria-label="Tutup iklan"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  Skip ad
                 </button>
               )}
             </div>
@@ -228,8 +219,8 @@ export const InterstitialAdModal = ({
 
           {/* ── Bottom panel ── */}
           <div
-            className="relative z-20 w-full bg-card rounded-t-md shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pt-6 px-6 flex flex-col gap-3"
-            style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom))" }}
+            className="relative z-20 w-full bg-card rounded-t-md shadow-[0_-10px_36px_rgba(0,0,0,0.2)] pt-5 px-5 flex flex-col gap-3"
+            style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom))" }}
           >
             {/* Mute / unmute button — anchored to the card so it stays just above
                 it when the card grows as the Lanjut button appears */}
@@ -244,16 +235,24 @@ export const InterstitialAdModal = ({
             )}
 
             {/* Title & description — only shown if provided */}
-            {(ad.title || ad.description || (hasCta && isFinished)) && (
+            {(ad.sponsorName || ad.title || ad.description || (hasCta && isFinished)) && (
               <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 min-w-0 space-y-2 text-left">
+                <div className="flex-1 min-w-0 space-y-1.5 text-left">
+                  {ad.sponsorName && (
+                    <p className="text-[11px] font-semibold text-muted-foreground leading-none truncate">
+                      Sponsor ·{" "}
+                      <span className="font-bold text-blue-600 dark:text-blue-400">
+                        {ad.sponsorName}
+                      </span>
+                    </p>
+                  )}
                   {ad.title && (
-                    <h3 className="text-md sm:text-lg font-black text-foreground leading-snug tracking-tight">
+                    <h3 className="text-sm sm:text-base font-black text-foreground leading-snug tracking-tight">
                       {ad.title}
                     </h3>
                   )}
                   {ad.description && (
-                    <p className="text-xs sm:text-sm text-muted-foreground font-semibold leading-relaxed">
+                    <p className="text-xs text-muted-foreground font-semibold leading-snug line-clamp-2">
                       {ad.description}
                     </p>
                   )}
@@ -268,9 +267,9 @@ export const InterstitialAdModal = ({
                     onClick={() => handleCtaClick("icon")}
                     aria-label={ad.ctaText}
                     title={ad.ctaText}
-                    className="shrink-0 w-10 h-10 rounded-full border border-primary/30 bg-card text-primary hover:bg-primary/5 active:scale-95 transition-all flex items-center justify-center"
+                    className="shrink-0 w-8 h-8 rounded-full border border-primary/30 bg-card text-primary hover:bg-primary/5 active:scale-95 transition-all flex items-center justify-center"
                   >
-                    <ExternalLink className="w-4 h-4" />
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
               </div>
@@ -287,20 +286,20 @@ export const InterstitialAdModal = ({
               >
                 <Button
                   variant="outline"
-                  className="w-full h-14 rounded-sm text-sm font-black bg-card text-primary border-primary/30 transition-all flex items-center justify-center gap-2"
+                  className="w-full h-11 rounded-sm text-sm font-black bg-card text-primary border-primary/30 transition-all flex items-center justify-center gap-2"
                 >
                   <span>{ad.ctaText}</span>
-                  <ExternalLink className="w-4 h-4" />
+                  <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
               </a>
             )}
 
             {/* Close button — appears only when countdown finishes */}
             {isFinished && (
-              <div className="mt-2 flex justify-center items-center">
+              <div className="flex justify-center items-center">
                 <Button
                   onClick={onClose}
-                  className="w-full h-14 rounded-sm bg-blue-600 hover:bg-blue-500 text-white text-sm font-black shadow-lg shadow-blue-600/20 hover:scale-101 active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-11 rounded-sm bg-blue-600 hover:bg-blue-500 text-white text-sm font-black shadow-lg shadow-blue-600/20 hover:scale-101 active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   Lanjut
                   <ChevronRight className="w-4 h-4" />

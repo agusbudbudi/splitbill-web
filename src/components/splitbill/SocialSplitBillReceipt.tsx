@@ -2,7 +2,7 @@
 
 import React from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { formatToIDR } from "@/lib/utils";
+import { formatToIDR, getDicebearAvatarUrl } from "@/lib/utils";
 import { ArrowRight, Sparkles, Calendar } from "lucide-react";
 import {
   FriendsMiniIcon,
@@ -35,9 +35,6 @@ const getReceiptQrTarget = (billId?: string) =>
         url: `${SITE_URL}/?${RECEIPT_QR_PARAMS}`,
         label: "Scan buat buka SplitBill",
       };
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/png?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=128&scale=100&seed=";
 
 interface SocialSplitBillReceiptProps {
   data: SplitBillData & {
@@ -215,7 +212,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
                       <div className="relative flex items-center shrink-0">
                         <div className="w-16 h-16 rounded-full border-4 border-white overflow-hidden bg-white">
                           <img
-                            src={`${AVATAR_BASE_URL}${encodeURIComponent(inst.from)}`}
+                            src={getDicebearAvatarUrl(inst.from, { format: "png", size: 128 })}
                             alt={inst.from}
                             crossOrigin="anonymous"
                             className="w-full h-full object-cover"
@@ -226,7 +223,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
                         </div>
                         <div className="w-16 h-16 rounded-full border-4 border-white overflow-hidden bg-white">
                           <img
-                            src={`${AVATAR_BASE_URL}${encodeURIComponent(inst.to)}`}
+                            src={getDicebearAvatarUrl(inst.to, { format: "png", size: 128 })}
                             alt={inst.to}
                             crossOrigin="anonymous"
                             className="w-full h-full object-cover"
@@ -323,7 +320,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
                     <div className="flex items-center gap-8">
                       <div className="w-28 h-28 rounded-full border-4 border-white overflow-hidden bg-white shrink-0">
                         <img
-                          src={`${AVATAR_BASE_URL}${encodeURIComponent(name)}`}
+                          src={getDicebearAvatarUrl(name, { format: "png", size: 128 })}
                           alt={name}
                           crossOrigin="anonymous"
                           className="w-full h-full object-cover"
@@ -445,7 +442,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
                 >
                   <div className="w-20 h-20 rounded-full border-4 border-white overflow-hidden bg-white shrink-0">
                     <img
-                      src={`${AVATAR_BASE_URL}${encodeURIComponent(name)}`}
+                      src={getDicebearAvatarUrl(name, { format: "png", size: 128 })}
                       alt={name}
                       crossOrigin="anonymous"
                       className="w-full h-full object-cover"

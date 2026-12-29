@@ -5,7 +5,7 @@ import { BucketReceipt, SplitLaterBucket } from "@/store/useSplitLaterStore";
 import { useWalletStore } from "@/store/useWalletStore";
 import { Card, CardContent } from "@/components/ui/Card";
 import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
-import { formatToIDR } from "@/lib/utils";
+import { formatToIDR, getDicebearAvatarUrl } from "@/lib/utils";
 import {
   ArrowRight,
   CheckCircle2,
@@ -47,9 +47,6 @@ interface SettlementInstruction {
   to: string;
   amount: number;
 }
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/png?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&seed=";
 
 export const BucketSettlement = ({
   receipts,
@@ -477,7 +474,7 @@ export const BucketSettlement = ({
                   >
                     <div className="flex items-center gap-2.5">
                       <img
-                        src={`${AVATAR_BASE_URL}${encodeURIComponent(s.from)}`}
+                        src={getDicebearAvatarUrl(s.from, { format: "png", size: 64 })}
                         className="w-7 h-7 rounded-full bg-white border border-primary/20"
                         alt={s.from}
                       />
@@ -564,7 +561,7 @@ export const BucketSettlement = ({
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 rounded-full border border-primary/10 overflow-hidden bg-white">
                           <img
-                            src={`${AVATAR_BASE_URL}${encodeURIComponent(person.name)}`}
+                            src={getDicebearAvatarUrl(person.name, { format: "png", size: 64 })}
                             alt={person.name}
                             className="w-full h-full"
                           />

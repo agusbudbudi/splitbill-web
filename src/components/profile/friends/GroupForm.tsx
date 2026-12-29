@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useFriendStore, Friend } from "@/lib/stores/friendStore";
 import { ArrowLeft, Save, Plus, X, Search, Check, Users2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, getDicebearAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
 import { trackSocial } from "@/lib/gtag";
 import { createPortal } from "react-dom";
@@ -159,7 +159,7 @@ export const GroupForm = ({
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full border border-primary/10 overflow-hidden bg-primary/5 shrink-0">
                       <img
-                        src={`https://api.dicebear.com/9.x/personas/svg?seed=${friend.id}`}
+                        src={getDicebearAvatarUrl(friend.id, { background: "none" })}
                         className="w-full h-full object-cover"
                       />
                     </div>

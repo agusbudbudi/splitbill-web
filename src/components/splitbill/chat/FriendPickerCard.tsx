@@ -3,13 +3,10 @@
 import React from "react";
 import { useFriendStore } from "@/lib/stores/friendStore";
 import { X, Users, ChevronRight, Check } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, getFriendAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
 import { trackChatBill } from "@/lib/gtag";
 import { FriendComboboxInput } from "@/components/splitbill/FriendComboboxInput";
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=";
 
 interface FriendPickerCardProps {
   participants: string[];
@@ -110,7 +107,7 @@ export function FriendPickerCard({
                   className="inline-flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-full bg-primary text-white text-xs font-bold"
                 >
                   <img
-                    src={`${AVATAR_BASE_URL}${encodeURIComponent(name)}`}
+                    src={getFriendAvatarUrl(name)}
                     alt={name}
                     className="w-5 h-5 rounded-full bg-white shrink-0"
                   />

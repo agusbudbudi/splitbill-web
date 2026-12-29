@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { useWalletStore } from "@/store/useWalletStore";
 import { useRouter } from "next/navigation";
-import { formatToIDR, cn, formatRelativeTime } from "@/lib/utils";
+import { formatToIDR, cn, formatRelativeTime, getFriendAvatarUrl } from "@/lib/utils";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
@@ -42,9 +42,6 @@ import { getProviderLogoInfo } from "@/lib/providerLogos";
 import { CollectionMoreBottomSheet } from "./CollectionMoreBottomSheet";
 import { WalletSelectionCard } from "@/components/wallet/WalletSelectionCard";
 import { AddPaymentMethodBottomSheet } from "@/components/wallet/AddPaymentMethodBottomSheet";
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=";
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
   <Image
@@ -592,7 +589,7 @@ export const CollectionDashboard = ({
                           )}
                         >
                           <img
-                            src={`${AVATAR_BASE_URL}${encodeURIComponent(payer.name)}`}
+                            src={getFriendAvatarUrl(payer.name)}
                             alt={payer.name}
                             className="w-full h-full object-cover"
                           />

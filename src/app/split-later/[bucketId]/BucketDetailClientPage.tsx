@@ -10,7 +10,7 @@ import { BucketSettlement } from "@/components/split-later/BucketSettlement";
 import { BucketFormBottomSheet } from "@/components/split-later/BucketFormBottomSheet";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
-import { cn, formatToIDR } from "@/lib/utils";
+import { cn, formatToIDR, getDicebearAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
 import { splitLaterLocalApi } from "@/lib/api/split-later";
 import {
@@ -251,7 +251,7 @@ export default function BucketDetailClientPage({
                       className="w-7 h-7 rounded-full border-2 border-primary overflow-hidden bg-white shadow-md"
                     >
                       <img
-                        src={`https://api.dicebear.com/9.x/personas/png?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&seed=${encodeURIComponent(name)}&size=64`}
+                        src={getDicebearAvatarUrl(name, { format: "png", size: 64 })}
                         alt={name}
                         className="w-full h-full object-cover"
                       />

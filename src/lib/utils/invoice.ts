@@ -2,6 +2,8 @@
  * Invoice Utility Functions
  */
 
+import { getDicebearAvatarUrl } from "./index";
+
 /**
  * Generate invoice number with format: PREFIX + DDMMYYYY + RANDOM3DIGITS
  * @param prefix - Invoice prefix (e.g., "INV-", "AGD-")
@@ -232,7 +234,7 @@ export function validateInvoiceStep(
  * @returns Avatar URL
  */
 export function generateAvatarUrl(seed: string): string {
-  return `https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&scale=100&seed=${encodeURIComponent(seed)}`;
+  return getDicebearAvatarUrl(seed);
 }
 
 /**

@@ -3,16 +3,13 @@
 import React from "react";
 import { Card } from "@/components/ui/Card";
 import { CollectionSession } from "@/store/useCollectMoneyStore";
-import { cn, formatToIDR } from "@/lib/utils";
+import { cn, formatToIDR, getFriendAvatarUrl } from "@/lib/utils";
 import { Users, CheckCircle2 } from "lucide-react";
 
 interface CollectionCardProps {
   collection: CollectionSession;
   onClick: () => void;
 }
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=";
 
 export const CollectionCard = ({
   collection,
@@ -54,7 +51,7 @@ export const CollectionCard = ({
                       className="w-5 h-5 rounded-full border border-white overflow-hidden bg-white shadow-sm"
                     >
                       <img
-                        src={`${AVATAR_BASE_URL}${encodeURIComponent(member.name)}`}
+                        src={getFriendAvatarUrl(member.name)}
                         alt={member.name}
                         className="w-full h-full object-cover"
                       />

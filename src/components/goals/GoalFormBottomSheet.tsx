@@ -8,9 +8,7 @@ import { Save, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=";
+import { getFriendAvatarUrl } from "@/lib/utils";
 
 interface GoalFormBottomSheetProps {
   isOpen: boolean;
@@ -225,7 +223,7 @@ export const GoalFormBottomSheet = ({
                     >
                       <div className="w-6 h-6 rounded-full border border-white shadow-sm overflow-hidden bg-white shrink-0">
                         <img
-                          src={`${AVATAR_BASE_URL}${encodeURIComponent(member)}`}
+                          src={getFriendAvatarUrl(member)}
                           alt={member}
                           className="w-full h-full object-cover"
                         />

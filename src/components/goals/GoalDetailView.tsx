@@ -23,7 +23,7 @@ import {
   Download,
   Pencil,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, getFriendAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
 import { ShareGoalReceipt } from "@/components/goals/ShareGoalReceipt";
 import * as htmlToImage from "html-to-image";
@@ -34,9 +34,6 @@ import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
 
 import { Header } from "@/components/layout/Header";
 import { Container } from "@/components/layout/Container";
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=";
 
 interface GoalDetailViewProps {
   goalId: string | null;
@@ -676,7 +673,7 @@ export const GoalDetailView = ({
                         <div className="flex flex-col items-center gap-2">
                           <div className="w-12 h-12 rounded-full border-2 border-yellow-200 shadow-soft overflow-hidden bg-white ring-4 ring-yellow-400/10 transition-transform hover:scale-110 duration-300">
                             <img
-                              src={`${AVATAR_BASE_URL}${encodeURIComponent(topContributor?.id || "")}`}
+                              src={getFriendAvatarUrl(topContributor?.id || "")}
                               alt={topContributor?.id}
                               className="w-full h-full object-cover"
                             />
@@ -703,7 +700,7 @@ export const GoalDetailView = ({
                         <div className="flex flex-col items-center gap-2">
                           <div className="w-12 h-12 rounded-full border-2 border-orange-200 shadow-soft overflow-hidden bg-white ring-4 ring-orange-400/10 transition-transform hover:scale-110 duration-300">
                             <img
-                              src={`${AVATAR_BASE_URL}${encodeURIComponent(mostFrequentSaver?.id || "")}`}
+                              src={getFriendAvatarUrl(mostFrequentSaver?.id || "")}
                               alt={mostFrequentSaver?.id}
                               className="w-full h-full object-cover"
                             />
@@ -749,7 +746,7 @@ export const GoalDetailView = ({
                       <div className="flex items-center gap-2">
                         <div className="w-8 h-8 rounded-full border-2 border-white shadow-sm overflow-hidden bg-white shrink-0">
                           <img
-                            src={`${AVATAR_BASE_URL}${encodeURIComponent(member.id)}`}
+                            src={getFriendAvatarUrl(member.id)}
                             alt={member.id}
                             className="w-full h-full object-cover"
                           />
@@ -800,7 +797,7 @@ export const GoalDetailView = ({
                       <div className="flex items-center gap-4">
                         <div className="w-10 h-10 rounded-full border-2 border-white shadow-soft overflow-hidden bg-white shrink-0">
                           <img
-                            src={`${AVATAR_BASE_URL}${encodeURIComponent(contribution.memberId)}`}
+                            src={getFriendAvatarUrl(contribution.memberId)}
                             alt={contribution.memberId}
                             className="w-full h-full object-cover"
                           />

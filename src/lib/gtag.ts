@@ -198,6 +198,13 @@ export const trackSplitBill = {
   validationError: (step: number, errorMessage: string) => 
     trackEvent("bill_validation_error", { flow_type: "wizard", step, error_message: errorMessage }),
   restart: () => trackEvent("bill_restart", { flow_type: "wizard" }),
+  /** "Bagi rata ke semua" on the unsplit-items banner in step 2 */
+  bulkAssign: (itemCount: number, participantCount: number) =>
+    trackEvent("bill_bulk_assign", {
+      flow_type: "wizard",
+      item_count: itemCount,
+      participant_count: participantCount,
+    }),
   toggleDetails: (isOpen: boolean) =>
     trackEvent("bill_toggle_person_details", { flow_type: "wizard", is_open: isOpen }),
 };

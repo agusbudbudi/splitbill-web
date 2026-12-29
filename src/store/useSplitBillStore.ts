@@ -79,6 +79,8 @@ interface SplitBillState {
   setExpenses: (expenses: Expense[]) => void;
   setAllExpensesPaidBy: (name: string) => void;
   setAllExpensesWho: (names: string[]) => void;
+  /** Sets `who` only on items nobody is splitting yet; assigned items are left alone */
+  fillEmptyExpenseWho: (names: string[]) => void;
 
   addAdditionalExpense: (expense: Omit<AdditionalExpense, "id">) => void;
   updateAdditionalExpense: (
@@ -209,6 +211,15 @@ export const useSplitBillStore = create<SplitBillState>()(
       setAllExpensesWho: (names) =>
         set((state) => ({
           expenses: state.expenses.map((e) => ({ ...e, who: names })),
+          lastWho: names,
+        })),
+
+      fillEmptyExpenseWho: (names) =>
+        set((state) => ({
+          expenses: state.expenses.map((e) =>
+            e.who.length === 0 ? { ...e, who: [...names] } : e,
+          ),
+          // Same as the other bulk actions: the next manual item starts with this split
           lastWho: names,
         })),
 

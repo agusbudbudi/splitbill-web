@@ -31,7 +31,7 @@ Masalah terbesar ada di wizard split bill. Dari 1.258 user yang mulai, cuma **10
 | 1 | T1 | Event untuk interstitial ad | Tracking | [x] |
 | 2 | T2 | Pisahkan jenis error AI scan | Tracking | [x] |
 | 3 | I1 | Buka gate import AI scan untuk tamu | Improve | [x] |
-| 4 | I2 | Default assign item di step 3 | Improve | [ ] |
+| 4 | I2 | Default assign item di step 3 | Improve | [x] |
 | 5 | D1 | Hapus payment standalone | Deprecate | [ ] |
 | 6 | D2 | Hapus halaman Wallet | Deprecate | [ ] |
 | 7 | I3 | Ukur dan perbaiki drop step 3 → 4 (ad) | Improve | [ ] |
@@ -165,7 +165,13 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
   2. Biaya tambahan (pajak/service/diskon) default proporsional ke semua.
   3. Kalau tetap ada yang kosong, scroll ke item pertama yang belum lengkap dan beri highlight, jangan cuma toast.
 - **Metric sukses**: `bill_validation_error` per user turun di bawah 1,5x. Step 3 → 4 naik.
-- **Hasil**:
+- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+  - **Koreksi**: validasi ini terjadi saat keluar dari step 2 (Item), bukan step 3. Penyebab utama: item hasil scan masuk dengan `who: []`.
+  - **Sudah ada sebagian sejak rilis 27 Des** (PR #209, masuk `main` 27 Des 23.44): highlight kuning per item, tombol "Atur N item lagi" yang scroll ke item belum lengkap, dan sheet "Siapa yang bayar?" saat import scan. Komponen bulk assign lama "Atur Cepat" (`QuickAssignHeader`) disembunyikan sejak 16 Jul (`SHOW_QUICK_ASSIGN = false`), jadi selama periode audit tidak ada cara bulk assign.
+  - **Data awal setelah rilis 27 Des** (28 Des, 10 user mulai wizard vs 20–26 Des, 51 user): user kena error validasi 10% vs 12%, sampai Hasil 20% vs 12%. Sampel terlalu kecil untuk disimpulkan. Catatan: tombol "Atur N item lagi" sengaja memicu validasi untuk scroll ke item, jadi `bill_validation_error` sekarang juga terhitung saat user minta diantar, bukan cuma saat frustrasi.
+  - **Yang ditambah**: banner `NoticeBanner` "N item belum di-split" + **Bagi rata ke semua** di atas daftar item (muncul kalau peserta ≥ 2). Hanya mengisi item yang `who`-nya kosong (`fillEmptyExpenseWho`); item yang sudah diatur dan "Dibayar oleh" tidak disentuh. Event `bill_bulk_assign` (`item_count`, `participant_count`).
+  - **Tidak dipakai**: default otomatis "split ke semua" untuk item scan. Struk biasanya per orang, jadi default "semua" bisa diam-diam membuat hasil split salah.
+  - `NoticeBanner` (`src/components/ui/`) jadi komponen reusable untuk banner dengan bar kiri + aksi. Banner "Tambahin teman dulu" di step 2 ikut memakainya.
 
 ### I3. Ukur dan perbaiki drop step 3 → 4 (interstitial ad)
 

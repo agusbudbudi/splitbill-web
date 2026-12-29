@@ -24,7 +24,8 @@ import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSp
 import { ReceiptMismatchSpot } from "@/components/illustrations/spot/ReceiptMismatchSpot";
 import { AIScanFormSkeleton } from "@/components/splitbill/AIScanFormSkeleton";
 import { FriendsMiniIcon, ManualInputMiniIcon, ReceiptItemsMiniIcon, ScanAiMiniIcon, WalletMiniIcon } from "@/components/illustrations/icons/MiniIcons";
-import { INCOMPLETE_ROW_CLASS, isIncomplete } from "@/components/splitbill/IncompleteBadge";
+import { isIncomplete } from "@/components/splitbill/IncompleteBadge";
+import { NoticeBanner } from "@/components/ui/NoticeBanner";
 import { revealRow } from "@/lib/utils/revealRow";
 import { SplitBillShell } from "./SplitBillShell";
 import { SaveToShareBanner } from "@/components/splitbill/SaveToShareBanner";
@@ -964,29 +965,16 @@ const SplitBillContent = () => {
               <SectionCard className="overflow-hidden">
                 {/* Not enough friends yet: attached to the top of the input section */}
                 {people.length < 2 && (
-                  <button
-                    type="button"
+                  <NoticeBanner
+                    icon={<FriendsMiniIcon className="h-9 w-9" hue="amber" />}
+                    title="Tambahin teman dulu, ya"
+                    description={`Split bill butuh minimal 2 orang. Sekarang baru ${people.length}.`}
+                    actionLabel="Tambah"
+                    actionChevron
                     // Straight to step 1: prevStep could open the drop-off survey
                     onClick={() => router.replace("/split-bill?step=1")}
-                    className={cn(
-                      "flex w-full items-center gap-3 border-b border-amber-200 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-amber-100 animate-in fade-in duration-300 focus-visible:outline-2 focus-visible:outline-amber-500 focus-visible:-outline-offset-2",
-                      INCOMPLETE_ROW_CLASS,
-                    )}
-                  >
-                    <FriendsMiniIcon className="h-9 w-9" hue="amber" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-bold text-amber-900">
-                        Tambahin teman dulu, ya
-                      </span>
-                      <span className="mt-0.5 block text-xs text-amber-800/80">
-                        Split bill butuh minimal 2 orang. Sekarang baru {people.length}.
-                      </span>
-                    </span>
-                    <span className="flex h-8 shrink-0 items-center gap-0.5 rounded-full bg-white px-3 text-xs font-bold text-amber-800">
-                      Tambah
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
+                    className="border-b border-amber-200 py-3.5"
+                  />
                 )}
 
                 {/* Quota card — attached directly below Scan AI tab */}

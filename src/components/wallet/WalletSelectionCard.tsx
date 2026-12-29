@@ -41,9 +41,7 @@ export const WalletSelectionCard = ({
       }}
       className={cn(
         "relative w-[44vw] sm:w-[220px] shrink-0 aspect-[1.45/1] rounded-sm border p-3.5 flex flex-col justify-between transition-all active:scale-95 text-left overflow-hidden select-none cursor-pointer shadow-none focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2",
-        isSelected
-          ? "border-primary bg-primary text-white"
-          : "border-slate-200 bg-white text-slate-800 hover:border-slate-300",
+        "border-slate-200 bg-white text-slate-800 hover:border-slate-300",
       )}
     >
       {/* Top: Logo */}
@@ -55,7 +53,6 @@ export const WalletSelectionCard = ({
               alt={method.providerName}
               className={cn(
                 "filter drop-shadow-xs w-full h-full",
-                isSelected && "brightness-0 invert"
               )}
             />
           ) : (
@@ -64,7 +61,6 @@ export const WalletSelectionCard = ({
               alt={method.providerName}
               className={cn(
                 "h-full w-auto object-contain filter drop-shadow-xs",
-                isSelected && "brightness-0 invert"
               )}
             />
           )}
@@ -76,7 +72,7 @@ export const WalletSelectionCard = ({
         <p
           className={cn(
             "text-xs font-semibold truncate leading-tight",
-            isSelected ? "text-white" : "text-slate-700"
+            "text-slate-700"
           )}
         >
           {method.accountName}
@@ -84,7 +80,7 @@ export const WalletSelectionCard = ({
         <p
           className={cn(
             "text-[11px] font-medium truncate leading-tight",
-            isSelected ? "text-white/75" : "text-slate-500"
+            "text-slate-500"
           )}
         >
           {method.providerName}
@@ -93,7 +89,7 @@ export const WalletSelectionCard = ({
           <p
             className={cn(
               "font-mono text-sm tracking-widest font-black leading-tight",
-              isSelected ? "text-white" : "text-slate-800"
+              "text-slate-800"
             )}
           >
             {displayNumber}
@@ -102,11 +98,11 @@ export const WalletSelectionCard = ({
       </div>
 
       {/* Selection Check */}
-      {/* Selected: a white disc with a tick; unselected: an empty ring */}
+      {/* Selected: a green disc with a white tick; unselected: an empty ring */}
       <span
         className={cn(
           "absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full transition-colors",
-          isSelected ? "bg-white text-primary animate-in zoom-in duration-200" : "border-2 border-slate-200",
+          isSelected ? "bg-emerald-500 text-white animate-in zoom-in duration-200" : "border-2 border-slate-200",
         )}
       >
         {isSelected && <Check className="h-3 w-3" strokeWidth={3.5} />}

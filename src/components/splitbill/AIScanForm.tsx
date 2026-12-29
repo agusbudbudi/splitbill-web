@@ -11,7 +11,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
-import { scanReceipt, ReceiptScanResult, ReceiptItem } from "@/lib/AIService";
+import { scanReceipt, classifyScanError, ReceiptScanResult, ReceiptItem } from "@/lib/AIService";
 import { LoadingModal } from "@/components/ui/LoadingModal";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -368,9 +368,14 @@ export const AIScanForm = ({
       const duration = Date.now() - (scanStartTimeRef.current || Date.now());
       const newRetryCount = retryCount + 1;
       setRetryCount(newRetryCount);
-      if (err.status === 429) {
+      const errorType = classifyScanError(err);
+      if (errorType === "quota_limit") {
+        // Before scanReceipt kept the status, this branch never ran; now it
+        // does, so a logged-in user must not be told to sign up
         setError(
-          "Yah, limit scan gratis abis! Guest cuma dapet 1x scan. Daftar dulu yuk biar bisa scan lagi! 🚀"
+          isAuthenticated
+            ? "Kuota scan AI kamu hari ini udah habis. Lanjut ketik manual dulu ya, atau coba lagi besok! 🙏"
+            : "Yah, limit scan gratis abis! Guest cuma dapet 1x scan. Daftar dulu yuk biar bisa scan lagi! 🚀"
         );
       } else {
         setError(
@@ -382,6 +387,8 @@ export const AIScanForm = ({
         newRetryCount,
         imageSource || undefined,
         duration,
+        undefined,
+        errorType,
       );
     } finally {
       setIsScanning(false);
@@ -437,7 +444,6 @@ export const AIScanForm = ({
           <Button
             onClick={() => {
               trackSubscription.premiumFeatureClick("ai_scan_guest_quota_barrier");
-              trackSubscription.initiateCheckout("guest_quota_barrier");
               if (onLoginClick) {
                 onLoginClick();
               } else {
@@ -481,7 +487,6 @@ export const AIScanForm = ({
           <Button
             onClick={() => {
               trackSubscription.premiumFeatureClick("ai_scan_quota_barrier");
-              trackSubscription.initiateCheckout("quota_barrier");
               router.push("/subscription");
             }}
             className="h-12 w-full text-base font-bold"

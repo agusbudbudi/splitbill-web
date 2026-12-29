@@ -8,10 +8,12 @@ export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
  * @param eventParams Additional parameters for the event
  */
 export const trackEvent = (eventName: string, eventParams?: Record<string, any>) => {
-  if (typeof window !== "undefined" && window.gtag && GA_MEASUREMENT_ID) {
-    if (process.env.NODE_ENV === "development") {
-      console.log(`[GA Event]: ${eventName}`, eventParams);
-    }
+  if (typeof window === "undefined") return;
+  // Log in dev even though GA itself is not loaded there (see app/layout.tsx)
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[GA Event]: ${eventName}`, eventParams);
+  }
+  if (window.gtag && GA_MEASUREMENT_ID) {
     window.gtag("event", eventName, eventParams);
   }
 };
@@ -101,34 +103,55 @@ export const trackAuth = {
 
 export const trackSubscription = {
   viewPlans: () => trackEvent("subscription_plans_viewed"),
-  initiateCheckout: (planId: string) => trackEvent("checkout_initiated", { plan_id: planId }),
+  /** Only fire from the subscription page itself, so the checkout funnel stays clean */
+  initiateCheckout: (planId: string) =>
+    trackEvent("checkout_initiated", { plan_id: planId, source: "subscription_page" }),
+  /**
+   * Upgrade/sign-up prompts (quota barriers, import gate). These used to also
+   * fire checkout_initiated, which mixed them into the subscription funnel.
+   */
   premiumFeatureClick: (featureName: string) => trackEvent("premium_feature_click", { feature_name: featureName }),
 };
 
+export type AIScanErrorType = "quota_limit" | "ai_failed" | "network" | "unknown";
+
 export const trackSplitBill = {
   start: () => trackEvent("bill_funnel_start", { flow_type: "wizard" }),
-  stepComplete: (stepNumber: number, stepName: string) => 
-    trackEvent("bill_step_completed", { flow_type: "wizard", step_number: stepNumber, step_name: stepName }),
+  stepComplete: (
+    stepNumber: number,
+    stepName: string,
+    /** Tab active when leaving step 2: the real AI vs manual split of users who move on */
+    inputMethod?: "ai" | "manual",
+  ) =>
+    trackEvent("bill_step_completed", {
+      flow_type: "wizard",
+      step_number: stepNumber,
+      step_name: stepName,
+      ...(inputMethod && { input_method: inputMethod }),
+    }),
   aiScan: (
     status: "start" | "success" | "error", 
     retryCount?: number, 
     source?: "camera" | "gallery",
     duration?: number,
-    itemCount?: number
+    itemCount?: number,
+    errorType?: AIScanErrorType
   ) => {
     if (status === "start") {
-      trackEvent("bill_scan_started", { 
-        flow_type: "wizard", 
-        image_source: source || "unknown" 
+      trackEvent("bill_scan_started", {
+        flow_type: "wizard",
+        image_source: source || "unknown"
       });
     } else {
-      trackEvent("bill_scan_completed", { 
+      trackEvent("bill_scan_completed", {
         flow_type: "wizard",
-        status, 
+        status,
         retry_count: retryCount || 0,
         image_source: source || "unknown",
         duration_ms: duration,
-        item_count: itemCount
+        item_count: itemCount,
+        // Separates the guest quota (429) from real AI failures
+        ...(status === "error" && { error_type: errorType || "unknown" }),
       });
     }
   },
@@ -150,7 +173,13 @@ export const trackSplitBill = {
       participant_count: params.num_participants
     }),
   autofillView: (name: string) => trackEvent("bill_autofill_view", { flow_type: "wizard", name }),
-  inputMethod: (method: "ai" | "manual") => trackEvent("bill_input_method", { flow_type: "wizard", method }),
+  /** Fire only on a user switch, never for the default tab on mount */
+  inputMethod: (
+    method: "ai" | "manual",
+    from: "ai" | "manual",
+    /** "tab" = user tapped the tab, "scan_barrier" = manual link inside the AI scan form */
+    trigger: "tab" | "scan_barrier" = "tab",
+  ) => trackEvent("bill_input_method", { flow_type: "wizard", method, from, trigger }),
   save: (params: { total_amount: number; num_participants: number; num_items: number; activity_name: string }) => 
     trackEvent("bill_created", { 
       flow_type: "wizard",
@@ -214,18 +243,46 @@ export const trackMarketing = {
   setUsageIntensity: (totalBills: number) => setUserProperties({ total_bills_created: totalBills }),
 };
 
+type AdEventBase = {
+  adId: string;
+  sponsorName: string;
+  mediaType: "image" | "video";
+  /** Where the interstitial interrupts the flow, e.g. "wizard_step3_to_4" */
+  placement: string;
+};
+
+const adParams = (p: AdEventBase) => ({
+  ad_id: p.adId,
+  sponsor_name: p.sponsorName,
+  media_type: p.mediaType,
+  placement: p.placement,
+});
+
 export const trackAds = {
-  ctaClick: (params: {
-    adId: string;
-    sponsorName: string;
-    mediaType: "image" | "video";
-    /** "button" while the countdown runs, "icon" once Lanjut has replaced it */
-    ctaPlacement: "button" | "icon";
-  }) =>
+  /** Interstitial became visible */
+  impression: (params: AdEventBase) => trackEvent("ad_impression", adParams(params)),
+  /** User dismissed it through Skip ad / Lanjut and continued the flow */
+  closed: (params: AdEventBase & { watchedMs: number; closeMethod: "skip_pill" | "continue_button" }) =>
+    trackEvent("ad_closed", {
+      ...adParams(params),
+      watched_ms: params.watchedMs,
+      close_method: params.closeMethod,
+    }),
+  /** Tab hidden or page left while the ad was still on screen */
+  abandoned: (params: AdEventBase & { watchedMs: number; countdownFinished: boolean }) =>
+    trackEvent("ad_abandoned", {
+      ...adParams(params),
+      watched_ms: params.watchedMs,
+      countdown_finished: params.countdownFinished,
+    }),
+  ctaClick: (
+    params: AdEventBase & {
+      /** "button" while the countdown runs, "icon" once Lanjut has replaced it */
+      ctaPlacement: "button" | "icon";
+    },
+  ) =>
     trackEvent("ad_cta_click", {
-      ad_id: params.adId,
-      sponsor_name: params.sponsorName,
-      media_type: params.mediaType,
+      ...adParams(params),
       cta_placement: params.ctaPlacement,
     }),
 };

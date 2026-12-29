@@ -94,7 +94,6 @@ const CardVariant = ({
           <Button
             onClick={() => {
               trackSubscription.premiumFeatureClick("ai_scan_quota_barrier");
-              trackSubscription.initiateCheckout("quota_barrier");
               router.push("/subscription");
             }}
             className="w-full h-10 shadow-lg shadow-primary/10 hover:shadow-primary/20 cursor-pointer"

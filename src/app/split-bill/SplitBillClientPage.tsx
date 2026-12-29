@@ -282,9 +282,10 @@ const SplitBillContent = () => {
     if (step === 1) {
       trackSplitBill.start();
     }
-    if (step === 2) {
-      trackSplitBill.inputMethod(activeTab);
-    }
+    // bill_input_method is sent only when the user switches tabs (see the tab
+    // onChange). Firing it here for the default tab logged every visitor as "ai".
+    // The overall AI vs manual split comes from input_method on step 3's
+    // bill_step_completed instead.
     if (step === 3 && activityName) {
       trackSplitBill.autofillView(activityName);
     }
@@ -787,7 +788,11 @@ const SplitBillContent = () => {
 
     const nextStepNum = step + 1;
     const stepNames = ["", "Teman", "Bill", "Detail", "Hasil"];
-    trackSplitBill.stepComplete(nextStepNum, stepNames[nextStepNum] || "");
+    trackSplitBill.stepComplete(
+      nextStepNum,
+      stepNames[nextStepNum] || "",
+      step === 2 ? activeTab : undefined,
+    );
     haptic("medium");
     router.replace(`/split-bill?step=${nextStepNum}`);
   };
@@ -1010,11 +1015,13 @@ const SplitBillContent = () => {
                     activeId={activeTab}
                     onChange={(id) => {
                       const method = id as "ai" | "manual";
+                      if (method !== activeTab) {
+                        trackSplitBill.inputMethod(method, activeTab, "tab");
+                      }
                       setActiveTab(method);
                       if (method === "ai") {
                         setIsAIBannerDismissed(true);
                       }
-                      trackSplitBill.inputMethod(method);
                     }}
                     className="mb-0"
                   />
@@ -1043,7 +1050,7 @@ const SplitBillContent = () => {
                         onLoginClick={() => setShowAIScanAuthModal(true)}
                         onSwitchToManual={() => {
                           setActiveTab("manual");
-                          trackSplitBill.inputMethod("manual");
+                          trackSplitBill.inputMethod("manual", "ai", "scan_barrier");
                         }}
                       />
                     )}
@@ -1875,6 +1882,7 @@ const SplitBillContent = () => {
         isOpen={showAdModal}
         ad={currentAd}
         onClose={handleAdClose}
+        placement="wizard_step3_to_4"
       />
 
       {/* SplitBill Chat Agent: no floating FAB in the wizard */}

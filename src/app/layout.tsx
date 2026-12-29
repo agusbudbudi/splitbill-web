@@ -62,7 +62,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+  // Only the Vercel production deployment reports to GA. Local dev (the ID
+  // lives in .env), local `next build && next start`, and preview deploys used
+  // to send hits too, which put pages like /tmp-ad-check into the production
+  // property. Set NEXT_PUBLIC_GA_DEBUG=true to opt in elsewhere (e.g. for GA4
+  // DebugView).
+  const isProdDeploy = process.env.VERCEL_ENV === "production";
+  const GA_ID =
+    isProdDeploy || process.env.NEXT_PUBLIC_GA_DEBUG === "true"
+      ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
+      : undefined;
 
   return (
     <html lang="id" suppressHydrationWarning>

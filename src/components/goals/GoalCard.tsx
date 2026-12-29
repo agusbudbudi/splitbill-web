@@ -3,16 +3,13 @@
 import React from "react";
 import { Card } from "@/components/ui/Card";
 import { SharedGoal } from "@/store/useSharedGoalsStore";
-import { cn } from "@/lib/utils";
+import { cn, getFriendAvatarUrl } from "@/lib/utils";
 import { Target, Users, TrendingUp, Calendar } from "lucide-react";
 
 interface GoalCardProps {
   goal: SharedGoal;
   onClick: () => void;
 }
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=";
 
 export const GoalCard = ({ goal, onClick }: GoalCardProps) => {
   const progress = Math.min(
@@ -66,7 +63,7 @@ export const GoalCard = ({ goal, onClick }: GoalCardProps) => {
                       className="w-5 h-5 rounded-full border border-white overflow-hidden bg-white shadow-sm"
                     >
                       <img
-                        src={`${AVATAR_BASE_URL}${encodeURIComponent(member)}`}
+                        src={getFriendAvatarUrl(member)}
                         alt={member}
                         className="w-full h-full object-cover"
                       />

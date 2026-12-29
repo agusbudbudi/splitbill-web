@@ -12,6 +12,7 @@ import { trackAuth } from "@/lib/gtag";
 import { ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { getDicebearAvatarUrl } from "@/lib/utils";
 
 const avatarSeeds = ["Aria", "Bobi", "Cika"];
 
@@ -133,7 +134,7 @@ function RegisterPageContent() {
                     className="w-7 h-7 rounded-full border-2 border-white -ml-2.5 first:ml-0 overflow-hidden shrink-0 bg-secondary"
                   >
                     <img
-                      src={`https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&scale=100&seed=${encodeURIComponent(seed)}`}
+                      src={getDicebearAvatarUrl(seed)}
                       alt="User Avatar"
                       className="w-full h-full object-cover"
                     />
@@ -259,7 +260,7 @@ function RegisterPageContent() {
                   className="w-8 h-8 rounded-full border-2 border-white -ml-2.5 first:ml-0 overflow-hidden shrink-0 bg-secondary"
                 >
                   <img
-                    src={`https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&scale=100&seed=${encodeURIComponent(seed)}`}
+                    src={getDicebearAvatarUrl(seed)}
                     alt="User Avatar"
                     className="w-full h-full object-cover"
                   />

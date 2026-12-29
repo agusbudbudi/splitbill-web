@@ -7,6 +7,7 @@ import { useReview, Review } from "@/hooks/useReview";
 import type { LandingHeader } from "@/lib/landing/types";
 import { DEFAULT_LANDING_CONTENT } from "@/lib/landing/defaults";
 import { LandingTitle } from "./LandingTitle";
+import { getFriendAvatarUrl } from "@/lib/utils";
 
 // Pages without CMS copy (light variant, e.g. /split-bill-liburan) keep the
 // original split title with its green highlight.
@@ -39,8 +40,6 @@ const SkeletonCard = () => (
   </div>
 );
 
-const dicebearUrl = (name: string) =>
-  `https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=${encodeURIComponent(name)}`;
 
 // Reviewer's own profile photo (Google), falling back to a DiceBear avatar when
 // there is none or it fails to load.
@@ -50,7 +49,7 @@ const ReviewerAvatar = ({ name, avatarUrl }: { name: string; avatarUrl?: string 
 
   return (
     <img
-      src={usePhoto ? avatarUrl : dicebearUrl(name)}
+      src={usePhoto ? avatarUrl : getFriendAvatarUrl(name)}
       alt={name}
       width={40}
       height={40}

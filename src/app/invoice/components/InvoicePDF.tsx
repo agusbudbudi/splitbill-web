@@ -10,6 +10,7 @@ import {
 } from "@react-pdf/renderer";
 import { parseHtmlToPdf } from "@/lib/utils/pdfHtmlParser";
 import { formatToIDR, isPaymentLogoImageSrc } from "@/lib/utils/invoice";
+import { getDicebearAvatarUrl } from "@/lib/utils";
 
 // Register fonts if needed, or use defaults
 // Font.register({ family: 'Inter', src: '...' });
@@ -297,8 +298,7 @@ export const InvoicePDF = ({ invoice }: { invoice: any }) => {
                 <Image
                   src={
                     invoice.billedBy.avatar ||
-                    "https://api.dicebear.com/9.x/personas/png?seed=" +
-                      encodeURIComponent(invoice.billedBy.name)
+                    getDicebearAvatarUrl(invoice.billedBy.name, { format: "png", background: "none" })
                   }
                   style={styles.avatar}
                 />
@@ -332,8 +332,7 @@ export const InvoicePDF = ({ invoice }: { invoice: any }) => {
                 <Image
                   src={
                     invoice.billedTo.avatar ||
-                    "https://api.dicebear.com/9.x/personas/png?seed=" +
-                      encodeURIComponent(invoice.billedTo.name)
+                    getDicebearAvatarUrl(invoice.billedTo.name, { format: "png", background: "none" })
                   }
                   style={styles.avatar}
                 />

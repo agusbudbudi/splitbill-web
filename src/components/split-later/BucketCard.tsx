@@ -3,7 +3,7 @@
 import React from "react";
 import { Card, CardContent } from "@/components/ui/Card";
 import { SplitLaterBucket } from "@/store/useSplitLaterStore";
-import { cn } from "@/lib/utils";
+import { cn, getDicebearAvatarUrl } from "@/lib/utils";
 import { Camera, CheckCircle2, Clock } from "lucide-react";
 
 interface BucketCardProps {
@@ -107,7 +107,7 @@ export const BucketCard = ({ bucket, stats, onClick }: BucketCardProps) => {
                   className="w-5 h-5 rounded-full border border-white overflow-hidden bg-white shadow-sm"
                 >
                   <img
-                    src={`https://api.dicebear.com/9.x/personas/png?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&seed=${encodeURIComponent(name)}&size=64`}
+                    src={getDicebearAvatarUrl(name, { format: "png", size: 64 })}
                     alt={name}
                     className="w-full h-full object-cover"
                   />

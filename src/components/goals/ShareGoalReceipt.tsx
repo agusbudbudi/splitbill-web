@@ -1,9 +1,7 @@
 import React from "react";
 import { SharedGoal } from "@/store/useSharedGoalsStore";
 import { Users, History, TrendingUp, Sparkles, Calendar } from "lucide-react";
-
-const AVATAR_BASE_URL =
-  "https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf&size=64&scale=100&seed=";
+import { getDicebearAvatarUrl } from "@/lib/utils";
 
 interface ShareGoalReceiptProps {
   goal: SharedGoal;
@@ -175,7 +173,7 @@ export const ShareGoalReceipt = React.forwardRef<
                 <div className="flex items-center gap-5">
                   <div className="w-16 h-16 rounded-full border-4 border-white overflow-hidden bg-white shrink-0">
                     <img
-                      src={`${AVATAR_BASE_URL}${encodeURIComponent(memberId)}-${idx}`}
+                      src={getDicebearAvatarUrl(`${memberId}-${idx}`, { format: "png", size: 64 })}
                       alt={memberId}
                       className="w-full h-full object-cover"
                     />

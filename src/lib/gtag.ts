@@ -231,6 +231,9 @@ export const trackPublic = {
 export const trackSocial = {
   addFriend: () => trackEvent("social_add_friend"),
   useSuggestion: (type: "friend" | "group") => trackEvent("social_use_suggestion", { type }),
+  /** Managing saved friends/circles from the wizard (the /member/friends page was removed). */
+  manage: (action: "open" | "edit_friend" | "delete_friend" | "create_group" | "edit_group" | "delete_group") =>
+    trackEvent("social_manage", { action }),
   tutorialComplete: () => trackEvent("tutorial_complete"),
 };
 

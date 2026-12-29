@@ -6,7 +6,6 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Home,
-  Users,
   History,
   ShoppingBag,
   HelpCircle,
@@ -43,7 +42,6 @@ const featureNavItems: NavItem[] = [
 ];
 
 const bottomNavItems: NavItem[] = [
-  { label: "Teman Saya", href: "/member/friends", icon: Users, countKey: "friends" },
   { label: "Aktivitas", href: "/member/history", icon: History, countKey: "history" },
   { label: "Pesanan Saya", href: "/member/orders", icon: ShoppingBag, countKey: "orders" },
 ];

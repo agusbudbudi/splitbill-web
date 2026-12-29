@@ -31,6 +31,13 @@ interface BottomSheetProps {
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
+/**
+ * Open sheets across the app. Body scroll is locked while any is open, so a
+ * nested sheet closing (e.g. FriendForm inside a bucket sheet) doesn't unlock
+ * the page under the outer one, and closed sheets never touch it.
+ */
+let openSheetCount = 0;
+
 export const BottomSheet = ({
   isOpen,
   onClose,
@@ -57,11 +64,13 @@ export const BottomSheet = ({
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isOpen) return;
+    openSheetCount += 1;
+    document.body.style.overflow = "hidden";
+    return () => {
+      openSheetCount = Math.max(0, openSheetCount - 1);
+      if (openSheetCount === 0) document.body.style.overflow = "unset";
+    };
   }, [isOpen]);
 
   if (!mounted) return null;

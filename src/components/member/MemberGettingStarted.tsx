@@ -36,7 +36,7 @@ export const MemberGettingStarted = () => {
       title: "Save Geng Squad",
       desc: "Simpan squad nongkrong biar gak cape ketik ulang pas split bill",
       icon: Users,
-      href: "/member/friends",
+      href: "/split-bill",
       count: friends.length,
     },
     {

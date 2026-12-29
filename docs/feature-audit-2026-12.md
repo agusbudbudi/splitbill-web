@@ -11,7 +11,7 @@ Backlog implementasi berdasarkan data GA4. Dikerjakan satu per satu, centang ite
 
 | Branch | Isi | PR | Status |
 |---|---|---|---|
-| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 + I4 + I6, D1 + D2 (+ redesign `/member/wallet`) | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open (build webpack dicek sampai I2; I4, I6, D1, D2 baru typecheck) |
+| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 + I4 + I6, D1 + D2 (+ redesign `/member/wallet`), D5 | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open (build webpack dicek sampai I2; I4, I6, D1, D2 baru typecheck) |
 | `feat/dicebear-jonna` | Di luar backlog: avatar DiceBear satu helper, style jonna | [#213](https://github.com/agusbudbudi/splitbill-web/pull/213) | Open, `next build --webpack` lolos |
 
 - `feat/analytics-audit-fase-1` sudah berisi commit Fase 0. Merge cukup lewat #212; branch `feat/analytics-audit-fase-0` tidak perlu di-PR terpisah.
@@ -22,6 +22,7 @@ Backlog implementasi berdasarkan data GA4. Dikerjakan satu per satu, centang ite
 ### Tindak lanjut di luar branch ini
 
 - **Backend (`splitbill-be`)**: hapus endpoint `/api/payment/create` dan `/api/payment/{id}` (sisa D1).
+- **Backend (`splitbill-be`)**: hapus model `Participant` (`lib/models/Participant.js`), endpoint `/api/participants` + `/api/participants/[participantId]` (`api/participants/`), dan routing-nya di `netlify/functions/api.js`. Tidak dipanggil web (juga tidak pernah di git history) maupun admin panel. **Sebelum drop collection `participants` di MongoDB, cek dulu isinya.** Jangan tertukar dengan field `participants` di `SplitBillRecord` / `SplitLaterBucket`, itu tetap dipakai.
 - **Temuan code review di perubahan lokal yang belum di-commit** (bukan bagian audit):
   - `src/app/subscription/payment/[orderId]/page.tsx`: tampilan QRIS dihapus tanpa fallback, jadi order Pakasir lama yang hanya punya `qrisData` (tanpa `paymentUrl`) tidak bisa dibayar. Tombol "Bayar Sekarang" juga tetap aktif setelah timer habis.
   - `src/components/homepage/HomepageFooter.tsx`: badge pihak ketiga di-hotlink tanpa `rel="noreferrer"`.
@@ -62,7 +63,7 @@ Masalah terbesar ada di wizard split bill. Dari 1.258 user yang mulai, cuma **10
 | 12 | I6 | Kurangi drop-off form tambah metode bayar | Improve | [x] |
 | 13 | D3 | Deprecate Collect Money | Deprecate | [ ] |
 | 14 | D4 | Deprecate atau freeze Shared Goals | Deprecate | [ ] |
-| 15 | D5 | Hapus halaman kelola teman | Deprecate | [ ] |
+| 15 | D5 | Hapus halaman kelola teman (kelola pindah ke wizard) | Deprecate | [x] |
 | 16 | D6 | Keluarkan Donate dari navigasi | Deprecate | [ ] |
 | 17 | D7 | Keputusan produk: Invoice | Keputusan | [ ] |
 | 18 | T5 | Bersihkan halaman debug dari data production | Tracking | [x] |
@@ -274,7 +275,7 @@ Checklist umum untuk setiap fitur yang dihapus:
 - **Hasil** (30 Des 2026, branch `feat/analytics-audit-fase-1`):
   - Dihapus: `src/app/create-payment/`, `src/app/pay/`, `src/components/payment/`. Tidak ada import dari luar ketiga folder itu, tidak ada link navigasi, tidak ada di sitemap/robots, tidak ada konstanta endpoint di frontend.
   - `qrcode.react` tetap dipakai (`SocialSplitBillReceipt`), jadi dependency tidak dihapus.
-  - Redirect permanen di `next.config`: `/create-payment` → `/split-bill`, `/pay` dan `/pay/:paymentId` → `/`.
+  - Redirect di `next.config`: `/create-payment` → `/split-bill` (permanen), `/pay` dan `/pay/:paymentId` → `/` (sementara, karena link lama mungkin masih beredar di chat).
   - `CLAUDE.md` (lokal, di-gitignore) sudah diupdate.
   - **Belum**: hapus endpoint `/api/payment/create` dan `/api/payment/{id}` di repo `splitbill-be`.
 
@@ -313,7 +314,15 @@ Checklist umum untuk setiap fitur yang dihapus:
 - **Tetap dipertahankan**: saran teman di wizard (`social_use_suggestion` 147 event, 40 user).
 - **Solusi**: hapus halaman kelola, atau pindahkan edit/hapus teman ke dalam saran di wizard.
 - **Kode**: `src/app/member/friends/`, `src/components/profile/FriendForm`, `GroupForm`
-- **Hasil**:
+- **Keputusan (30 Des 2026)**: pindahkan edit/hapus ke wizard dulu, baru halaman dihapus.
+- **Hasil** (30 Des 2026, branch `feat/analytics-audit-fase-1`):
+  - Panel "Teman Tersimpan" di step 1 wizard (`SavedBestiesSelection`) dapat tombol **Kelola**: rename dan hapus teman, buat / edit / hapus circle (pakai ulang `FriendForm` dan `GroupForm`, hapus pakai konfirmasi). Mode kelola juga menampilkan circle tanpa anggota supaya bisa dibereskan.
+  - Hapus atau rename hanya mengubah teman tersimpan; split bill yang sedang diisi tidak ikut berubah. Teman yang sedang ikut bill tidak bisa di-rename (pilihan di wizard berbasis nama, rename bikin dia dobel). Mode kelola juga punya "Tambah teman".
+  - `BottomSheet` sekarang menghitung sheet yang terbuka, jadi sheet bertingkat (mis. `FriendForm` di dalam sheet bucket Split Later) tidak membuka kunci scroll halaman saat ditutup.
+  - `FriendForm` sekarang cuma nama (field WhatsApp dibuang, tidak dipakai di mana pun), cek nama dobel, avatar pakai `getFriendAvatarUrl`. "Grup" diganti "circle" di `GroupForm`.
+  - Dihapus: `src/app/member/friends/`, `FriendsPanel`. Redirect permanen `/member/friends` → `/split-bill`. Menu "Teman Saya" di sidebar member dibuang; langkah "Save Geng Squad" di `MemberGettingStarted` diarahkan ke `/split-bill`.
+  - Tracking: event baru `social_manage` (`action`: `open` / `edit_friend` / `delete_friend` / `create_group` / `edit_group` / `delete_group`).
+  - **Penyimpanan teman**: hanya lokal (`useFriendStore`, localStorage `friend-storage`), tidak ada panggilan API.
 
 ### D6. Keluarkan Donate dari navigasi
 

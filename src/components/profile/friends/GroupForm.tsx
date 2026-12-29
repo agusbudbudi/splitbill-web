@@ -7,6 +7,7 @@ import { useFriendStore, Friend } from "@/lib/stores/friendStore";
 import { ArrowLeft, Save, Plus, X, Search, Check, Users2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { trackSocial } from "@/lib/gtag";
 import { createPortal } from "react-dom";
 import { Card } from "@/components/ui/Card";
 
@@ -54,7 +55,7 @@ export const GroupForm = ({
 
   const handleSave = () => {
     if (!name.trim()) {
-      toast.error("Nama grup tidak boleh kosong");
+      toast.error("Nama circle tidak boleh kosong");
       return;
     }
 
@@ -65,10 +66,12 @@ export const GroupForm = ({
 
     if (editGroupId) {
       updateGroup(editGroupId, name, selectedMemberIds);
-      toast.success("Grup berhasil diperbarui!");
+      trackSocial.manage("edit_group");
+      toast.success("Circle diperbarui");
     } else {
       addGroup(name, selectedMemberIds);
-      toast.success("Grup baru berhasil dibuat!");
+      trackSocial.manage("create_group");
+      toast.success("Circle dibuat");
     }
 
     onClose();
@@ -82,7 +85,7 @@ export const GroupForm = ({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={editGroupId ? "Edit Grup" : "Buat Grup Baru"}
+      title={editGroupId ? "Edit circle" : "Buat circle"}
       maxHeight="90vh"
       showBackButton={false}
       footer={
@@ -96,7 +99,7 @@ export const GroupForm = ({
             </>
           ) : (
             <>
-              <Users2 className="w-5 h-5 mr-2" /> Buat Grup
+              <Users2 className="w-5 h-5 mr-2" /> Buat circle
             </>
           )}
         </Button>
@@ -106,7 +109,7 @@ export const GroupForm = ({
         <div className="p-6 pb-2 space-y-4">
           <div className="space-y-2">
             <label className="text-sm font-semibold text-foreground px-1">
-              Nama Grup
+              Nama circle
             </label>
             <Input
               placeholder="Ex: Teman Kantor, Keluarga"
@@ -180,7 +183,7 @@ export const GroupForm = ({
             ) : (
               <EmptyState
                 message="Belum ada teman"
-                subtitle="Ayo tambah teman kamu dulu biar bisa dimasukin ke grup!"
+                subtitle="Tambah teman dulu biar bisa dimasukin ke circle."
                 icon={Users2}
                 className="bg-transparent border-0"
               />

@@ -83,12 +83,16 @@ const nextConfig: NextConfig = {
       })),
       // Standalone QR payment pages were removed (0 views in 90 days, audit D1)
       { source: "/create-payment", destination: "/split-bill", permanent: true },
-      { source: "/pay", destination: "/", permanent: true },
-      { source: "/pay/:paymentId", destination: "/", permanent: true },
+      // Temporary on purpose: old payment links may still be shared in chats, and a
+      // cached permanent redirect couldn't be pointed elsewhere later
+      { source: "/pay", destination: "/", permanent: false },
+      { source: "/pay/:paymentId", destination: "/", permanent: false },
       // /wallet merged into the member area (audit D2)
       { source: "/wallet", destination: "/member/wallet", permanent: true },
       // Wallet detail page folded into the stacked cards on /member/wallet
       { source: "/member/wallet/:id", destination: "/member/wallet?open=:id", permanent: true },
+      // Friend management moved into the split bill wizard (audit D5)
+      { source: "/member/friends", destination: "/split-bill", permanent: true },
     ];
   },
   // Enable Gzip/Brotli compression for CSS and JS — reduces 26KB CSS to ~6-8KB

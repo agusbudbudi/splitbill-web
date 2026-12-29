@@ -30,7 +30,7 @@ Masalah terbesar ada di wizard split bill. Dari 1.258 user yang mulai, cuma **10
 |---|---|---|---|---|
 | 1 | T1 | Event untuk interstitial ad | Tracking | [x] |
 | 2 | T2 | Pisahkan jenis error AI scan | Tracking | [x] |
-| 3 | I1 | Buka gate import AI scan untuk tamu | Improve | [ ] |
+| 3 | I1 | Buka gate import AI scan untuk tamu | Improve | [x] |
 | 4 | I2 | Default assign item di step 3 | Improve | [ ] |
 | 5 | D1 | Hapus payment standalone | Deprecate | [ ] |
 | 6 | D2 | Hapus halaman Wallet | Deprecate | [ ] |
@@ -145,7 +145,12 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
   3. Tetap tampilkan benefit daftar sebagai teks di bawah tombol, bukan sebagai blocker.
 - **Risiko**: biaya Gemini per tamu tetap dibatasi kuota scan tamu yang sudah ada. Signup dari gate ini mungkin turun, jadi ukur signup total, bukan signup dari gate saja.
 - **Metric sukses**: `bill_scan_imported` / `bill_scan_completed success` naik dari ~25% ke >60%. Step 3 reach naik. `user_signup` total tidak turun signifikan.
-- **Hasil**:
+- **Hasil** (diimplementasi 29 Des 2026, belum di-deploy):
+  - Tamu dapat tombol "Pakai N item ini" yang sama dengan user login. Gate diganti nudge satu baris "Mau tersimpan di riwayat? **Daftar gratis ›**" (`premium_feature_click` `ai_scan_import_nudge`). Simpan di step 3 tetap wajib login.
+  - `bill_scan_imported` membawa `auth_state` (`login` / `guest`) untuk memisahkan import tamu dan user login.
+  - Kalau server membalas 429 untuk tamu, kuota lokal ditandai habis (`markGuestQuotaExhausted`) dan barrier daftar yang sama langsung tampil, bukan error di atas tombol scan.
+  - Tombol "Lanjutkan dengan Google" di `AuthModal` jadi primary CTA (`GoogleLoginButton variant="primary"`). Halaman `/login` dan `/register` tetap outline.
+  - **Risiko yang diterima**: setiap 429 untuk tamu dianggap kuota hari itu habis. Frontend tidak bisa membedakan rate limit per tamu dari rate limit global. Batas hari tetap UTC (reset 07.00 WIB), sama seperti sebelumnya.
 
 ### I2. Default assign item di step 3
 

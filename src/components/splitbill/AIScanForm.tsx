@@ -9,6 +9,7 @@ import {
   Loader2,
   Check,
   AlertCircle,
+  ChevronRight,
 } from "lucide-react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { scanReceipt, classifyScanError, ReceiptScanResult, ReceiptItem } from "@/lib/AIService";
@@ -23,7 +24,7 @@ import { trackSplitBill, trackSubscription } from "@/lib/gtag";
 import { AuthModal } from "@/components/auth/AuthModal";
 
 import { AIScanBenefits } from "@/components/ui/AIScanBenefits";
-import { GUEST_LIMIT, getGuestScanQuota, incrementGuestScanCount } from "@/lib/utils/guestQuota";
+import { GUEST_LIMIT, getGuestScanQuota, incrementGuestScanCount, markGuestQuotaExhausted } from "@/lib/utils/guestQuota";
 import { formatToIDR, getDefaultActivityName } from "@/lib/utils";
 import { compressImageFile } from "@/lib/utils/imageCompress";
 import { ReceiptImagePicker } from "@/components/splitbill/ReceiptImagePicker";
@@ -192,6 +193,9 @@ export const AIScanForm = ({
   const importScanResult = (result: ReceiptScanResult, imgStr: string | null, payer: string) => {
     const scanId = newScanId();
     if (!result) return;
+    // Guests can import without logging in now, so a key left by the sign-up
+    // nudge must not re-import this same scan after a later login
+    localStorage.removeItem("pending_ai_scan_result");
     const payerFor = (amount: number) => (amount < 0 ? "merchant" : payer);
     if (imgStr) {
       addScannedReceiptImage(imgStr);
@@ -263,6 +267,9 @@ export const AIScanForm = ({
     trackSplitBill.aiImport(
       result.items?.length || 0,
       result.merchant_name || undefined,
+      // Read the store, not the render closure: an import right after an
+      // in-place login would otherwise still be reported as a guest
+      useAuthStore.getState().isAuthenticated ? "login" : "guest",
     );
   };
 
@@ -370,13 +377,17 @@ export const AIScanForm = ({
       setRetryCount(newRetryCount);
       const errorType = classifyScanError(err);
       if (errorType === "quota_limit") {
-        // Before scanReceipt kept the status, this branch never ran; now it
-        // does, so a logged-in user must not be told to sign up
-        setError(
-          isAuthenticated
-            ? "Kuota scan AI kamu hari ini udah habis. Lanjut ketik manual dulu ya, atau coba lagi besok! 🙏"
-            : "Yah, limit scan gratis abis! Guest cuma dapet 1x scan. Daftar dulu yuk biar bisa scan lagi! 🚀"
-        );
+        if (!isAuthenticated) {
+          // Guest: show the same sign-up barrier as a used-up local quota,
+          // instead of an error above a scan button that keeps failing
+          markGuestQuotaExhausted();
+          setGuestRemainingScans(0);
+          setError(null);
+        } else {
+          setError("Kuota scan AI kamu hari ini udah habis. Lanjut ketik manual dulu ya, atau coba lagi besok! 🙏");
+          // Pick up freeScanCount from the server so the VIP barrier shows if it applies
+          getCurrentUser().catch(() => {});
+        }
       } else {
         setError(
           "Waduh, AI Billy lagi sibuk nih. Coba lagi nanti, sambil ngopi, atau lanjut ketik manual aja ya! ☕"
@@ -657,36 +668,22 @@ export const AIScanForm = ({
                 ) : null}
               </div>
 
-              {/* Post-scan nudge for guest: value prop before import gate */}
-              {!isAuthenticated && (
-                <div className="rounded-sm bg-primary/5 px-4 py-3.5">
-                  <p className="text-sm font-bold text-primary mb-2.5">
-                    Daftar gratis untuk pakai & simpan hasil scan
-                  </p>
-                  <ul className="space-y-2">
-                    {[
-                      "Simpan & akses riwayat split bill kapan saja",
-                      "Kuota scan AI lebih banyak setiap hari",
-                      "100% gratis, tanpa kartu kredit",
-                    ].map((text) => (
-                      <li key={text} className="flex items-start gap-2 text-xs font-medium text-foreground/80">
-                        <CheckMiniIcon className="mt-px h-4 w-4" hue="green" />
-                        {text}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              {/* Everyone, guests included, can use the scan right away. The hard
+                  sign-up gate here lost most guests (GA4: 290 hit it, 161 imported). */}
+              <Button onClick={() => requestImport(scanResult, image)} className="w-full h-12 text-base font-bold">
+                <Check className="w-4 h-4 mr-1.5" />
+                Pakai {scanResult.items?.length || 0} item ini
+              </Button>
 
-              {/* Import button — hard-gated for guests */}
-              {isAuthenticated ? (
-                <Button onClick={() => requestImport(scanResult, image)} className="w-full h-12 text-base font-bold">
-                  <Check className="w-4 h-4 mr-1.5" />
-                  Pakai {scanResult.items?.length || 0} item ini
-                </Button>
-              ) : (
-                <>
-                  <Button
+              {/* Guests: optional sign-up nudge. Signing up still auto-imports via
+                  pending_ai_scan_result; saving in step 3 stays login-only. */}
+              {!isAuthenticated && (
+                // One short line that fits a 360px phone; the auth modal itself
+                // carries the "gratis, tanpa kartu kredit" detail
+                <p className="flex items-center justify-center gap-1.5 text-center text-xs font-medium text-muted-foreground">
+                  Mau tersimpan di riwayat?
+                  <button
+                    type="button"
                     onClick={() => {
                       // Save scanResult and image to localStorage so it survives the login redirect
                       if (scanResult) {
@@ -695,18 +692,15 @@ export const AIScanForm = ({
                           image: image
                         }));
                       }
-                      trackSubscription.premiumFeatureClick("ai_scan_import_gate");
+                      trackSubscription.premiumFeatureClick("ai_scan_import_nudge");
                       setShowImportAuthModal(true);
                     }}
-                    className="w-full h-12 text-base font-bold"
+                    className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap py-1 font-bold text-primary hover:underline"
                   >
-                    {/* Google mark on a white disc (brand logos need a light ground); still opens the auth sheet */}
-                    <span className="mr-2 flex h-6 w-6 items-center justify-center rounded-full bg-white">
-                      <GoogleIcon className="h-4 w-4" />
-                    </span>
-                    Daftar Gratis & Import Hasil Scan
-                  </Button>
-                </>
+                    Daftar gratis
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </p>
               )}
             </div>
           )}
@@ -762,12 +756,15 @@ export const AIScanForm = ({
         onClose={() => setShowImportAuthModal(false)}
         onSuccess={() => {
           setShowImportAuthModal(false);
+          // The isAuthenticated effect also imports from this key; drop it so
+          // the scan is imported once
+          localStorage.removeItem("pending_ai_scan_result");
           // After login, continue the import (asks who paid first)
           requestImport(scanResult, image);
         }}
         redirectPath={typeof window !== "undefined" ? window.location.pathname + window.location.search : "/split-bill?step=2"}
         title="Hampir Selesai! 🎉"
-        description="Daftar gratis atau login dulu untuk import hasil scan dan simpan split bill kamu."
+        description="Daftar gratis atau login, hasil scan langsung dipakai dan split bill kamu tersimpan di riwayat."
         iconSrc="/img/feature-splitbill-scan.png"
       />
     </div>

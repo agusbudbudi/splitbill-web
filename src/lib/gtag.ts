@@ -155,12 +155,14 @@ export const trackSplitBill = {
       });
     }
   },
-  aiImport: (itemCount?: number, merchantName?: string) => 
+  aiImport: (itemCount: number, merchantName: string | undefined, authState: "login" | "guest") =>
     trackEvent("bill_scan_imported", {
       flow_type: "wizard",
       item_count: itemCount,
       merchant_name: merchantName,
-      has_merchant: !!merchantName
+      has_merchant: !!merchantName,
+      // Guests can import since the sign-up gate was removed; split the two
+      auth_state: authState,
     }),
   selectImage: (source: "camera" | "gallery") => trackEvent("bill_image_selected", { flow_type: "wizard", image_source: source }),
   removeImage: () => trackEvent("bill_image_removed", { flow_type: "wizard" }),

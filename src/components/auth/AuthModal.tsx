@@ -85,6 +85,7 @@ export function AuthModal({
         {/* Auth buttons */}
         <div className="mt-5 w-full space-y-3">
           <GoogleLoginButton
+            variant="primary"
             callbackUrl={googleCallbackUrl}
             onSuccess={() => {
               if (onSuccess) onSuccess();

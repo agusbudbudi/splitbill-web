@@ -8,7 +8,7 @@ import { SESSION_COOKIE_NAME } from "@/lib/auth/tokens";
 // draftId association) where an unauthenticated visitor can start a split
 // bill and only needs to log in later to save it. Gating it here would break
 // that flow.
-const protectedRoutes = ["/wallet", "/history", "/split-later", "/member"];
+const protectedRoutes = ["/history", "/split-later", "/member"];
 
 // Public pages nested under an otherwise-protected prefix — carved out of
 // the gate below so anonymous visitors (and crawlers, for the SEO ones)
@@ -91,7 +91,8 @@ export async function middleware(request: NextRequest) {
 
   if (isProtected && session === "invalid") {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    // Keep the query too (e.g. /member/wallet?open=<id>) so deep links survive login
+    loginUrl.searchParams.set("redirect", pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 
@@ -113,7 +114,6 @@ export const config = {
      * Hanya jalankan middleware pada route yang membutuhkan pengecekan autentikasi
      * untuk mengurangi penggunaan Edge Requests di Vercel.
      */
-    "/wallet/:path*",
     "/history/:path*",
     "/split-later/:path*",
     "/member/:path*",

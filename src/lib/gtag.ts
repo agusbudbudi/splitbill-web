@@ -255,6 +255,9 @@ export const trackWallet = {
   selectPaymentMethod: (id: string, isSelected: boolean) => 
     trackEvent("payment_method_selected", { method_id: id, is_selected: isSelected }),
   copyAccount: (provider: string) => trackEvent("payment_method_account_copied", { provider }),
+  /** scope = provider name for one card, "all_methods" for the share-all button. */
+  shareAccount: (scope: string, count: number) => trackEvent("payment_method_shared", { scope, count }),
+  removeMethod: (type: string) => trackEvent("payment_method_removed", { method_type: type }),
   /** Closed the add sheet without saving. stage = how far the user got. */
   dropOff: (stage?: "pick_provider" | "form_empty" | "form_partial") =>
     trackEvent("payment_method_drop_off", stage ? { stage } : undefined),

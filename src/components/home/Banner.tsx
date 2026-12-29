@@ -109,7 +109,7 @@ export const Banner = () => {
       "/collect-money":
         "Collect Money — Kumpulkan Uang Iuran dari Teman Secara Online",
       "/invoice": "Invoice Online — Buat Tagihan Profesional Gratis",
-      "/wallet": "Wallet — Kelola Metode Pembayaran Kamu",
+      "/member/wallet": "Wallet: Kelola Metode Pembayaran Kamu",
       "/donate": "Donasi — Dukung Pengembangan SplitBill",
       "/review": "Review Split Bill — Berikan Penilaianmu",
     };

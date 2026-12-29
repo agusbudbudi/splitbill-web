@@ -72,7 +72,7 @@ export const HomepageFooter = () => {
                 </li>
                 <li>
                   <Link
-                    href="/wallet"
+                    href="/member/wallet"
                     className="text-sm font-medium hover:text-white transition-colors"
                   >
                     Dompet Saya

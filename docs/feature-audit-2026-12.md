@@ -11,12 +11,21 @@ Backlog implementasi berdasarkan data GA4. Dikerjakan satu per satu, centang ite
 
 | Branch | Isi | PR | Status |
 |---|---|---|---|
-| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 + I4 + I6 | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open (build webpack dicek sampai I2; I4 dan I6 baru typecheck) |
+| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 + I4 + I6, D1 + D2 (+ redesign `/member/wallet`) | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open (build webpack dicek sampai I2; I4, I6, D1, D2 baru typecheck) |
 | `feat/dicebear-jonna` | Di luar backlog: avatar DiceBear satu helper, style jonna | [#213](https://github.com/agusbudbudi/splitbill-web/pull/213) | Open, `next build --webpack` lolos |
 
 - `feat/analytics-audit-fase-1` sudah berisi commit Fase 0. Merge cukup lewat #212; branch `feat/analytics-audit-fase-0` tidak perlu di-PR terpisah.
 - **Wajib setelah #212 deploy**: cek GA4 Realtime. GA sekarang hanya dimuat kalau `VERCEL_ENV === "production"`; kalau Realtime kosong, env itu tidak ter-expose dan GA mati.
-- Item berikutnya yang bisa dikerjakan tanpa menunggu data: D1, D2. I3 menunggu ±2 minggu data setelah #212 deploy.
+- **Sebelum merge #212**: jalankan `next build --webpack` sekali lagi (route dihapus di D1 dan D2, redirect baru di `next.config`, matcher middleware berubah).
+- Semua item yang bisa dikerjakan tanpa menunggu data sudah selesai. I3 menunggu ±2 minggu data setelah #212 deploy. D3–D7 butuh keputusan produk.
+
+### Tindak lanjut di luar branch ini
+
+- **Backend (`splitbill-be`)**: hapus endpoint `/api/payment/create` dan `/api/payment/{id}` (sisa D1).
+- **Temuan code review di perubahan lokal yang belum di-commit** (bukan bagian audit):
+  - `src/app/subscription/payment/[orderId]/page.tsx`: tampilan QRIS dihapus tanpa fallback, jadi order Pakasir lama yang hanya punya `qrisData` (tanpa `paymentUrl`) tidak bisa dibayar. Tombol "Bayar Sekarang" juga tetap aktif setelah timer habis.
+  - `src/components/homepage/HomepageFooter.tsx`: badge pihak ketiga di-hotlink tanpa `rel="noreferrer"`.
+- **Data tes**: satu split bill tes tersimpan ke production saat menguji I6 (id `6b33cc6ab1c935062011836a`); hapus dari Riwayat kalau tidak dipakai.
 
 ---
 
@@ -43,8 +52,8 @@ Masalah terbesar ada di wizard split bill. Dari 1.258 user yang mulai, cuma **10
 | 2 | T2 | Pisahkan jenis error AI scan | Tracking | [x] |
 | 3 | I1 | Buka gate import AI scan untuk tamu | Improve | [x] |
 | 4 | I2 | Bulk split item kosong di step 2 | Improve | [x] |
-| 5 | D1 | Hapus payment standalone | Deprecate | [ ] |
-| 6 | D2 | Hapus halaman Wallet | Deprecate | [ ] |
+| 5 | D1 | Hapus payment standalone | Deprecate | [x] |
+| 6 | D2 | Hapus halaman `/wallet` (pindah ke `/member/wallet`) | Deprecate | [x] |
 | 7 | I3 | Ukur dan perbaiki drop step 3 → 4 (ad) | Improve | [ ] |
 | 8 | I4 | Fallback manual setelah scan gagal (state gagal di modal scan) | Improve | [x] |
 | 9 | T3 | `bill_input_method` cuma saat user ganti tab | Tracking | [x] |
@@ -262,7 +271,12 @@ Checklist umum untuk setiap fitur yang dihapus:
 - **Data**: `/create-payment` dan `/pay/*` **0 views** dalam 90 hari. Tidak ada entry point (sesuai catatan di CLAUDE.md).
 - **Kode**: `src/app/create-payment/`, `src/app/pay/[paymentId]/`, `src/components/payment/`
 - **Catatan**: cek dulu apakah `src/components/payment/` dipakai fitur lain sebelum dihapus. Endpoint `/api/payment/*` di backend bisa dihapus terpisah.
-- **Hasil**:
+- **Hasil** (30 Des 2026, branch `feat/analytics-audit-fase-1`):
+  - Dihapus: `src/app/create-payment/`, `src/app/pay/`, `src/components/payment/`. Tidak ada import dari luar ketiga folder itu, tidak ada link navigasi, tidak ada di sitemap/robots, tidak ada konstanta endpoint di frontend.
+  - `qrcode.react` tetap dipakai (`SocialSplitBillReceipt`), jadi dependency tidak dihapus.
+  - Redirect permanen di `next.config`: `/create-payment` → `/split-bill`, `/pay` dan `/pay/:paymentId` → `/`.
+  - `CLAUDE.md` (lokal, di-gitignore) sudah diupdate.
+  - **Belum**: hapus endpoint `/api/payment/create` dan `/api/payment/{id}` di repo `splitbill-be`.
 
 ### D2. Hapus halaman Wallet
 
@@ -270,7 +284,13 @@ Checklist umum untuk setiap fitur yang dihapus:
 - **Tetap dipertahankan**: tambah metode bayar di dalam wizard split bill (28 user berhasil menambah). `useWalletStore` kemungkinan masih dibutuhkan oleh wizard.
 - **Kode**: `src/app/wallet/`, `src/app/member/wallet/`, `src/components/wallet/`
 - **Redirect**: `/wallet` dan `/member/wallet` → `/member`
-- **Hasil**:
+- **Keputusan (30 Des 2026)**: hanya `/wallet` yang dihapus. `/member/wallet` dan `/member/wallet/[id]` **tetap**, nanti di-simplify dan di-polish.
+- **Hasil** (30 Des 2026, branch `feat/analytics-audit-fase-1`):
+  - Dihapus: `src/app/wallet/` (`page.tsx`, `WalletClientPage.tsx`). Komponennya (`PaymentMethodsTab`, `WalletSummaryHero`) tetap, dipakai `/member/wallet`.
+  - Redirect permanen `/wallet` → `/member/wallet` di `next.config` (link lama dan konten CMS landing yang masih menyimpan `/wallet` tetap jalan).
+  - Link diarahkan ke `/member/wallet`: `all-feature`, footer homepage ("Dompet Saya"), default landing CMS (`lib/landing/defaults.ts`), alt text `Banner`.
+  - `/wallet` dibuang dari `protectedRoutes` + matcher di `middleware.ts`, `robots.ts`, dan `NOINDEX_PATHS` (sudah tercakup `/member`).
+  - **Lanjutan: `/member/wallet` di-redesign** jadi kartu bertumpuk ala wallet app (`WalletStack`): kartu rasio kartu bank asli (ID-1), warna brand + efek glass + grain + watermark logo, lebar maks 400px. Tap kartu untuk nomor lengkap + Salin / Bagikan / Hapus (konfirmasi). Halaman detail `/member/wallet/[id]` (`WalletDetailPanel`) dihapus, redirect ke `/member/wallet?open=<id>`; kartu di Profil juga ke sana. Ikut dihapus: `PaymentMethodsTab`, `WalletSummaryHero`. Icon baru `sb-mini-copy`, `sb-mini-trash` (+ hue `rose`). Event baru `payment_method_shared`, `payment_method_removed`. Login redirect di middleware sekarang ikut membawa query string.
 
 ### D3. Deprecate Collect Money
 

@@ -113,6 +113,43 @@ export function ShareMiniIcon(props: MiniIconProps) {
   );
 }
 
+/** Copy: two stacked sheets, the front one with text rows (copy a number or text). */
+export function CopyMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-copy">
+      {(fill) => (
+        <>
+          {/* back sheet, faded */}
+          <rect x="3" y="2.5" width="13" height="15" rx="3" fill={fill} fillOpacity="0.55" />
+          {/* white gap so the front sheet reads as on top */}
+          <rect x="6.75" y="5.75" width="15" height="17" rx="4" fill={WHITE} />
+          <rect x="7.75" y="6.75" width="13" height="15" rx="3" fill={fill} />
+          <path d="M10.75 11.25 H17.75 M10.75 14.5 H17.75" stroke={WHITE} strokeWidth="1.6" />
+          <path d="M10.75 17.75 H14.5" stroke={WHITE} strokeOpacity="0.8" strokeWidth="1.6" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Trash: a bin with lid and handle, two white slats (delete). Use with hue "rose". */
+export function TrashMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-trash">
+      {(fill) => (
+        <>
+          <rect x="9.25" y="2.25" width="5.5" height="3.5" rx="1.4" fill={fill} />
+          <rect x="3.75" y="4.75" width="16.5" height="3" rx="1.5" fill={fill} />
+          <path d="M5.5 9.25 H18.5 L17.45 19.7 Q17.25 21.75 15.2 21.75 H8.8 Q6.75 21.75 6.55 19.7 Z" fill={fill} />
+          <path d="M10.1 12.5 V18.25 M13.9 12.5 V18.25" stroke={WHITE} strokeWidth="1.6" />
+          {/* small shine on the lid */}
+          <path d="M6 6.25 H8" stroke={WHITE} strokeOpacity="0.7" strokeWidth="1.1" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
 /** Cloud save: a cloud with an upload arrow (keep data in the account, not just this device). */
 export function CloudSaveMiniIcon(props: MiniIconProps) {
   return (

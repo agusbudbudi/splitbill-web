@@ -52,7 +52,7 @@ const withPWA = require("@ducanh2912/next-pwa").default({
 
 // Private (login-only) areas. robots.txt blocks crawling, but a robots block
 // doesn't drop an already-known URL from the index, so send noindex too.
-const NOINDEX_PATHS = ["/wallet", "/history", "/member", "/preview"];
+const NOINDEX_PATHS = ["/history", "/member", "/preview"];
 
 const nextConfig: NextConfig = {
   turbopack: {},
@@ -81,6 +81,14 @@ const nextConfig: NextConfig = {
         destination: `/blog/category/${next}`,
         permanent: true,
       })),
+      // Standalone QR payment pages were removed (0 views in 90 days, audit D1)
+      { source: "/create-payment", destination: "/split-bill", permanent: true },
+      { source: "/pay", destination: "/", permanent: true },
+      { source: "/pay/:paymentId", destination: "/", permanent: true },
+      // /wallet merged into the member area (audit D2)
+      { source: "/wallet", destination: "/member/wallet", permanent: true },
+      // Wallet detail page folded into the stacked cards on /member/wallet
+      { source: "/member/wallet/:id", destination: "/member/wallet?open=:id", permanent: true },
     ];
   },
   // Enable Gzip/Brotli compression for CSS and JS — reduces 26KB CSS to ~6-8KB

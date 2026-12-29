@@ -49,6 +49,8 @@ export const HUES = {
   gold: { from: "#FFF3A3", to: "#FFB300" },
   /** Neutral slate: the inactive state of icons that switch on/off (bottom nav). */
   slate: { from: "#D3DBE5", to: "#9AA8BA" },
+  /** Rose red: destructive actions only (delete). */
+  rose: { from: "#FDA4AF", to: "#E11D48" },
 } as const;
 
 export type HueName = keyof typeof HUES;

@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { useFriendStore, Friend } from "@/lib/stores/friendStore";
-import { ArrowLeft, Contact, Save, UserPlus, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useFriendStore } from "@/lib/stores/friendStore";
+import { Contact, Save, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { trackSocial } from "@/lib/gtag";
+import { getFriendAvatarUrl } from "@/lib/utils";
 import { isContactPickerSupported, pickContact } from "@/lib/utils/contactPicker";
 
 interface FriendFormProps {
@@ -17,15 +17,11 @@ interface FriendFormProps {
   editFriendId?: string | null;
 }
 
-export const FriendForm = ({
-  isOpen,
-  onClose,
-  editFriendId,
-}: FriendFormProps) => {
+/** Add or rename a saved friend. Name only: nothing reads a phone number any more. */
+export const FriendForm = ({ isOpen, onClose, editFriendId }: FriendFormProps) => {
   const { addFriend, updateFriend, friends } = useFriendStore();
 
   const [name, setName] = useState("");
-  const [whatsapp, setWhatsapp] = useState("");
   const [contactPickerSupported, setContactPickerSupported] = useState(false);
 
   useEffect(() => {
@@ -34,37 +30,53 @@ export const FriendForm = ({
 
   const handlePickContact = async () => {
     const contact = await pickContact();
-    if (!contact) return;
-    if (contact.name) setName(contact.name);
-    if (contact.tel) setWhatsapp(contact.tel);
+    if (contact?.name) setName(contact.name);
   };
 
+  // Prefill once per opening. Waits for the friend to exist (the persisted store
+  // may still be loading), and never overwrites what the user has typed since.
+  const prefilledFor = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (editFriendId && isOpen) {
-      const friend = friends.find((f) => f.id === editFriendId);
-      if (friend) {
-        setName(friend.name);
-        setWhatsapp(friend.whatsapp || "");
-      }
-    } else if (!editFriendId && isOpen) {
+    if (!isOpen) {
+      prefilledFor.current = undefined;
+      return;
+    }
+    const key = editFriendId ?? null;
+    if (prefilledFor.current === key) return;
+    if (!key) {
       setName("");
-      setWhatsapp("");
+      prefilledFor.current = key;
+      return;
+    }
+    const friend = friends.find((f) => f.id === key);
+    if (friend) {
+      setName(friend.name);
+      prefilledFor.current = key;
     }
   }, [editFriendId, isOpen, friends]);
 
   const handleSave = () => {
-    if (!name.trim()) {
+    const trimmed = name.trim();
+    if (!trimmed) {
       toast.error("Nama teman tidak boleh kosong");
+      return;
+    }
+    const duplicate = friends.some(
+      (f) => f.id !== editFriendId && f.name.trim().toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      toast.error(`${trimmed} sudah ada di teman tersimpan`);
       return;
     }
 
     if (editFriendId) {
-      updateFriend(editFriendId, { name, whatsapp });
-      toast.success("Data teman berhasil diupdate!");
+      updateFriend(editFriendId, { name: trimmed });
+      trackSocial.manage("edit_friend");
+      toast.success("Nama teman diperbarui");
     } else {
-      addFriend({ name, whatsapp });
+      addFriend({ name: trimmed });
       trackSocial.addFriend();
-      toast.success("Teman berhasil ditambahkan!");
+      toast.success("Teman ditambahkan");
     }
 
     onClose();
@@ -74,81 +86,71 @@ export const FriendForm = ({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={editFriendId ? "Edit Teman" : "Tambah Teman Baru"}
+      title={editFriendId ? "Edit teman" : "Tambah teman"}
       showBackButton={false}
       footer={
-        <Button
-          onClick={handleSave}
-          className="w-full h-12 text-base font-bold shadow-lg shadow-primary/20"
-        >
+        <Button onClick={handleSave} className="w-full h-12 text-base font-bold">
           {editFriendId ? (
             <>
-              <Save className="w-5 h-5 mr-2" /> Simpan Perubahan
+              <Save className="w-5 h-5 mr-2" /> Simpan
             </>
           ) : (
             <>
-              <UserPlus className="w-5 h-5 mr-2" /> Simpan Teman
+              <UserPlus className="w-5 h-5 mr-2" /> Simpan teman
             </>
           )}
         </Button>
       }
     >
-      <div className="space-y-4">
-        <div className="flex justify-center py-4">
-          <div className="w-24 h-24 rounded-full border-4 border-primary/10 overflow-hidden bg-primary/5 shadow-soft relative">
-            <img
-              src={`https://api.dicebear.com/9.x/personas/svg?backgroundColor=b6e3f4&scale=100&seed=${encodeURIComponent(name || "placeholder")}`}
-              alt="Preview"
-              className="w-full h-full object-cover"
-            />
-          </div>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSave();
+        }}
+      >
+        <div className="flex justify-center py-2">
+          <img
+            src={getFriendAvatarUrl(name.trim() || "placeholder", 128)}
+            alt=""
+            className="h-20 w-20 rounded-full border-4 border-primary/10 bg-white"
+          />
         </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
-            <label className="text-sm font-semibold text-foreground">
-              Nama Lengkap
+            <label htmlFor="friend-name" className="text-sm font-semibold text-foreground">
+              Nama
             </label>
             {contactPickerSupported && (
               <button
                 type="button"
                 onClick={handlePickContact}
-                className="flex items-center gap-1 text-xs font-semibold text-primary"
+                className="flex items-center gap-1 text-xs font-semibold text-primary cursor-pointer"
               >
                 <Contact className="w-3.5 h-3.5" />
-                Pilih dari Kontak
+                Pilih dari kontak
               </button>
             )}
           </div>
           <Input
-            placeholder="Ex: Budi Santoso"
+            id="friend-name"
+            placeholder="Contoh: Budi"
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoFocus
+            autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="done"
             className="bg-white h-12"
           />
+          {editFriendId && (
+            <p className="px-1 text-xs text-muted-foreground">
+              Cuma mengubah teman tersimpan. Nama di split bill yang lagi kamu isi tetap.
+            </p>
+          )}
         </div>
-
-        <div className="space-y-2">
-          <label className="text-sm font-semibold text-foreground px-1">
-            Nomor WhatsApp (Opsional)
-          </label>
-          <Input
-            type="tel"
-            placeholder="Ex: 08123456789"
-            value={whatsapp}
-            onChange={(e) => setWhatsapp(e.target.value)}
-            className="bg-white h-12"
-          />
-        </div>
-
-        <div className="p-4 bg-primary/5 rounded-sm border border-primary/10">
-          <p className="text-[11px] leading-relaxed text-slate-600">
-            💡 <b>Tips:</b> Dengan menyimpan daftar teman, kamu bisa lebih cepat memilih orang saat sedang bagi tagihan.
-          </p>
-        </div>
-      </div>
+      </form>
     </BottomSheet>
   );
 };
-

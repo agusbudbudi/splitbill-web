@@ -115,7 +115,7 @@ const features: FeatureGridItem[] = [
     title: "Wallet",
     description: "Simpan rekening bank dan e-wallet kamu biar gampang dibagi ke teman.",
     image: "/img/menu-wallet.png",
-    href: "/wallet",
+    href: "/member/wallet",
     ctaText: "Simpan Wallet",
     requiresLogin: true,
   },

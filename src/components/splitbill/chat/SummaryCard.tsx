@@ -298,6 +298,7 @@ export function SummaryCard() {
         isOpen={showAdModal}
         ad={currentAd}
         onClose={handleAdClose}
+        placement="chat_summary"
       />
     </Card>
   );

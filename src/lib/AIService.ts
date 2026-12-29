@@ -23,6 +23,29 @@ export interface ReceiptScanResult {
   [key: string]: any; // Allow for extra fields from API
 }
 
+/** Buckets a scanReceipt failure for analytics (bill_scan_completed error_type) */
+export const classifyScanError = (
+  err: unknown,
+): "quota_limit" | "ai_failed" | "network" | "unknown" => {
+  const e = err as { status?: number } | null;
+  if (!e) return "unknown";
+  if (e.status === 429) return "quota_limit";
+  if (typeof e.status === "number") return "ai_failed";
+
+  // Walk the cause chain (scanReceipt wraps errors and keeps the original as cause)
+  let current: unknown = err;
+  for (let depth = 0; current && depth < 4; depth++) {
+    // fetch() rejects with a TypeError when the request never reaches the server
+    if (current instanceof TypeError) return "network";
+    // A 5xx/timeout page that is not JSON makes response.json() throw before
+    // apiClient can attach the status, so the server answered but failed
+    if (current instanceof SyntaxError) return "ai_failed";
+    current = (current as { cause?: unknown }).cause;
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "network";
+  return "unknown";
+};
+
 export const scanReceipt = async (
   base64OrUrl: string,
 ): Promise<ReceiptScanResult> => {
@@ -43,7 +66,8 @@ export const scanReceipt = async (
       } catch (err) {
         console.error("Failed to convert image URL to base64:", err);
         throw new Error(
-          "Gagal memproses file struk dari link penyimpanan. Silakan coba unggah atau ambil foto ulang."
+          "Gagal memproses file struk dari link penyimpanan. Silakan coba unggah atau ambil foto ulang.",
+          { cause: err },
         );
       }
     }
@@ -150,6 +174,14 @@ export const scanReceipt = async (
     return rawTaxonomy as ReceiptScanResult;
   } catch (error: any) {
     console.error("AI Scan Error:", error);
-    throw new Error(error.message || "Terjadi kesalahan saat scanning.");
+    // Keep the HTTP status (e.g. 429 guest quota) and the original error so
+    // callers can tell a quota limit from an AI failure or a network drop
+    const wrapped = new Error(error.message || "Terjadi kesalahan saat scanning.") as Error & {
+      status?: number;
+      cause?: unknown;
+    };
+    wrapped.status = error?.status;
+    wrapped.cause = error;
+    throw wrapped;
   }
 };

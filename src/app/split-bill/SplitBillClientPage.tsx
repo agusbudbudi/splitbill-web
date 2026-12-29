@@ -24,7 +24,8 @@ import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSp
 import { ReceiptMismatchSpot } from "@/components/illustrations/spot/ReceiptMismatchSpot";
 import { AIScanFormSkeleton } from "@/components/splitbill/AIScanFormSkeleton";
 import { FriendsMiniIcon, ManualInputMiniIcon, ReceiptItemsMiniIcon, ScanAiMiniIcon, WalletMiniIcon } from "@/components/illustrations/icons/MiniIcons";
-import { INCOMPLETE_ROW_CLASS, isIncomplete } from "@/components/splitbill/IncompleteBadge";
+import { isIncomplete } from "@/components/splitbill/IncompleteBadge";
+import { NoticeBanner } from "@/components/ui/NoticeBanner";
 import { revealRow } from "@/lib/utils/revealRow";
 import { SplitBillShell } from "./SplitBillShell";
 import { SaveToShareBanner } from "@/components/splitbill/SaveToShareBanner";
@@ -282,9 +283,10 @@ const SplitBillContent = () => {
     if (step === 1) {
       trackSplitBill.start();
     }
-    if (step === 2) {
-      trackSplitBill.inputMethod(activeTab);
-    }
+    // bill_input_method is sent only when the user switches tabs (see the tab
+    // onChange). Firing it here for the default tab logged every visitor as "ai".
+    // The overall AI vs manual split comes from input_method on step 3's
+    // bill_step_completed instead.
     if (step === 3 && activityName) {
       trackSplitBill.autofillView(activityName);
     }
@@ -365,14 +367,17 @@ const SplitBillContent = () => {
   const isVip = user?.subscriptionStatus === "active";
   const { isPWABannerVisible } = useUIStore();
 
+  // Keyed on the ?tab= value, not the searchParams object: any history change
+  // (back button, the scan modal closing its history entry) makes a new object
+  // and used to flip the user's chosen tab back to "ai".
+  const tabParam = searchParams.get("tab");
   useEffect(() => {
-    const tabParam = searchParams.get("tab");
     if (tabParam === "ai" || tabParam === "manual") {
       setActiveTab(tabParam);
     } else {
       setActiveTab("ai");
     }
-  }, [searchParams]);
+  }, [tabParam]);
 
   const triggerConfetti = async () => {
     const { default: confetti } = await import("canvas-confetti");
@@ -787,7 +792,11 @@ const SplitBillContent = () => {
 
     const nextStepNum = step + 1;
     const stepNames = ["", "Teman", "Bill", "Detail", "Hasil"];
-    trackSplitBill.stepComplete(nextStepNum, stepNames[nextStepNum] || "");
+    trackSplitBill.stepComplete(
+      nextStepNum,
+      stepNames[nextStepNum] || "",
+      step === 2 ? activeTab : undefined,
+    );
     haptic("medium");
     router.replace(`/split-bill?step=${nextStepNum}`);
   };
@@ -959,29 +968,16 @@ const SplitBillContent = () => {
               <SectionCard className="overflow-hidden">
                 {/* Not enough friends yet: attached to the top of the input section */}
                 {people.length < 2 && (
-                  <button
-                    type="button"
+                  <NoticeBanner
+                    icon={<FriendsMiniIcon className="h-9 w-9" hue="amber" />}
+                    title="Tambahin teman dulu, ya"
+                    description={`Split bill butuh minimal 2 orang. Sekarang baru ${people.length}.`}
+                    actionLabel="Tambah"
+                    actionChevron
                     // Straight to step 1: prevStep could open the drop-off survey
                     onClick={() => router.replace("/split-bill?step=1")}
-                    className={cn(
-                      "flex w-full items-center gap-3 border-b border-amber-200 px-4 py-3.5 text-left cursor-pointer transition-colors hover:bg-amber-100 animate-in fade-in duration-300 focus-visible:outline-2 focus-visible:outline-amber-500 focus-visible:-outline-offset-2",
-                      INCOMPLETE_ROW_CLASS,
-                    )}
-                  >
-                    <FriendsMiniIcon className="h-9 w-9" hue="amber" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-bold text-amber-900">
-                        Tambahin teman dulu, ya
-                      </span>
-                      <span className="mt-0.5 block text-xs text-amber-800/80">
-                        Split bill butuh minimal 2 orang. Sekarang baru {people.length}.
-                      </span>
-                    </span>
-                    <span className="flex h-8 shrink-0 items-center gap-0.5 rounded-full bg-white px-3 text-xs font-bold text-amber-800">
-                      Tambah
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
+                    className="border-b border-amber-200 py-3.5"
+                  />
                 )}
 
                 {/* Quota card — attached directly below Scan AI tab */}
@@ -1010,11 +1006,13 @@ const SplitBillContent = () => {
                     activeId={activeTab}
                     onChange={(id) => {
                       const method = id as "ai" | "manual";
+                      if (method !== activeTab) {
+                        trackSplitBill.inputMethod(method, "tab");
+                      }
                       setActiveTab(method);
                       if (method === "ai") {
                         setIsAIBannerDismissed(true);
                       }
-                      trackSplitBill.inputMethod(method);
                     }}
                     className="mb-0"
                   />
@@ -1043,7 +1041,7 @@ const SplitBillContent = () => {
                         onLoginClick={() => setShowAIScanAuthModal(true)}
                         onSwitchToManual={() => {
                           setActiveTab("manual");
-                          trackSplitBill.inputMethod("manual");
+                          trackSplitBill.inputMethod("manual", "scan_form");
                         }}
                       />
                     )}
@@ -1307,10 +1305,10 @@ const SplitBillContent = () => {
                         <button
                           type="button"
                           onClick={openAddWallet}
-                          className="flex w-[26vw] max-w-[120px] shrink-0 flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-slate-300 bg-slate-50 text-sm font-semibold text-muted-foreground transition-colors hover:bg-slate-100 active:scale-95 cursor-pointer"
+                          className="flex w-[18vw] max-w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-sm border border-dashed border-slate-300 bg-slate-50 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-slate-100 active:scale-95 cursor-pointer"
                         >
-                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-primary">
-                            <Plus className="h-5 w-5" />
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-primary">
+                            <Plus className="h-4 w-4" />
                           </span>
                           Tambah
                         </button>
@@ -1875,6 +1873,7 @@ const SplitBillContent = () => {
         isOpen={showAdModal}
         ad={currentAd}
         onClose={handleAdClose}
+        placement="wizard_step3_to_4"
       />
 
       {/* SplitBill Chat Agent: no floating FAB in the wizard */}

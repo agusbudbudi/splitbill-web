@@ -206,7 +206,7 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
         title: "Wallet",
         description: "Kelola dana masuk dari teman, pantau saldo patungan squad, dan catat pengeluaran grup.",
         badge: "",
-        href: "/wallet",
+        href: "/member/wallet",
         ctaLabel: "Simpan Wallet",
         guideHref: "",
         requiresLogin: false,

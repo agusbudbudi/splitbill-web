@@ -7,9 +7,17 @@ export interface GuestTracker {
   lastScanDate: string;
 }
 
+/** Day key for the tracker. UTC on purpose: kept as it always was */
+const todayKey = () => new Date().toISOString().split("T")[0];
+
+const writeTracker = (tracker: GuestTracker) => {
+  localStorage.setItem(TRACKER_KEY, JSON.stringify(tracker));
+  window.dispatchEvent(new Event(GUEST_QUOTA_CHANGED_EVENT));
+};
+
 export const getGuestScanQuota = (): { allowed: boolean; remaining: number } => {
   if (typeof window === "undefined") return { allowed: true, remaining: GUEST_LIMIT };
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayKey();
   const dataStr = localStorage.getItem(TRACKER_KEY);
 
   if (!dataStr) return { allowed: true, remaining: GUEST_LIMIT };
@@ -30,7 +38,7 @@ export const getGuestScanQuota = (): { allowed: boolean; remaining: number } => 
 
 export const incrementGuestScanCount = () => {
   if (typeof window === "undefined") return;
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayKey();
   const dataStr = localStorage.getItem(TRACKER_KEY);
   let tracker: GuestTracker = { count: 1, lastScanDate: today };
 
@@ -44,6 +52,15 @@ export const incrementGuestScanCount = () => {
       // Ignore
     }
   }
-  localStorage.setItem(TRACKER_KEY, JSON.stringify(tracker));
-  window.dispatchEvent(new Event(GUEST_QUOTA_CHANGED_EVENT));
+  writeTracker(tracker);
+};
+
+/**
+ * The server said no (429) while the local tracker still showed scans left,
+ * e.g. a new browser or cleared storage on an already-limited network.
+ * Trust the server: use up today's local quota so the UI shows the barrier.
+ */
+export const markGuestQuotaExhausted = () => {
+  if (typeof window === "undefined") return;
+  writeTracker({ count: GUEST_LIMIT, lastScanDate: todayKey() });
 };

@@ -3,7 +3,10 @@
 import React, { useEffect, useState } from "react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { Card, CardContent } from "@/components/ui/Card";
-import { Trash2, Edit2, Check } from "lucide-react";
+import { Trash2, Edit2, Check, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
+import { trackSplitBill } from "@/lib/gtag";
+import { NoticeBanner } from "@/components/ui/NoticeBanner";
 import { haptic } from "@/lib/utils/haptics";
 import { formatToIDR, cn } from "@/lib/utils";
 import { EditExpenseBottomSheet } from "./EditExpenseBottomSheet";
@@ -18,7 +21,8 @@ import { INCOMPLETE_ROW_CLASS, IncompleteBadge, isIncomplete } from "./Incomplet
 const SHOW_QUICK_ASSIGN = false;
 
 export const ExpenseList = () => {
-  const { expenses, removeExpense, people, updateExpense } = useSplitBillStore();
+  const { expenses, removeExpense, people, updateExpense, fillEmptyExpenseWho } = useSplitBillStore();
+  const unsplitCount = expenses.filter((e) => e.who.length === 0).length;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const flat = useFlatSections();
@@ -70,6 +74,25 @@ export const ExpenseList = () => {
             {expenses.length} Item
           </span>
         </div>
+
+        {/* Scanned items arrive with nobody to split with. One tap fills only
+            those; items already set up keep their split and their payer. */}
+        {/* Needs 2+ people: with one, "split evenly" would pin every item to them */}
+        {unsplitCount > 0 && people.length >= 2 && (
+          <NoticeBanner
+            icon={<AlertTriangle className="h-4 w-4 text-amber-700" />}
+            title={`${unsplitCount} item belum di-split`}
+            actionLabel="Bagi rata ke semua"
+            onAction={() => {
+              haptic("medium");
+              trackSplitBill.bulkAssign(unsplitCount, people.length);
+              fillEmptyExpenseWho(people);
+              toast.success(`${unsplitCount} item dibagi rata ke semua`);
+            }}
+            fullBleedOnMobile={flat}
+            className="rounded-sm"
+          />
+        )}
 
         <div className={cn("space-y-3", flat && "max-sm:space-y-2")}>
           {expenses.map((expense) => (

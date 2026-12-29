@@ -11,6 +11,8 @@ interface InterstitialAdModalProps {
   isOpen: boolean;
   ad: AdCampaign | null;
   onClose: () => void;
+  /** Where the ad interrupts the flow; sent with every ad_* event */
+  placement: string;
 }
 
 // ─── Platform detection helpers ──────────────────────────────────────────────
@@ -59,17 +61,27 @@ export const InterstitialAdModal = ({
   isOpen,
   ad,
   onClose,
+  placement,
 }: InterstitialAdModalProps) => {
   const [timeLeft, setTimeLeft] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  useEffect(() => {
-    if (isOpen && ad) {
-      setTimeLeft(ad.durationSeconds);
+  // Reset the countdown during render when a new showing starts. Doing it in an
+  // effect left timeLeft at 0 for the first frame, which rendered the finished
+  // state (Lanjut / Skip ad) and let a fast tap close the ad at ~0 ms.
+  const openAd = isOpen ? ad : null;
+  const [prevOpenAd, setPrevOpenAd] = useState<AdCampaign | null>(null);
+  if (openAd !== prevOpenAd) {
+    setPrevOpenAd(openAd);
+    if (openAd) {
+      setTimeLeft(openAd.durationSeconds);
       setIsMuted(true);
     }
-  }, [isOpen, ad]);
+  }
+  // When this showing of the ad started, for watched_ms on ad_closed / ad_abandoned
+  const shownAtRef = useRef<number | null>(null);
+  const ctaClickedRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen || timeLeft <= 0) return;
@@ -104,17 +116,65 @@ export const InterstitialAdModal = ({
     };
   }, [isVisible]);
 
+  // ad_impression once per showing, plus ad_abandoned if the user hides the tab
+  // or leaves while the ad is still up (the drop we can't see from step events)
+  useEffect(() => {
+    if (!isVisible || !ad) return;
+    shownAtRef.current = Date.now();
+    ctaClickedRef.current = false;
+    const base = { adId: ad.id, sponsorName: ad.sponsorName, mediaType: ad.mediaType, placement };
+    trackAds.impression(base);
+
+    // A user who switches apps and comes back also sends ad_closed afterwards,
+    // so "abandoned without ad_closed" is the real drop. The CTA opens a new tab,
+    // which hides this one; that is not an abandon.
+    let abandonSent = false;
+    const handleLeave = (e: Event) => {
+      if (e.type === "visibilitychange" && document.visibilityState === "visible") {
+        // Back from the sponsor tab: a later leave counts as an abandon again
+        ctaClickedRef.current = false;
+        return;
+      }
+      if (abandonSent || ctaClickedRef.current) return;
+      abandonSent = true;
+      trackAds.abandoned({
+        ...base,
+        watchedMs: Date.now() - (shownAtRef.current ?? Date.now()),
+      });
+    };
+    document.addEventListener("visibilitychange", handleLeave);
+    window.addEventListener("pagehide", handleLeave);
+    return () => {
+      document.removeEventListener("visibilitychange", handleLeave);
+      window.removeEventListener("pagehide", handleLeave);
+    };
+  }, [isVisible, ad, placement]);
+
   if (!isOpen || !ad) return null;
+
+  const handleClose = (closeMethod: "skip_pill" | "continue_button") => {
+    trackAds.closed({
+      adId: ad.id,
+      sponsorName: ad.sponsorName,
+      mediaType: ad.mediaType,
+      placement,
+      watchedMs: Date.now() - (shownAtRef.current ?? Date.now()),
+      closeMethod,
+    });
+    onClose();
+  };
 
   const isFinished = timeLeft <= 0;
   const hasCta = Boolean(ad.ctaUrl && ad.ctaText);
 
   const handleCtaClick = (ctaPlacement: "button" | "icon") => {
+    ctaClickedRef.current = true;
     trackAds.ctaClick({
       adId: ad.id,
       sponsorName: ad.sponsorName,
       mediaType: ad.mediaType,
       ctaPlacement,
+      placement,
     });
   };
   const progressPercent = ((ad.durationSeconds - timeLeft) / ad.durationSeconds) * 100;
@@ -163,7 +223,7 @@ export const InterstitialAdModal = ({
                 </div>
               ) : (
                 <button
-                  onClick={onClose}
+                  onClick={() => handleClose("skip_pill")}
                   className="shrink-0 px-3.5 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold shadow-[0_4px_20px_rgba(0,0,0,0.08)] hover:bg-slate-50 active:scale-95 transition-all cursor-pointer pointer-events-auto"
                   aria-label="Tutup iklan"
                 >
@@ -298,7 +358,7 @@ export const InterstitialAdModal = ({
             {isFinished && (
               <div className="flex justify-center items-center">
                 <Button
-                  onClick={onClose}
+                  onClick={() => handleClose("continue_button")}
                   className="w-full h-11 rounded-sm bg-blue-600 hover:bg-blue-500 text-white text-sm font-black shadow-lg shadow-blue-600/20 hover:scale-101 active:scale-98 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   Lanjut

@@ -8,10 +8,12 @@ export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
  * @param eventParams Additional parameters for the event
  */
 export const trackEvent = (eventName: string, eventParams?: Record<string, any>) => {
-  if (typeof window !== "undefined" && window.gtag && GA_MEASUREMENT_ID) {
-    if (process.env.NODE_ENV === "development") {
-      console.log(`[GA Event]: ${eventName}`, eventParams);
-    }
+  if (typeof window === "undefined") return;
+  // Log in dev even though GA itself is not loaded there (see app/layout.tsx)
+  if (process.env.NODE_ENV === "development") {
+    console.log(`[GA Event]: ${eventName}`, eventParams);
+  }
+  if (window.gtag && GA_MEASUREMENT_ID) {
     window.gtag("event", eventName, eventParams);
   }
 };
@@ -101,43 +103,67 @@ export const trackAuth = {
 
 export const trackSubscription = {
   viewPlans: () => trackEvent("subscription_plans_viewed"),
-  initiateCheckout: (planId: string) => trackEvent("checkout_initiated", { plan_id: planId }),
+  /** Only fire from the subscription page itself, so the checkout funnel stays clean */
+  initiateCheckout: (planId: string) =>
+    trackEvent("checkout_initiated", { plan_id: planId, entry_point: "subscription_page" }),
+  /**
+   * Upgrade/sign-up prompts (quota barriers, import gate). These used to also
+   * fire checkout_initiated, which mixed them into the subscription funnel.
+   */
   premiumFeatureClick: (featureName: string) => trackEvent("premium_feature_click", { feature_name: featureName }),
 };
 
+export type AIScanErrorType = "quota_limit" | "ai_failed" | "network" | "unknown";
+
 export const trackSplitBill = {
   start: () => trackEvent("bill_funnel_start", { flow_type: "wizard" }),
-  stepComplete: (stepNumber: number, stepName: string) => 
-    trackEvent("bill_step_completed", { flow_type: "wizard", step_number: stepNumber, step_name: stepName }),
+  stepComplete: (
+    stepNumber: number,
+    stepName: string,
+    /** Tab active when leaving step 2: the real AI vs manual split of users who move on */
+    inputMethod?: "ai" | "manual",
+  ) =>
+    trackEvent("bill_step_completed", {
+      flow_type: "wizard",
+      step_number: stepNumber,
+      step_name: stepName,
+      // "method" is the registered "ai/manual" dimension, shared with bill_input_method
+      ...(inputMethod && { method: inputMethod }),
+    }),
   aiScan: (
     status: "start" | "success" | "error", 
     retryCount?: number, 
     source?: "camera" | "gallery",
     duration?: number,
-    itemCount?: number
+    itemCount?: number,
+    errorType?: AIScanErrorType
   ) => {
     if (status === "start") {
-      trackEvent("bill_scan_started", { 
-        flow_type: "wizard", 
-        image_source: source || "unknown" 
+      trackEvent("bill_scan_started", {
+        flow_type: "wizard",
+        image_source: source || "unknown"
       });
     } else {
-      trackEvent("bill_scan_completed", { 
+      trackEvent("bill_scan_completed", {
         flow_type: "wizard",
-        status, 
+        status,
         retry_count: retryCount || 0,
         image_source: source || "unknown",
         duration_ms: duration,
-        item_count: itemCount
+        item_count: itemCount,
+        // Separates the guest quota (429) from real AI failures
+        ...(status === "error" && { error_type: errorType || "unknown" }),
       });
     }
   },
-  aiImport: (itemCount?: number, merchantName?: string) => 
+  aiImport: (itemCount: number, merchantName: string | undefined, authState: "login" | "guest") =>
     trackEvent("bill_scan_imported", {
       flow_type: "wizard",
       item_count: itemCount,
       merchant_name: merchantName,
-      has_merchant: !!merchantName
+      has_merchant: !!merchantName,
+      // Guests can import since the sign-up gate was removed; split the two
+      auth_state: authState,
     }),
   selectImage: (source: "camera" | "gallery") => trackEvent("bill_image_selected", { flow_type: "wizard", image_source: source }),
   removeImage: () => trackEvent("bill_image_removed", { flow_type: "wizard" }),
@@ -150,7 +176,14 @@ export const trackSplitBill = {
       participant_count: params.num_participants
     }),
   autofillView: (name: string) => trackEvent("bill_autofill_view", { flow_type: "wizard", name }),
-  inputMethod: (method: "ai" | "manual") => trackEvent("bill_input_method", { flow_type: "wizard", method }),
+  /** Fire only on a user switch, never for the default tab on mount */
+  inputMethod: (
+    method: "ai" | "manual",
+    /** "tab" = user tapped the tab, "scan_form" = a manual link inside the AI scan form (quota barrier or failed scan; bill_scan_fallback_manual tells which) */
+    trigger: "tab" | "scan_form" = "tab",
+    // No "from": with two tabs it is always the other one. trigger goes in the
+    // registered entry_point dimension (GA4 custom dimensions are near the 50 cap).
+  ) => trackEvent("bill_input_method", { flow_type: "wizard", method, entry_point: trigger }),
   save: (params: { total_amount: number; num_participants: number; num_items: number; activity_name: string }) => 
     trackEvent("bill_created", { 
       flow_type: "wizard",
@@ -167,6 +200,16 @@ export const trackSplitBill = {
   validationError: (step: number, errorMessage: string) => 
     trackEvent("bill_validation_error", { flow_type: "wizard", step, error_message: errorMessage }),
   restart: () => trackEvent("bill_restart", { flow_type: "wizard" }),
+  /** "Isi manual aja" under a failed scan: the user gives up on AI for this receipt */
+  scanFallbackManual: (errorType: AIScanErrorType) =>
+    trackEvent("bill_scan_fallback_manual", { flow_type: "wizard", error_type: errorType }),
+  /** "Bagi rata ke semua" on the unsplit-items banner in step 2 */
+  bulkAssign: (itemCount: number, participantCount: number) =>
+    trackEvent("bill_bulk_assign", {
+      flow_type: "wizard",
+      item_count: itemCount,
+      participant_count: participantCount,
+    }),
   toggleDetails: (isOpen: boolean) =>
     trackEvent("bill_toggle_person_details", { flow_type: "wizard", is_open: isOpen }),
 };
@@ -190,6 +233,9 @@ export const trackPublic = {
 export const trackSocial = {
   addFriend: () => trackEvent("social_add_friend"),
   useSuggestion: (type: "friend" | "group") => trackEvent("social_use_suggestion", { type }),
+  /** Managing saved friends/circles from the wizard (the /member/friends page was removed). */
+  manage: (action: "open" | "edit_friend" | "delete_friend" | "create_group" | "edit_group" | "delete_group") =>
+    trackEvent("social_manage", { type: action }), // "type" = registered dimension
   tutorialComplete: () => trackEvent("tutorial_complete"),
 };
 
@@ -202,11 +248,25 @@ export const trackGeneral = {
 
 export const trackWallet = {
   addMethodInitiate: () => trackEvent("payment_method_add_started"),
-  addMethod: (type: string) => trackEvent("payment_method_added", { method_type: type }),
+  /** Step 1 of the add sheet: which provider was tapped and from where. */
+  selectProvider: (provider: string, type: string, source: "grid" | "other_list" | "custom") =>
+    trackEvent("payment_method_provider_selected", { provider, method_type: type, entry_point: source }),
+  addMethod: (type: string, provider?: string, prefilledName?: boolean) =>
+    trackEvent("payment_method_added", {
+      method_type: type,
+      ...(provider ? { provider } : {}),
+      ...(prefilledName !== undefined ? { prefilled: prefilledName } : {}),
+    }),
   selectPaymentMethod: (id: string, isSelected: boolean) => 
     trackEvent("payment_method_selected", { method_id: id, is_selected: isSelected }),
   copyAccount: (provider: string) => trackEvent("payment_method_account_copied", { provider }),
-  dropOff: () => trackEvent("payment_method_drop_off"),
+  /** scope = provider name for one card, "all_methods" for the share-all button. */
+  shareAccount: (scope: string, count: number) =>
+    trackEvent("payment_method_shared", { provider: scope, method_count: count }),
+  removeMethod: (type: string) => trackEvent("payment_method_removed", { method_type: type }),
+  /** Closed the add sheet without saving. stage = how far the user got. */
+  dropOff: (stage?: "pick_provider" | "form_empty" | "form_partial") =>
+    trackEvent("payment_method_drop_off", stage ? { step: stage } : undefined),
 };
 
 export const trackMarketing = {
@@ -214,18 +274,46 @@ export const trackMarketing = {
   setUsageIntensity: (totalBills: number) => setUserProperties({ total_bills_created: totalBills }),
 };
 
+type AdEventBase = {
+  adId: string;
+  sponsorName: string;
+  mediaType: "image" | "video";
+  /** Where the interstitial interrupts the flow, e.g. "wizard_step3_to_4" */
+  placement: string;
+};
+
+const adParams = (p: AdEventBase) => ({
+  ad_id: p.adId,
+  sponsor_name: p.sponsorName,
+  media_type: p.mediaType,
+  placement: p.placement,
+});
+
 export const trackAds = {
-  ctaClick: (params: {
-    adId: string;
-    sponsorName: string;
-    mediaType: "image" | "video";
-    /** "button" while the countdown runs, "icon" once Lanjut has replaced it */
-    ctaPlacement: "button" | "icon";
-  }) =>
+  /** Interstitial became visible */
+  impression: (params: AdEventBase) => trackEvent("ad_impression", adParams(params)),
+  /** User dismissed it through Skip ad / Lanjut and continued the flow */
+  closed: (params: AdEventBase & { watchedMs: number; closeMethod: "skip_pill" | "continue_button" }) =>
+    trackEvent("ad_closed", {
+      ...adParams(params),
+      watched_ms: params.watchedMs,
+      method: params.closeMethod, // registered "method" dimension; filter by event
+    }),
+  /** Tab hidden or page left while the ad was still on screen */
+  /** No countdown flag: compare watched_ms with the ad's countdown instead (dimension slots are scarce) */
+  abandoned: (params: AdEventBase & { watchedMs: number }) =>
+    trackEvent("ad_abandoned", {
+      ...adParams(params),
+      watched_ms: params.watchedMs,
+    }),
+  ctaClick: (
+    params: AdEventBase & {
+      /** "button" while the countdown runs, "icon" once Lanjut has replaced it */
+      ctaPlacement: "button" | "icon";
+    },
+  ) =>
     trackEvent("ad_cta_click", {
-      ad_id: params.adId,
-      sponsor_name: params.sponsorName,
-      media_type: params.mediaType,
+      ...adParams(params),
       cta_placement: params.ctaPlacement,
     }),
 };

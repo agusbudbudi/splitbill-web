@@ -1,5 +1,6 @@
 import { AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { WARNING_SURFACE_CLASS } from "@/components/ui/NoticeBanner";
 
 /** An item or extra cost still needs a payer and/or people to split with. */
 export const isIncomplete = (row: { who: string[]; paidBy: string }) =>
@@ -12,8 +13,7 @@ export const isIncomplete = (row: { who: string[]; paidBy: string }) =>
  * of its own; `relative` is included. The max-sm fill out-ranks a flat
  * SectionCard's mobile white background.
  */
-export const INCOMPLETE_ROW_CLASS =
-  "relative bg-amber-100/70 max-sm:bg-amber-100/70 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-amber-400 before:content-['']";
+export const INCOMPLETE_ROW_CLASS = `relative ${WARNING_SURFACE_CLASS}`;
 
 const missingLabel = ({ who, paidBy }: { who: string[]; paidBy: string }) => {
   if (!paidBy && who.length === 0) return "Pilih yang bayar & split";

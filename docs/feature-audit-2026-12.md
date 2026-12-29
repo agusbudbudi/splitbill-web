@@ -46,7 +46,7 @@ Masalah terbesar ada di wizard split bill. Dari 1.258 user yang mulai, cuma **10
 | 5 | D1 | Hapus payment standalone | Deprecate | [ ] |
 | 6 | D2 | Hapus halaman Wallet | Deprecate | [ ] |
 | 7 | I3 | Ukur dan perbaiki drop step 3 → 4 (ad) | Improve | [ ] |
-| 8 | I4 | Fallback manual setelah scan gagal | Improve | [ ] |
+| 8 | I4 | Fallback manual setelah scan gagal (state gagal di modal scan) | Improve | [x] |
 | 9 | T3 | `bill_input_method` cuma saat user ganti tab | Tracking | [x] |
 | 10 | T4 | Pisahkan sumber `checkout_initiated` | Tracking | [x] |
 | 11 | I5 | Investigasi subscription: 0 user sampai payment | Investigasi | [x] |
@@ -96,7 +96,7 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
 - **Solusi**: hapus pemanggilan saat mount. Kirim event hanya saat user klik tab, dengan param `from` dan `to`.
 - **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge):
   - Event saat mount dihapus. `bill_input_method` hanya terkirim saat tab benar-benar berganti.
-  - Param: `method` (tujuan), `from` (asal), `trigger`: `tab` (klik tab) atau `scan_barrier` (link "isi manual" di form AI scan).
+  - Param: `method` (tujuan), `from` (asal), `trigger`: `tab` (klik tab) atau `scan_form` (link "isi manual" di form AI scan, dari barrier kuota atau scan gagal).
   - Pembagian AI vs manual secara keseluruhan sekarang dari param `input_method` di `bill_step_completed` step 3 (tab yang aktif saat user lanjut dari step 2).
   - **Perhatian**: angka `bill_input_method` setelah deploy tidak bisa dibandingkan dengan baseline (baseline mencatat semua user yang buka step 2).
 
@@ -203,7 +203,14 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
   1. Di state error `ai_failed` / `network` / `unknown`, tampilkan tombol outline "Isi manual aja" yang memanggil `onSwitchToManual`, dan ubah label tombol utama jadi "Coba scan lagi". `quota_limit` tidak perlu, karena 429 sekarang langsung menampilkan barrier (I1) yang sudah punya link "Input manual aja".
   2. Track klik tombol itu dengan `bill_scan_fallback_manual` (`flow_type: "wizard"`, `error_type`).
 - **Metric sukses**: >50% user dengan `error_type=ai_failed` lanjut ke step 3.
-- **Hasil**: belum dikerjakan. Butuh data `error_type` dari T2 dulu untuk tahu seberapa sering scan benar-benar gagal (di luar kuota). Baseline 26% error ternyata mencampur kuota tamu habis.
+- **Hasil** (diimplementasi 29 Des 2026, PR #212, belum di-merge). Rencana berubah: kegagalan tidak ditampilkan di halaman, tapi di modal scanning yang sama (`ScanSessionModal`, pindahan dari `ui/LoadingModal`), supaya user tidak perlu mencari error di halaman. Modal baru tertutup kalau scan berhasil.
+  - State gagal + aksi: tidak terbaca (Ganti foto, Coba lagi), offline (Coba lagi), kuota tamu (Daftar Gratis & Lanjut Scan), kuota user non-VIP (Upgrade ke VIP), VIP kena 429 / `busy` (Coba lagi). Semua punya "Isi manual aja" dan tombol tutup.
+  - "Ganti foto" langsung scan ulang di modal; tercatat sebagai percobaan baru (`retry_count: 0`).
+  - Ilustrasi keluarga scan (bracket tebal ala sudut kartu): `ScanReceiptSpot` (polish), `ScanLockedSpot` (polish), baru `ScanUnreadableSpot` dan `ScanOfflineSpot`.
+  - Tracking: `bill_scan_fallback_manual` (`flow_type: "wizard"`, `error_type`); `bill_input_method` trigger `scan_form`.
+  - **Tombol back HP tidak menutup modal** (sengaja): versi dengan `history.pushState`/`back()` membatalkan navigasi ke `/subscription`, menimpa foto pengganti, dan memicu ulang semua effect `searchParams` di halaman.
+  - **Bug lama ikut diperbaiki**: tab Input Manual ter-reset ke Scan AI setiap navigasi history (`SplitBillClientPage`, effect sekarang dikunci ke nilai `?tab=`).
+  - Ukur setelah deploy: `bill_scan_fallback_manual` dibanding `bill_scan_completed status=error` per `error_type` (selain `quota_limit`).
 
 ### I5. Investigasi subscription: 0 user sampai payment
 

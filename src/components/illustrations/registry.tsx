@@ -40,6 +40,8 @@ import {
 import { EmptyReceiptSpot } from "./spot/EmptyReceiptSpot";
 import { ScanReceiptSpot } from "./spot/ScanReceiptSpot";
 import { ScanLockedSpot } from "./spot/ScanLockedSpot";
+import { ScanUnreadableSpot } from "./spot/ScanUnreadableSpot";
+import { ScanOfflineSpot } from "./spot/ScanOfflineSpot";
 import { ReceiptMismatchSpot } from "./spot/ReceiptMismatchSpot";
 import { RatingSpot } from "./spot/RatingSpot";
 import { BillNotFoundSpot } from "./spot/BillNotFoundSpot";
@@ -412,9 +414,9 @@ export const ICONS: IconEntry[] = [
     tier: "spot",
     component: "ScanReceiptSpot",
     importPath: "@/components/illustrations/spot/ScanReceiptSpot",
-    description: "Struk biru di dalam bracket scan ungu dengan garis scan amber: arahkan kamera ke struk. Solid gradient multi-warna (biru, ungu, amber).",
+    description: "Struk biru di dalam bracket scan ungu dengan garis scan amber, sedang memindai: baris di atas garis tegas, di bawahnya pudar, jejak cahaya putih di atas garis. Solid gradient multi-warna (biru, ungu, amber).",
     tags: ["scan", "kamera", "camera", "foto", "photo", "struk", "receipt", "upload", "ai"],
-    usedIn: ["Split bill step 2: area Scan AI", "Split later: upload struk (ReceiptImagePicker)"],
+    usedIn: ["Split bill step 2: area Scan AI", "Split later: upload struk (ReceiptImagePicker)", "ScanSessionModal: fallback saat scan tanpa foto"],
     addedOn: "2026-12-27",
     render: (c) => <ScanReceiptSpot className={c} />,
   },
@@ -424,11 +426,35 @@ export const ICONS: IconEntry[] = [
     tier: "spot",
     component: "ScanLockedSpot",
     importPath: "@/components/illustrations/spot/ScanLockedSpot",
-    description: "Struk biru di bracket scan ungu dengan badge gembok amber, tanpa garis scan: kuota scan habis, perlu daftar atau upgrade.",
+    description: "Struk biru (baris pudar) di bracket scan ungu dengan badge gembok amber, tanpa garis scan: kuota scan habis, perlu daftar atau upgrade.",
     tags: ["kuota", "quota", "habis", "limit", "terkunci", "locked", "gembok", "lock", "scan", "upgrade", "vip", "daftar"],
-    usedIn: ["Split bill step 2: Scan AI saat kuota tamu/gratis habis"],
+    usedIn: ["Split bill step 2: Scan AI saat kuota tamu/gratis habis", "ScanSessionModal: scan gagal karena kuota habis (tamu & user)"],
     addedOn: "2026-12-27",
     render: (c) => <ScanLockedSpot className={c} />,
+  },
+  {
+    id: "sb-spot-scan-unreadable",
+    name: "Scan tidak terbaca",
+    tier: "spot",
+    component: "ScanUnreadableSpot",
+    importPath: "@/components/illustrations/spot/ScanUnreadableSpot",
+    description: "Struk biru dengan baris bergelombang (kabur) di bracket scan ungu dan badge tanda tanya amber: AI gagal membaca struk, coba foto ulang.",
+    tags: ["gagal", "failed", "kabur", "blur", "tidak terbaca", "unreadable", "scan", "struk", "receipt", "error", "foto ulang", "retake"],
+    usedIn: ["ScanSessionModal: scan gagal (AI gagal / error tidak dikenal)"],
+    addedOn: "2026-12-29",
+    render: (c) => <ScanUnreadableSpot className={c} />,
+  },
+  {
+    id: "sb-spot-scan-offline",
+    name: "Scan offline",
+    tier: "spot",
+    component: "ScanOfflineSpot",
+    importPath: "@/components/illustrations/spot/ScanOfflineSpot",
+    description: "Struk biru (baris pudar) di bracket scan ungu dengan badge slate wifi dicoret: koneksi putus saat scan, cek internet lalu coba lagi.",
+    tags: ["offline", "koneksi", "connection", "internet", "wifi", "jaringan", "network", "putus", "scan", "struk", "retry", "coba lagi"],
+    usedIn: ["ScanSessionModal: scan gagal karena koneksi putus"],
+    addedOn: "2026-12-29",
+    render: (c) => <ScanOfflineSpot className={c} />,
   },
   {
     id: "sb-spot-receipt-mismatch",

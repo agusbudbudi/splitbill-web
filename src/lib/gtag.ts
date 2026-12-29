@@ -179,8 +179,8 @@ export const trackSplitBill = {
   inputMethod: (
     method: "ai" | "manual",
     from: "ai" | "manual",
-    /** "tab" = user tapped the tab, "scan_barrier" = manual link inside the AI scan form */
-    trigger: "tab" | "scan_barrier" = "tab",
+    /** "tab" = user tapped the tab, "scan_form" = a manual link inside the AI scan form (quota barrier or failed scan; bill_scan_fallback_manual tells which) */
+    trigger: "tab" | "scan_form" = "tab",
   ) => trackEvent("bill_input_method", { flow_type: "wizard", method, from, trigger }),
   save: (params: { total_amount: number; num_participants: number; num_items: number; activity_name: string }) => 
     trackEvent("bill_created", { 
@@ -198,6 +198,9 @@ export const trackSplitBill = {
   validationError: (step: number, errorMessage: string) => 
     trackEvent("bill_validation_error", { flow_type: "wizard", step, error_message: errorMessage }),
   restart: () => trackEvent("bill_restart", { flow_type: "wizard" }),
+  /** "Isi manual aja" under a failed scan: the user gives up on AI for this receipt */
+  scanFallbackManual: (errorType: AIScanErrorType) =>
+    trackEvent("bill_scan_fallback_manual", { flow_type: "wizard", error_type: errorType }),
   /** "Bagi rata ke semua" on the unsplit-items banner in step 2 */
   bulkAssign: (itemCount: number, participantCount: number) =>
     trackEvent("bill_bulk_assign", {

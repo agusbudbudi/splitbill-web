@@ -7,8 +7,9 @@ import { useHueGradients } from "./useHueGradients";
  * and no scan line, i.e. "scanning is locked for now".
  *
  * Solid-gradient style, multi-hue: blue receipt (the subject), violet scan
- * brackets, amber lock badge and sparkle. Content is white, no outline.
- * Shares its geometry with sb-spot-scan-receipt so the two read as a pair.
+ * brackets, amber lock badge. Content is white (faint: nothing is being read),
+ * no outline, no sparkle (not a celebratory moment).
+ * Shares its geometry with sb-spot-scan-receipt so the family reads as a set.
  */
 export function ScanLockedSpot({ className, title }: { className?: string; title?: string }) {
   const g = useHueGradients(["blue", "violet", "amber"] as const);
@@ -19,28 +20,28 @@ export function ScanLockedSpot({ className, title }: { className?: string; title
     <SpotIllustration className={className} title={title} iconId="sb-spot-scan-locked">
       {g.defs}
 
-      {/* One amber sparkle top-right */}
-      <path d="M94 30 Q95 35 100 36 Q95 37 94 42 Q93 37 88 36 Q93 35 94 30 Z" fill={g.fill("amber")} />
-
       {/* Receipt: solid blue gradient body */}
       <path d={paper} fill={g.fill("blue")} />
 
-      {/* Content in white: header, item rows */}
+      {/* Content in white: header crisp, rows faint (scanning is paused) */}
       <g stroke="#FFFFFF" strokeLinecap="round">
         <line x1="48" y1="39" x2="72" y2="39" strokeWidth="5" />
-        <line x1="43" y1="50" x2="60" y2="50" strokeWidth="4" strokeOpacity="0.75" />
-        <line x1="69" y1="50" x2="77" y2="50" strokeWidth="4" strokeOpacity="0.75" />
-        <line x1="43" y1="60" x2="56" y2="60" strokeWidth="4" strokeOpacity="0.75" />
-        <line x1="69" y1="60" x2="77" y2="60" strokeWidth="4" strokeOpacity="0.75" />
-        <line x1="43" y1="70" x2="58" y2="70" strokeWidth="4" strokeOpacity="0.75" />
+        <g strokeWidth="4" strokeOpacity="0.55">
+          <line x1="43" y1="50" x2="60" y2="50" />
+          <line x1="69" y1="50" x2="77" y2="50" />
+          <line x1="43" y1="60" x2="56" y2="60" />
+          <line x1="69" y1="60" x2="77" y2="60" />
+          <line x1="43" y1="70" x2="58" y2="70" />
+        </g>
       </g>
 
       {/* Scan frame: violet corner brackets (no scan line: scanning is paused) */}
-      <g stroke={g.fill("violet")} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 31 V25 Q18 18 25 18 H31" />
-        <path d="M89 18 H95 Q102 18 102 25 V31" />
-        <path d="M102 89 V95 Q102 102 95 102 H89" />
-        <path d="M31 102 H25 Q18 102 18 95 V89" />
+      <g stroke={g.fill("violet")} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round">
+        {/* Thick, card-like rounded corners (radius 13) */}
+        <path d="M18 38 V31 Q18 18 31 18 H38" />
+        <path d="M82 18 H89 Q102 18 102 31 V38" />
+        <path d="M102 82 V89 Q102 102 89 102 H82" />
+        <path d="M38 102 H31 Q18 102 18 89 V82" />
       </g>
 
       {/* Lock badge: white ring, amber face, white padlock */}

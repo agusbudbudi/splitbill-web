@@ -367,14 +367,17 @@ const SplitBillContent = () => {
   const isVip = user?.subscriptionStatus === "active";
   const { isPWABannerVisible } = useUIStore();
 
+  // Keyed on the ?tab= value, not the searchParams object: any history change
+  // (back button, the scan modal closing its history entry) makes a new object
+  // and used to flip the user's chosen tab back to "ai".
+  const tabParam = searchParams.get("tab");
   useEffect(() => {
-    const tabParam = searchParams.get("tab");
     if (tabParam === "ai" || tabParam === "manual") {
       setActiveTab(tabParam);
     } else {
       setActiveTab("ai");
     }
-  }, [searchParams]);
+  }, [tabParam]);
 
   const triggerConfetti = async () => {
     const { default: confetti } = await import("canvas-confetti");
@@ -1038,7 +1041,7 @@ const SplitBillContent = () => {
                         onLoginClick={() => setShowAIScanAuthModal(true)}
                         onSwitchToManual={() => {
                           setActiveTab("manual");
-                          trackSplitBill.inputMethod("manual", "ai", "scan_barrier");
+                          trackSplitBill.inputMethod("manual", "ai", "scan_form");
                         }}
                       />
                     )}

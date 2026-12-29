@@ -97,7 +97,6 @@ const TutorialOverlay = dynamic(() => import("@/components/onboarding/TutorialOv
 const AuthModal = dynamic(() => import("@/components/auth/AuthModal").then((m) => m.AuthModal), { ssr: false, loading: () => null });
 const DropOffSurveyBottomSheet = dynamic(() => import("@/components/splitbill/DropOffSurveyBottomSheet").then((m) => m.DropOffSurveyBottomSheet), { ssr: false, loading: () => null });
 const InterstitialAdModal = dynamic(() => import("@/components/ads/InterstitialAdModal").then((m) => m.InterstitialAdModal), { ssr: false, loading: () => null });
-const ChatAgentFAB = dynamic(() => import("@/components/splitbill/chat/ChatAgentFAB").then((m) => m.ChatAgentFAB), { ssr: false, loading: () => null });
 const ChatRoom = dynamic(() => import("@/components/splitbill/chat/ChatRoom").then((m) => m.ChatRoom), { ssr: false, loading: () => null });
 
 // Input-method tab icons (sb-mini-scan-ai / sb-mini-manual-input) with their hues.
@@ -1878,11 +1877,7 @@ const SplitBillContent = () => {
         onClose={handleAdClose}
       />
 
-      {/* SplitBill Chat Agent */}
-      {/* When step 2 shows the Agent Billy entry card inline, one entry point is enough. */}
-      {(!SHOW_AGENT_BILLY_ENTRY_CARD || step !== 2) && (
-        <ChatAgentFAB bottomClass={step === 2 && expenses.length > 0 ? "bottom-32" : "bottom-24"} />
-      )}
+      {/* SplitBill Chat Agent: no floating FAB in the wizard */}
       <ChatRoom />
     </div>
   );

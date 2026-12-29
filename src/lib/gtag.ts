@@ -243,11 +243,21 @@ export const trackGeneral = {
 
 export const trackWallet = {
   addMethodInitiate: () => trackEvent("payment_method_add_started"),
-  addMethod: (type: string) => trackEvent("payment_method_added", { method_type: type }),
+  /** Step 1 of the add sheet: which provider was tapped and from where. */
+  selectProvider: (provider: string, type: string, source: "grid" | "other_list" | "custom") =>
+    trackEvent("payment_method_provider_selected", { provider, method_type: type, source }),
+  addMethod: (type: string, provider?: string, prefilledName?: boolean) =>
+    trackEvent("payment_method_added", {
+      method_type: type,
+      ...(provider ? { provider } : {}),
+      ...(prefilledName !== undefined ? { prefilled_name: prefilledName } : {}),
+    }),
   selectPaymentMethod: (id: string, isSelected: boolean) => 
     trackEvent("payment_method_selected", { method_id: id, is_selected: isSelected }),
   copyAccount: (provider: string) => trackEvent("payment_method_account_copied", { provider }),
-  dropOff: () => trackEvent("payment_method_drop_off"),
+  /** Closed the add sheet without saving. stage = how far the user got. */
+  dropOff: (stage?: "pick_provider" | "form_empty" | "form_partial") =>
+    trackEvent("payment_method_drop_off", stage ? { stage } : undefined),
 };
 
 export const trackMarketing = {

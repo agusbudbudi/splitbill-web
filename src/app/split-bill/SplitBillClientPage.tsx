@@ -1305,10 +1305,10 @@ const SplitBillContent = () => {
                         <button
                           type="button"
                           onClick={openAddWallet}
-                          className="flex w-[26vw] max-w-[120px] shrink-0 flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-slate-300 bg-slate-50 text-sm font-semibold text-muted-foreground transition-colors hover:bg-slate-100 active:scale-95 cursor-pointer"
+                          className="flex w-[18vw] max-w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-sm border border-dashed border-slate-300 bg-slate-50 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-slate-100 active:scale-95 cursor-pointer"
                         >
-                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-primary">
-                            <Plus className="h-5 w-5" />
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-primary">
+                            <Plus className="h-4 w-4" />
                           </span>
                           Tambah
                         </button>

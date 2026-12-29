@@ -15,6 +15,8 @@ interface BottomSheetProps {
   /** Ignored when fullScreen is true. */
   maxHeight?: string;
   showBackButton?: boolean;
+  /** Header back arrow handler, for multi-step sheets. Defaults to onClose; overlay still calls onClose. */
+  onBack?: () => void;
   /** Optional custom control on the header's right side (e.g. a delete button), shown alongside the back button. */
   headerAction?: React.ReactNode;
   /** Optional content flush under the header, full modal width, outside the scrollable/padded area (e.g. a step progress bar). */
@@ -37,6 +39,7 @@ export const BottomSheet = ({
   footer,
   maxHeight = "90vh",
   showBackButton = true,
+  onBack,
   headerAction,
   subHeader,
   fullScreen = false,
@@ -120,7 +123,7 @@ export const BottomSheet = ({
                 <div className="flex items-center gap-2">
                   {showBackButton && (
                     <button
-                      onClick={onClose}
+                      onClick={onBack ?? onClose}
                       className="p-2 -ml-2 text-muted-foreground hover:text-foreground rounded-full hover:bg-muted/10 transition-colors cursor-pointer"
                     >
                       <ArrowLeft className="w-5 h-5" />

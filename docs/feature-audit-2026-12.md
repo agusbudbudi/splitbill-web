@@ -7,16 +7,16 @@ Backlog implementasi berdasarkan data GA4. Dikerjakan satu per satu, centang ite
 - **Catatan**: angka step funnel bertanda `~` adalah gabungan dua versi nama step (typo "Bil" sebelum 1 Nov, sudah di-fix di `d18566c`), jadi user bisa terhitung dobel.
 - **BigQuery**: GA4 sudah di-link ke project `split-bill-498520` (daily export, mulai 29 Des 2026). Untuk ukur ulang setelah implementasi, pakai dataset `analytics_526447429`.
 
-## Status implementasi (per 29 Des 2026)
+## Status implementasi (per 30 Des 2026)
 
 | Branch | Isi | PR | Status |
 |---|---|---|---|
-| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open, `next build --webpack` lolos |
+| `feat/analytics-audit-fase-1` | Fase 0 (T1–T5) + I1 + I2 + I4 + I6 | [#212](https://github.com/agusbudbudi/splitbill-web/pull/212) | Open (build webpack dicek sampai I2; I4 dan I6 baru typecheck) |
 | `feat/dicebear-jonna` | Di luar backlog: avatar DiceBear satu helper, style jonna | [#213](https://github.com/agusbudbudi/splitbill-web/pull/213) | Open, `next build --webpack` lolos |
 
 - `feat/analytics-audit-fase-1` sudah berisi commit Fase 0. Merge cukup lewat #212; branch `feat/analytics-audit-fase-0` tidak perlu di-PR terpisah.
 - **Wajib setelah #212 deploy**: cek GA4 Realtime. GA sekarang hanya dimuat kalau `VERCEL_ENV === "production"`; kalau Realtime kosong, env itu tidak ter-expose dan GA mati.
-- Item berikutnya yang bisa dikerjakan tanpa menunggu data: I6, D1, D2. I3 dan I4 menunggu ±2 minggu data setelah #212 deploy.
+- Item berikutnya yang bisa dikerjakan tanpa menunggu data: D1, D2. I3 menunggu ±2 minggu data setelah #212 deploy.
 
 ---
 
@@ -50,7 +50,7 @@ Masalah terbesar ada di wizard split bill. Dari 1.258 user yang mulai, cuma **10
 | 9 | T3 | `bill_input_method` cuma saat user ganti tab | Tracking | [x] |
 | 10 | T4 | Pisahkan sumber `checkout_initiated` | Tracking | [x] |
 | 11 | I5 | Investigasi subscription: 0 user sampai payment | Investigasi | [x] |
-| 12 | I6 | Kurangi drop-off form tambah metode bayar | Improve | [ ] |
+| 12 | I6 | Kurangi drop-off form tambah metode bayar | Improve | [x] |
 | 13 | D3 | Deprecate Collect Money | Deprecate | [ ] |
 | 14 | D4 | Deprecate atau freeze Shared Goals | Deprecate | [ ] |
 | 15 | D5 | Hapus halaman kelola teman | Deprecate | [ ] |
@@ -229,12 +229,20 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
 - **Temuan kode (29 Des)**:
   - Form sudah ringkas: grid pilihan bank/e-wallet (`ProviderPickerGrid`), lalu 2 field (nama pemilik + nomor), plus nama bank kalau "BankTransfer".
   - `payment_method_drop_off` terkirim setiap sheet ditutup tanpa simpan, tanpa info sampai mana user mengisi.
-  - Isian **hilang** kalau sheet ditutup: `resetForm` hanya dipanggil saat simpan, tapi state ikut di-reset karena komponen remount (perlu dicek saat implementasi).
+  - ~~Isian hilang kalau sheet ditutup~~: **salah**. State ada di `AddPaymentMethodBottomSheet` yang tetap mounted; `BottomSheet` hanya unmount children-nya, jadi isian sudah bertahan sampai disimpan.
+  - Masalah sebenarnya: di sheet full-screen, field baru muncul di bawah grid ±15 logo, jadi di HP sering di luar layar. Tidak ada prefill dan validasi inline.
 - **Solusi** (rencana):
   1. Param `stage` di `payment_method_drop_off`: `no_provider` / `provider_only` / `partial`.
   2. Isian dipertahankan sampai berhasil disimpan.
   3. Nama pemilik terisi otomatis dari nama akun kalau user login (tetap bisa diedit).
-- **Hasil**: belum dikerjakan.
+- **Hasil** (diimplementasi 30 Des 2026, PR #212, belum di-merge):
+  - Sheet 2 langkah. (1) Grid: 9 bank populer (BCA, BRI, Mandiri, BNI, BSI, SeaBank, Jago, blu BCA, CIMB Niaga) + "Bank lain" (list bisa dicari: Permata, BTN, Danamon, OCBC, Bank Neo, Superbank, Allo Bank, Bank Mega, Maybank, BCA Syariah, Krom, Jenius, plus ketik bebas "Pakai …") + 6 e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja, AstraPay baru). Sekali tap langsung ke form. (2) Form: kartu provider + "Ganti", field, preview "Begini teman kamu lihat", tombol simpan sticky. Panah back header mundur satu langkah; overlay tetap menutup (`BottomSheet` dapat prop `onBack`).
+  - Kursor langsung ke field kosong pertama; nama pemilik terisi otomatis (dompet terakhir, lalu nama akun).
+  - Validasi inline: rekening 8–18 digit; HP diawali 08/62, 10–13 digit, `62…` disimpan jadi `0…`. Nomor tampil per 4 digit, disimpan tanpa spasi; caret tidak loncat saat edit di tengah.
+  - Jenius pindah dari e-wallet ke bank. `getProviderLogoInfo` cari di dua map + alias (case-insensitive), jadi data lama dan bank yang diketik manual tetap dapat logo; bank yang diketik manual disimpan dengan nama kanonik (`bca` → `BCA`).
+  - Kartu pilih dompet (step 3 split bill, Collect Money) pakai komponen yang sama dengan preview (`WalletIdentity`): logo, nomor lengkap, a.n. Logo tanpa nama (logo kotak / bank ketik manual) ikut menampilkan nama provider.
+  - Tracking: `payment_method_drop_off` + `stage` (`pick_provider` / `form_empty` / `form_partial`, titik terjauh); baru `payment_method_provider_selected` (`provider`, `method_type`, `source`: `grid` / `other_list` / `custom`); `payment_method_added` + `provider`, `prefilled_name`.
+  - Ukur setelah deploy: rasio `payment_method_added` / `payment_method_add_started` (sebelumnya 56%), dan sebaran `stage` di drop-off.
 
 ---
 

@@ -673,11 +673,11 @@ export const CollectionDashboard = ({
                   Pilih dompet kamu biar temen gampang bayarnya.
                 </p>
 
-                <div className="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-1 px-1">
+                <div className="flex items-stretch gap-3 overflow-x-auto pb-2 scrollbar-hide -mx-1 px-1">
                   {/* Add New Button at the beginning */}
                   <Card
                     onClick={() => setIsAddWalletOpen(true)}
-                    className="relative h-[30vw] sm:h-[157px] shrink-0 aspect-square rounded-md border border-dashed border-primary/20 flex flex-col items-center justify-center gap-1.5 text-primary/40 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all active:scale-95 cursor-pointer bg-white shadow-none"
+                    className="relative w-[18vw] max-w-[88px] py-2 shrink-0 rounded-md border border-dashed border-primary/20 flex flex-col items-center justify-center gap-1.5 text-primary/40 hover:text-primary hover:border-primary/40 hover:bg-primary/5 transition-all active:scale-95 cursor-pointer bg-white shadow-none"
                   >
                     <Plus className="w-5 h-5" />
                     <span className="text-[11px] font-bold">Tambah</span>
@@ -693,7 +693,7 @@ export const CollectionDashboard = ({
                       />
                     ))
                   ) : (
-                    <div className="flex-1 min-w-[200px] h-[30vw] sm:h-[157px] flex flex-col items-center justify-center py-4 px-6 rounded-md bg-muted/5 border border-dashed border-muted-foreground/10 text-center">
+                    <div className="flex-1 min-w-[200px] min-h-[64px] flex flex-col items-center justify-center py-4 px-6 rounded-md bg-muted/5 border border-dashed border-muted-foreground/10 text-center">
                       <p className="text-[10px] text-muted-foreground leading-tight">
                         Belum ada dompet tersimpan. <br />
                         <span

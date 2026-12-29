@@ -15,8 +15,21 @@ import ovoNewAlt from "idn-finlogos/icons/ovo-new-alt";
 import dana from "idn-finlogos/icons/dana";
 import shopeePay from "idn-finlogos/icons/shopee-pay";
 import linkaja from "idn-finlogos/icons/linkaja";
+import astraPay from "idn-finlogos/icons/astra-pay";
 import jenius from "idn-finlogos/icons/jenius";
 import qris from "idn-finlogos/icons/qris";
+import jago from "idn-finlogos/icons/jago";
+import bluBca from "idn-finlogos/icons/blu-bca";
+import cimbNiaga from "idn-finlogos/icons/cimb-niaga";
+import danamon from "idn-finlogos/icons/danamon";
+import ocbcNisp from "idn-finlogos/icons/ocbc-nisp";
+import neobank from "idn-finlogos/icons/neobank";
+import superbank from "idn-finlogos/icons/superbank";
+import allo from "idn-finlogos/icons/allo";
+import mega from "idn-finlogos/icons/mega";
+import maybank from "idn-finlogos/icons/maybank";
+import bcaSyariah from "idn-finlogos/icons/bca-syariah";
+import krom from "idn-finlogos/icons/krom";
 import { cn } from "@/lib/utils";
 
 // Per-icon imports for every slug in providerLogos.ts (+ QRIS). The package's
@@ -37,7 +50,20 @@ const KNOWN_LOGOS: Record<string, string> = {
   dana,
   "shopee-pay": shopeePay,
   linkaja,
+  "astra-pay": astraPay,
   jenius,
+  jago,
+  "blu-bca": bluBca,
+  "cimb-niaga": cimbNiaga,
+  danamon,
+  "ocbc-nisp": ocbcNisp,
+  neobank,
+  superbank,
+  allo,
+  mega,
+  maybank,
+  "bca-syariah": bcaSyariah,
+  krom,
   qris,
 };
 

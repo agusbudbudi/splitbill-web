@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
 import { trackWallet } from "@/lib/gtag";
 import { OtherBankList, ProviderLogo, ProviderPickerGrid } from "./ProviderPickerGrid";
 import { BANK_LOGOS, getProviderLogoInfo, resolveBankKey } from "@/lib/providerLogos";
-import { WalletIdentity, groupDigits } from "./WalletIdentity";
+import { PaymentMethodRow } from "./PaymentMethodsSection";
+import { groupDigits } from "./WalletIdentity";
 
 interface AddPaymentMethodBottomSheetProps {
   isOpen: boolean;
@@ -77,6 +78,8 @@ export const AddPaymentMethodBottomSheet = ({
 
   const isCustomBank = provider === "BankTransfer";
   const isBank = isCustomBank || provider in BANK_LOGOS;
+  // A known bank typed by hand is saved under its canonical key ("bca" -> "BCA")
+  const finalProviderName = isCustomBank ? resolveBankKey(bankName) ?? bankName.trim() : provider;
   const providerLabel = isCustomBank ? bankName.trim() || "Bank lain" : provider;
 
   // Land the cursor on the first empty field after the step transition
@@ -145,8 +148,6 @@ export const AddPaymentMethodBottomSheet = ({
     }
 
     const type = isBank ? "bank" : "ewallet";
-    // A known bank typed by hand is saved under its canonical key ("bca" -> "BCA")
-    const finalProviderName = isCustomBank ? resolveBankKey(bankName) ?? bankName.trim() : provider;
     const id = addPaymentMethod({
       type,
       providerName: finalProviderName,
@@ -306,19 +307,23 @@ export const AddPaymentMethodBottomSheet = ({
               />
             </Field>
 
-            {/* Preview: what friends see on the bill */}
+            {/* Preview: the same row friends see on the bill */}
             <div className="space-y-2">
               <p className="px-1 text-xs font-semibold text-muted-foreground">
                 Begini teman kamu lihat
               </p>
-              <div className="rounded-sm border border-slate-200 bg-white p-3.5">
-                <WalletIdentity
-                  providerName={isCustomBank ? bankName : provider}
-                  type={isBank ? "bank" : "ewallet"}
-                  number={details}
-                  accountName={name}
+              <ul>
+                <PaymentMethodRow
+                  preview
+                  method={{
+                    type: isBank ? "bank" : "ewallet",
+                    providerName: finalProviderName,
+                    accountName: name.trim(),
+                    accountNumber: isBank ? details : undefined,
+                    phoneNumber: isBank ? undefined : normalizePhone(details),
+                  }}
                 />
-              </div>
+              </ul>
               <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                 Cuma nomor tujuan transfer, bukan PIN atau password.

@@ -36,7 +36,8 @@ import { cn } from "@/lib/utils";
 // <Logo> from "idn-finlogos/react" statically bundles all ~2,300 logos
 // (~9 MB of JS) into any page that shows a single one, which pushed LCP on
 // / and /split-bill past 30s. Add new providers here as well.
-const KNOWN_LOGOS: Record<string, string> = {
+/** SVG markup by slug. */
+export const KNOWN_LOGOS: Record<string, string> = {
   bca,
   mandiri,
   bni,

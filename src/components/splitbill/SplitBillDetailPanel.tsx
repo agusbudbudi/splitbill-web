@@ -16,14 +16,8 @@ import { SplitBillAgainBanner } from "@/components/splitbill/SplitBillAgainBanne
 import { BillSummarySkeleton } from "@/components/splitbill/BillSummarySkeleton";
 import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
 import { cn } from "@/lib/utils";
-import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider, SectionCard } from "@/components/ui/SectionCard";
+import { FLAT_GAP, FlatSectionsProvider, MEMBER_PANEL_BLEED, SectionCard } from "@/components/ui/SectionCard";
 
-/**
- * Mobile: the panel sits inside the member layout's px-4/py-4 container; this
- * bleeds a gray backdrop to the screen edges so the flat sections read as
- * native full-width blocks (same look as /history/split-bill/[id]).
- */
-const MOBILE_BLEED = cn("max-sm:w-auto max-sm:-mx-4 max-sm:-my-4 max-sm:px-4 max-sm:py-3 max-sm:min-h-[calc(100dvh-var(--member-header-h)-var(--member-banner-h))]", FLAT_BACKDROP);
 import { useBillCalculations } from "@/hooks/useBillCalculations";
 import confetti from "canvas-confetti";
 
@@ -126,7 +120,7 @@ function SplitBillDetailContent() {
   if (isLoading) {
     return (
       // Skeleton shaped like the summary that's about to land
-      <div className={cn("w-full max-w-[600px] mx-auto pt-3", MOBILE_BLEED)}>
+      <div className={cn("w-full max-w-[600px] mx-auto pt-3", MEMBER_PANEL_BLEED)}>
         <p className="sr-only" role="status">Memuat detail split bill</p>
         <FlatSectionsProvider>
           <BillSummarySkeleton />
@@ -211,7 +205,7 @@ function SplitBillDetailView({
   };
 
   return (
-    <div className={cn("w-full max-w-[600px] mx-auto space-y-4 max-sm:space-y-3", MOBILE_BLEED)}>
+    <div className={cn("w-full max-w-[600px] mx-auto space-y-4 max-sm:space-y-3", MEMBER_PANEL_BLEED)}>
       <button
         onClick={() =>
           canGoBackInApp()

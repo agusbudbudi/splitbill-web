@@ -90,10 +90,14 @@ export const useWalletStore = create<WalletState>()(
               );
               return { savedBills: [...localTempBills, ...mappedBills] };
             });
+          } else {
+            set({ error: "Gagal memuat split bill" });
           }
         } catch (err: any) {
           console.error("Failed to fetch bills from backend:", err);
-          // Don't set error here to allow fallback to local storage
+          // savedBills stays as is, so locally stored bills remain the fallback;
+          // screens show the error only when there is nothing to list
+          set({ error: "Gagal memuat split bill" });
         } finally {
           set({ isLoading: false });
         }

@@ -1,18 +1,31 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import { OngoingSplitBillCard } from "@/components/home/OngoingSplitBillCard";
 import { AIScanEncourageBanner } from "@/components/home/AIScanEncourageBanner";
 import { PromoBanner } from "@/components/ui/PromoBanner";
-import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
+import { Button } from "@/components/ui/Button";
+import {
+  FLAT_GAP,
+  FlatSectionsProvider,
+  MEMBER_PANEL_BLEED,
+  SectionCard,
+} from "@/components/ui/SectionCard";
+import { SectionHeader } from "@/components/ui/SectionHeader";
+import { SectionMessage } from "@/components/ui/SectionMessage";
+import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
+import { SplitBillListCard, SplitBillRowSkeleton } from "@/components/splitbill/SplitBillListCard";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { useWalletStore } from "@/store/useWalletStore";
-import { SplitBillListCard } from "@/components/splitbill/SplitBillListCard";
+import { cn } from "@/lib/utils";
 
 export function SplitBillPanel() {
+  // Bills are fetched by MemberSidebarNav, which the member layout always mounts
   const savedBills = useWalletStore((state) => state.savedBills);
+  const isLoading = useWalletStore((state) => state.isLoading);
+  const loadError = useWalletStore((state) => state.error);
+  const fetchBills = useWalletStore((state) => state.fetchBills);
   const expenses = useSplitBillStore((state) => state.expenses);
   const activityName = useSplitBillStore((state) => state.activityName);
   const people = useSplitBillStore((state) => state.people);
@@ -26,61 +39,81 @@ export function SplitBillPanel() {
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     .slice(0, 3);
 
-  return (
-    <div className="space-y-6">
-      {/* Section 1: Scan / Ongoing tagihan */}
-      <div className="space-y-4">
-        {hasActiveBill ? (
-          <div className="space-y-4">
-            <div className="px-1 space-y-1">
-              <h2 className="text-xl font-extrabold text-foreground tracking-tight">
-                Tagihan On-Going 🔥
-              </h2>
-              <p className="text-sm text-muted-foreground font-medium">
-                Lanjutin split bill kemarin biar sirkel tetep aman no-drama.
-              </p>
-            </div>
-            <OngoingSplitBillCard />
-          </div>
-        ) : (
-          <AIScanEncourageBanner />
-        )}
-      </div>
-
-      {/* Section 2: 3 latest activity cards */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-sm font-bold text-foreground">
-            Split Bill Terbaru
-          </h2>
-          {latestBills.length > 0 && (
-            <Link
-              href="/member/history"
-              className="text-xs font-bold text-primary hover:underline flex items-center gap-0.5"
-            >
-              Lihat Lainnya
-              <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          )}
+  const renderBills = () => {
+    if (latestBills.length > 0) {
+      return (
+        <div className="divide-y divide-slate-100">
+          {latestBills.map((bill) => (
+            <SplitBillListCard key={bill.id} bill={bill} variant="row" />
+          ))}
         </div>
+      );
+    }
 
-        {latestBills.length > 0 ? (
-          <div className="space-y-3">
-            {latestBills.map((bill) => (
-              <SplitBillListCard key={bill.id} bill={bill} />
-            ))}
+    if (isLoading) {
+      return (
+        <div className="divide-y divide-slate-100" aria-busy="true" aria-label="Memuat split bill terbaru">
+          {[0, 1, 2].map((i) => (
+            <SplitBillRowSkeleton key={i} />
+          ))}
+        </div>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <SectionMessage
+          illustration={<BillNotFoundSpot className="h-24 w-24" />}
+          title="Gagal memuat split bill"
+          description="Cek koneksi internet kamu, lalu coba lagi."
+          action={
+            <Button
+              variant="outline"
+              onClick={() => fetchBills()}
+              className="border-slate-200 text-primary shadow-none"
+            >
+              Coba lagi
+            </Button>
+          }
+        />
+      );
+    }
+
+    return (
+      <SectionMessage
+        illustration={<EmptyReceiptSpot className="h-24 w-24" />}
+        title="Belum ada split bill"
+        description="Split bill yang kamu simpan bakal muncul di sini."
+      />
+    );
+  };
+
+  return (
+    <div className={cn(MEMBER_PANEL_BLEED, "max-sm:pt-0")}>
+      <h1 className="sr-only">Split bill</h1>
+      <FlatSectionsProvider>
+        <div className={cn("space-y-4", FLAT_GAP)}>
+          {/* The draft in progress, or a way to start one */}
+          {hasActiveBill ? <OngoingSplitBillCard /> : <AIScanEncourageBanner />}
+
+          <SectionCard className="overflow-hidden">
+            <SectionHeader
+              title="Split bill terbaru"
+              href={latestBills.length > 0 ? "/member/history" : undefined}
+            />
+            {renderBills()}
+          </SectionCard>
+
+          <div className="max-sm:!mt-3">
+            <PromoBanner
+              isCompact
+              image="/img/promoBanner-split-later.jpg"
+              titleHighlight="split bill belakangan"
+              ctaText="Coba Split Later"
+            />
           </div>
-        ) : (
-          <IllustratedEmptyState
-            illustration="/img/empty-state/empty-transaction-image.png"
-            title="Belum Ada Aktivitas"
-            description="Split bill pertamamu bakal muncul di sini."
-          />
-        )}
-      </div>
-
-      {/* Section 3: Share encouragement banner */}
-      <PromoBanner isCompact image="/img/promoBanner-split-later.jpg" />
+        </div>
+      </FlatSectionsProvider>
     </div>
   );
 }

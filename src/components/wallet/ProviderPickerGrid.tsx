@@ -35,7 +35,7 @@ const ProviderTile = ({ entry, onSelect }: { entry: ProviderEntry; onSelect: (va
         <span className="h-6 w-6 shrink-0">
           <ProviderLogo entry={entry} className="w-full h-full" />
         </span>
-        <span className="max-w-full truncate text-[11px] font-bold leading-tight text-foreground">{entry.value}</span>
+        <span className="max-w-full truncate text-[11px] font-medium leading-tight text-foreground">{entry.value}</span>
       </span>
     ) : (
       <span className="h-7 w-20 flex items-center justify-center overflow-hidden">
@@ -147,7 +147,7 @@ export const OtherBankList = ({ onSelect, onCustom }: OtherBankListProps) => {
               <span className="flex h-8 w-14 shrink-0 items-center justify-center overflow-hidden">
                 <ProviderLogo entry={p} className="w-full h-full" />
               </span>
-              <span className="flex-1 text-sm font-semibold text-foreground">{p.value}</span>
+              <span className="flex-1 text-sm font-medium text-foreground">{p.value}</span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>
           </li>
@@ -164,7 +164,7 @@ export const OtherBankList = ({ onSelect, onCustom }: OtherBankListProps) => {
                 <Plus className="h-4 w-4" />
               </span>
               <span className="flex-1 text-sm text-foreground">
-                Pakai <span className="font-bold">&ldquo;{trimmed}&rdquo;</span>
+                Pakai <span className="font-semibold">&ldquo;{trimmed}&rdquo;</span>
               </span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>

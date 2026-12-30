@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
-import { CopyMiniIcon, ShareMiniIcon, TrashMiniIcon, WalletMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { EmptyWalletSpot } from "@/components/illustrations/spot/EmptyWalletSpot";
+import { CopyMiniIcon, ShareMiniIcon, TrashMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { useWalletStore, type PaymentMethod } from "@/store/useWalletStore";
 import { getProviderLogoInfo } from "@/lib/providerLogos";
 import { trackWallet } from "@/lib/gtag";
@@ -117,10 +118,10 @@ function WalletCard({ method, expanded }: { method: PaymentMethod; expanded: boo
               className={cn("w-full h-full [&_svg]:!mx-0", light ? "brightness-0" : "brightness-0 invert")}
             />
           </span>
-          {showName && <span className="truncate text-sm font-bold">{method.providerName}</span>}
+          {showName && <span className="truncate text-sm font-semibold">{method.providerName}</span>}
         </span>
-        <span className="shrink-0 text-xs font-bold tabular-nums opacity-80">
-          {expanded ? (isBank ? "BANK" : "E-WALLET") : `•• ${number.slice(-4)}`}
+        <span className="shrink-0 text-xs font-medium tabular-nums opacity-80">
+          {expanded ? (isBank ? "Bank" : "E-wallet") : `•• ${number.slice(-4)}`}
         </span>
       </div>
 
@@ -135,10 +136,10 @@ function WalletCard({ method, expanded }: { method: PaymentMethod; expanded: boo
 
       {/* Face: full number only when the card is open */}
       <div className="absolute inset-x-4 bottom-4">
-        <p className="font-mono text-xl font-bold tracking-wider tabular-nums">
+        <p className="font-mono text-xl font-medium tracking-wider tabular-nums">
           {expanded ? groupDigits(number) : `•••• •••• ${number.slice(-4)}`}
         </p>
-        <p className="mt-1 truncate text-xs font-semibold uppercase tracking-widest opacity-80">
+        <p className="mt-1 truncate text-sm font-medium opacity-80">
           {method.accountName}
         </p>
       </div>
@@ -198,8 +199,8 @@ export function WalletStack({ initialOpenId }: { initialOpenId?: string | null }
       {/* Header */}
       <div className="flex items-start justify-between gap-3 px-1">
         <div className="space-y-1">
-          <h1 className="text-xl font-extrabold tracking-tight text-foreground">Dompet saya</h1>
-          <p className="text-sm font-medium text-muted-foreground">
+          <h1 className="text-lg font-bold text-foreground">Dompet saya</h1>
+          <p className="text-sm text-muted-foreground">
             {paymentMethods.length > 0
               ? `${bankCount} bank · ${ewalletCount} e-wallet`
               : "Simpan rekening sekali, bagikan kapan aja"}
@@ -220,9 +221,9 @@ export function WalletStack({ initialOpenId }: { initialOpenId?: string | null }
       </div>
 
       {paymentMethods.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-md border border-dashed border-primary/20 bg-white px-6 py-10 text-center">
-          <WalletMiniIcon className="mb-1 h-14 w-14" hue="blue" />
-          <p className="text-base font-bold text-foreground">Belum ada dompet</p>
+        <div className="flex flex-col items-center gap-1.5 px-6 py-10 text-center">
+          <EmptyWalletSpot className="mb-1 h-28 w-28" />
+          <p className="text-sm font-bold text-foreground">Belum ada dompet</p>
           <p className="max-w-[260px] text-xs text-muted-foreground">
             Tambah rekening atau e-wallet biar teman gampang transfer ke kamu.
           </p>

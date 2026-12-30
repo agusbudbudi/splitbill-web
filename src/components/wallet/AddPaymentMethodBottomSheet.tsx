@@ -300,7 +300,7 @@ export const AddPaymentMethodBottomSheet = ({
                 onBlur={() => setTouched((t) => ({ ...t, number: true }))}
                 aria-invalid={touched.number && !!numberError}
                 className={cn(
-                  "font-semibold tracking-wide tabular-nums",
+                  "font-medium tracking-wide tabular-nums",
                   touched.number && numberError && "border-destructive/50",
                 )}
               />
@@ -308,7 +308,7 @@ export const AddPaymentMethodBottomSheet = ({
 
             {/* Preview: what friends see on the bill */}
             <div className="space-y-2">
-              <p className="px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <p className="px-1 text-xs font-semibold text-muted-foreground">
                 Begini teman kamu lihat
               </p>
               <div className="rounded-sm border border-slate-200 bg-white p-3.5">

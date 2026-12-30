@@ -9,29 +9,32 @@ import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSp
 import { OrderInfoRow } from "@/components/profile/orders/OrderInfo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { RichText, hasRichText } from "@/components/ui/RichText";
 import { FLAT_GAP, SectionCard } from "@/components/ui/SectionCard";
 import { PaymentMethodsSection } from "@/components/wallet/PaymentMethodsSection";
 import { useIsHydrated } from "@/hooks/useClientOnly";
 import { useInvoiceStore } from "@/lib/stores/invoiceStore";
-import type { BilledEntity, Invoice, PaymentMethod as InvoicePaymentMethod } from "@/lib/types/invoice";
+import type { BilledEntity, Invoice } from "@/lib/types/invoice";
 import { cn, formatDate, getFriendAvatarUrl } from "@/lib/utils";
-import { formatToIDR } from "@/lib/utils/invoice";
-import type { PaymentMethod as WalletPaymentMethod } from "@/store/useWalletStore";
+import { formatToIDR, toWalletMethod } from "@/lib/utils/invoice";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 
 const PULSE = "animate-pulse bg-slate-200/80 motion-reduce:animate-none";
-const RICH_TEXT = "break-words [&_ol]:list-decimal [&_ol]:pl-4 [&_ul]:list-disc [&_ul]:pl-4";
-
-/** The rich text editor leaves "<p><br></p>" behind when it is emptied. */
-const hasText = (html?: string) => !!html?.replace(/<[^>]*>|&nbsp;/g, "").trim();
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (
   <h2 className="text-base font-bold text-foreground">{children}</h2>
 );
 
-const InvoiceSummary = ({ invoice, floating }: { invoice: Invoice; floating?: boolean }) => {
+interface InvoiceContentProps {
+  invoice: Invoice;
+  /** Not saved yet: the last step of the wizard. */
+  isDraft?: boolean;
+  floatingSummary?: boolean;
+}
+
+const InvoiceSummary = ({ invoice, isDraft, floatingSummary }: InvoiceContentProps) => {
   const [isDownloading, setIsDownloading] = useState(false);
-  const Wrapper = floating ? Card : SectionCard;
+  const Wrapper = floatingSummary ? Card : SectionCard;
 
   const handleDownload = async () => {
     setIsDownloading(true);
@@ -51,16 +54,21 @@ const InvoiceSummary = ({ invoice, floating }: { invoice: Invoice; floating?: bo
   return (
     <Wrapper className="space-y-4 p-4">
       <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border border-slate-200/80 bg-slate-50">
-          <NavInvoiceMiniIcon className="h-8 w-8" />
-        </span>
+        {invoice.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={invoice.logo} alt="" className="h-12 max-w-24 shrink-0 object-contain" />
+        ) : (
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border border-slate-200/80 bg-slate-50">
+            <NavInvoiceMiniIcon className="h-8 w-8" />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <h1 className="line-clamp-2 break-words text-lg font-bold text-foreground">
             {invoice.invoiceNo || "Invoice tanpa nomor"}
           </h1>
           <p className="text-xs text-muted-foreground">{formatDate(invoice.invoiceDate || invoice.createdAt)}</p>
         </div>
-        <InvoiceStatusBadge status={invoice.status} className="shrink-0" />
+        {!isDraft && <InvoiceStatusBadge status={invoice.status} className="shrink-0" />}
       </div>
 
       <div className="border-t border-slate-100 pt-4">
@@ -74,12 +82,20 @@ const InvoiceSummary = ({ invoice, floating }: { invoice: Invoice; floating?: bo
       </div>
 
       <div className="space-y-2">
-        <Button onClick={handleDownload} loading={isDownloading} className="h-12 w-full font-bold">
+        <Button
+          onClick={handleDownload}
+          loading={isDownloading}
+          // In the wizard, saving is the main action
+          variant={isDraft ? "outline" : "default"}
+          className={cn("h-12 w-full font-bold", isDraft && "border-slate-200 shadow-none")}
+        >
           {!isDownloading && <Download className="mr-2 h-4 w-4" aria-hidden />}
-          {isDownloading ? "Menyiapkan PDF..." : "Download PDF"}
+          {isDownloading ? "Menyiapkan PDF..." : isDraft ? "Download contoh PDF" : "Download PDF"}
         </Button>
         <p className="text-center text-xs text-muted-foreground">
-          Invoice ini cuma tersimpan di perangkat ini. Kirim PDF-nya ke penerima.
+          {isDraft
+            ? "Cek lagi isinya. Setelah disimpan gak bisa diubah."
+            : "Invoice ini cuma tersimpan di perangkat ini. Kirim PDF-nya ke penerima."}
         </p>
       </div>
     </Wrapper>
@@ -110,19 +126,10 @@ const Party = ({ role, entity }: { role: string; entity: BilledEntity | null }) 
   );
 };
 
-/** Invoices keep their own copy of a method, with the owner in `name`. */
-const toWalletMethod = (method: InvoicePaymentMethod): WalletPaymentMethod => ({
-  id: method.id,
-  type: method.type,
-  providerName: method.bankName || method.name,
-  accountName: method.name,
-  accountNumber: method.accountNumber,
-  phoneNumber: method.phone,
-});
-
-const InvoiceContent = ({ invoice, floatingSummary }: { invoice: Invoice; floatingSummary?: boolean }) => (
+/** Everything on the invoice. Also the preview in the wizard. */
+export const InvoiceContent = ({ invoice, isDraft, floatingSummary }: InvoiceContentProps) => (
   <div className={cn("space-y-4", FLAT_GAP)}>
-    <InvoiceSummary invoice={invoice} floating={floatingSummary} />
+    <InvoiceSummary invoice={invoice} isDraft={isDraft} floatingSummary={floatingSummary} />
 
     <SectionCard className="divide-y divide-slate-100 p-4">
       <Party role="Pengirim" entity={invoice.billedBy} />
@@ -142,12 +149,7 @@ const InvoiceContent = ({ invoice, floatingSummary }: { invoice: Invoice; floati
               <p className="text-xs text-muted-foreground tabular-nums">
                 {item.qty} x {formatToIDR(item.rate)}
               </p>
-              {hasText(item.description) && (
-                <div
-                  className={cn("mt-1 text-xs text-muted-foreground", RICH_TEXT)}
-                  dangerouslySetInnerHTML={{ __html: item.description }}
-                />
-              )}
+              <RichText html={item.description} className="mt-1 text-xs text-muted-foreground" />
             </div>
             <p className="shrink-0 text-sm font-medium text-foreground tabular-nums">{formatToIDR(item.amount)}</p>
           </li>
@@ -170,15 +172,10 @@ const InvoiceContent = ({ invoice, floatingSummary }: { invoice: Invoice; floati
 
     <PaymentMethodsSection methods={(invoice.paymentMethods ?? []).map(toWalletMethod)} />
 
-    {(hasText(invoice.tnc) || invoice.footer) && (
+    {(hasRichText(invoice.tnc) || invoice.footer) && (
       <SectionCard className="space-y-2 p-4">
         <SectionTitle>Catatan</SectionTitle>
-        {hasText(invoice.tnc) && (
-          <div
-            className={cn("text-sm text-foreground", RICH_TEXT)}
-            dangerouslySetInnerHTML={{ __html: invoice.tnc }}
-          />
-        )}
+        <RichText html={invoice.tnc} className="text-sm text-foreground" />
         {invoice.footer && <p className="break-words text-xs text-muted-foreground">{invoice.footer}</p>}
       </SectionCard>
     )}

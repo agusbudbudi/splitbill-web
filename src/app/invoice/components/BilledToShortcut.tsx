@@ -19,7 +19,6 @@ export const BilledToShortcut = () => {
   const hasDraft = useInvoiceStore((state) => (state.currentInvoice.items?.length ?? 0) > 0);
   const selectBilledTo = useInvoiceStore((state) => state.selectBilledTo);
   const resetInvoice = useInvoiceStore((state) => state.resetInvoice);
-  const setCurrentStep = useInvoiceStore((state) => state.setCurrentStep);
   const generateInvoiceNo = useInvoiceStore((state) => state.generateInvoiceNo);
   // Waiting for a go-ahead to drop the draft; index null = someone new
   const [pending, setPending] = React.useState<{ index: number | null } | null>(null);
@@ -29,7 +28,6 @@ export const BilledToShortcut = () => {
     // This skips step 1, which is where the number is normally generated
     generateInvoiceNo("INV-");
     if (index !== null) selectBilledTo(index);
-    setCurrentStep(2);
     router.push("/invoice/create?step=2");
   };
 

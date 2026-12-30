@@ -1,167 +1,116 @@
 "use client";
 
 import React from "react";
-import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { useInvoiceStore } from "@/lib/stores/invoiceStore";
-import { useWalletStore } from "@/store/useWalletStore";
-import { Check, CreditCard, Plus } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { PaymentMethod as InvoicePaymentMethod } from "@/lib/types/invoice";
+import { Plus } from "lucide-react";
+import { EmptyWalletSpot } from "@/components/illustrations/spot/EmptyWalletSpot";
+import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { AddPaymentMethodBottomSheet } from "@/components/wallet/AddPaymentMethodBottomSheet";
-import { AddButton } from "@/components/ui/AddButton";
-import { FormError } from "@/components/ui/FormError";
-import { TextButton } from "@/components/ui/TextButton";
+import { ProviderLogo } from "@/components/wallet/ProviderLogo";
 import { getProviderLogoInfo } from "@/lib/providerLogos";
-import { DynamicFinLogo } from "@/components/wallet/DynamicFinLogo";
+import { useInvoiceStore } from "@/lib/stores/invoiceStore";
+import type { PaymentMethod as InvoicePaymentMethod } from "@/lib/types/invoice";
+import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/utils/haptics";
+import { toWalletMethod } from "@/lib/utils/invoice";
+import { useWalletStore, type PaymentMethod } from "@/store/useWalletStore";
+import { TARGET, type InvoiceSheetProps } from "../blocker";
 
+const toInvoiceMethod = (method: PaymentMethod): InvoicePaymentMethod => {
+  const logo = getProviderLogoInfo(method.providerName, method.type === "bank" ? "bank" : "ewallet");
+  return {
+    id: method.id,
+    name: method.accountName,
+    type: method.type === "bank" ? "bank" : "ewallet",
+    bankName: method.providerName,
+    accountNumber: method.accountNumber,
+    phone: method.phoneNumber,
+    logo: logo.slug ?? logo.image,
+  };
+};
 
-export function Step4Payment() {
+export function Step4Payment({ sheet, onSheetChange }: InvoiceSheetProps) {
   const { currentInvoice, togglePaymentMethod } = useInvoiceStore();
-  const { paymentMethods } = useWalletStore();
-  const [isAddOpen, setIsAddOpen] = React.useState(false);
+  const { paymentMethods: walletMethods } = useWalletStore();
 
-  const selectedMethods = currentInvoice.paymentMethods || [];
+  const selected = currentInvoice.paymentMethods ?? [];
+  // Picked earlier but no longer in the wallet: still on the invoice, so keep it deselectable
+  const removedFromWallet = selected
+    .filter((method) => !walletMethods.some((m) => m.id === method.id))
+    .map(toWalletMethod);
+  const methods = [...walletMethods, ...removedFromWallet];
 
-  // Helper to check if a wallet method is selected
-  const isSelected = (walletId: string) => {
-    return selectedMethods.some((m) => m.id === walletId);
-  };
-
-  // Helper to get logo info for display
-  const getLogoInfo = (method: any) => {
-    const isBank = method.type === "bank";
-    return getProviderLogoInfo(method.providerName, isBank ? "bank" : "ewallet");
-  };
-
-  // Handle toggle with mapping
-  const handleToggle = (walletMethod: any) => {
-    const logoInfo = getLogoInfo(walletMethod);
-
-    // Map Wallet PaymentMethod to Invoice PaymentMethod
-    const invoiceMethod: InvoicePaymentMethod = {
-      id: walletMethod.id,
-      name: walletMethod.accountName,
-      type: walletMethod.type,
-      bankName: walletMethod.providerName,
-      accountNumber: walletMethod.accountNumber,
-      phone: walletMethod.phoneNumber,
-      logo: logoInfo.slug ?? logoInfo.image, // slug preferred
-    };
-    togglePaymentMethod(invoiceMethod);
-  };
-
-  const handleMethodAdded = (id: string) => {
-    const newMethod = useWalletStore
-      .getState()
-      .paymentMethods.find((m) => m.id === id);
-
-    if (newMethod) {
-      handleToggle(newMethod);
-    }
+  const handleAdded = (id: string) => {
+    const added = useWalletStore.getState().paymentMethods.find((m) => m.id === id);
+    if (added) togglePaymentMethod(toInvoiceMethod(added));
   };
 
   return (
     <>
-      <Card className="p-5">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-foreground tracking-tight">
-              Select Payment Methods
-            </h3>
-            <TextButton
-              label="Add Wallet"
-              icon={Plus}
-              onClick={() => setIsAddOpen(true)}
-            />
-          </div>
-
-          {paymentMethods.length > 0 ? (
-            <div className="grid grid-cols-1 gap-3">
-              {paymentMethods.map((method) => {
-                const selected = isSelected(method.id);
-                const logoInfo = getLogoInfo(method);
-
-                return (
-                  <div
-                    key={method.id}
-                    className={cn(
-                      "relative p-3 rounded-lg border transition-all cursor-pointer group",
-                      selected
-                        ? "border-primary bg-primary/5 shadow-sm"
-                        : "border-primary/10 bg-white hover:border-primary/30 hover:shadow-sm",
-                    )}
-                    onClick={() => handleToggle(method)}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={cn(
-                            "w-10 h-10 rounded-sm flex items-center justify-center p-1.5 transition-colors overflow-hidden",
-                            selected ? "bg-white" : "bg-muted/30",
-                          )}
-                        >
-                          {logoInfo.slug ? (
-                            <DynamicFinLogo
-                              slug={logoInfo.slug}
-                              alt={method.providerName}
-                              className="w-full h-full"
-                            />
-                          ) : (
-                            <img
-                              src={logoInfo.image}
-                              alt={method.providerName}
-                              className="w-full h-full object-contain"
-                            />
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-bold text-sm text-foreground">
-                            {method.providerName}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-0.5 font-medium">
-                            {method.accountName} •{" "}
-                            {method.type === "bank"
-                              ? method.accountNumber
-                              : method.phoneNumber}
-                          </p>
-                        </div>
-                      </div>
-                      {selected && (
-                        <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center animate-in zoom-in-50">
-                          <Check className="w-3 h-3" />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <EmptyState
-                message="Belum ada metode pembayaran tersimpan"
-                subtitle="Tambahkan akun bank atau e-wallet agar bisa dipilih."
-                icon={CreditCard}
-              />
-            </div>
-          )}
-
-          {paymentMethods.length > 0 && (
-            <div className="pt-2 border-t border-dashed border-primary/10">
-              <p className="text-[10px] text-muted-foreground text-center italic">
-                *Metode pembayaran yang dipilih akan ditampilkan di footer
-                invoice.
-              </p>
-            </div>
-          )}
+      <SectionCard id={TARGET.methods} className="space-y-3 p-3">
+        <div className="space-y-0.5 px-1 pt-1">
+          <h2 className="text-base font-bold text-foreground">Bayar ke mana?</h2>
+          <p className="text-xs text-muted-foreground">Yang kamu pilih tampil di invoice. Boleh lebih dari satu.</p>
         </div>
-      </Card>
+
+        {methods.length > 0 ? (
+          <ul className="space-y-2">
+            {methods.map((method) => {
+              const isSelected = selected.some((m) => m.id === method.id);
+              return (
+                <li key={method.id}>
+                  <label
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-md border p-3 transition-colors",
+                      isSelected ? "border-primary bg-primary/5" : "border-slate-200/80 bg-white hover:bg-slate-50",
+                    )}
+                  >
+                    <ProviderLogo method={method} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-foreground">{method.providerName}</span>
+                      <span className="block truncate text-sm font-medium text-foreground tabular-nums">
+                        {method.accountNumber || method.phoneNumber}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">a.n. {method.accountName}</span>
+                    </span>
+                    <Checkbox
+                      checked={isSelected}
+                      onChange={() => {
+                        haptic();
+                        togglePaymentMethod(toInvoiceMethod(method));
+                      }}
+                    />
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="flex flex-col items-center gap-1.5 px-6 py-2 text-center">
+            <EmptyWalletSpot className="mb-1 h-24 w-24" />
+            <p className="text-sm font-bold text-foreground">Belum ada rekening tersimpan</p>
+            <p className="max-w-[260px] text-xs text-muted-foreground">
+              Tambah rekening atau e-wallet biar penerima tau harus transfer ke mana.
+            </p>
+          </div>
+        )}
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => onSheetChange("method")}
+          className="h-12 w-full border-slate-200 font-bold shadow-none"
+        >
+          <Plus className="mr-2 h-4 w-4" aria-hidden />
+          Tambah rekening atau e-wallet
+        </Button>
+      </SectionCard>
 
       <AddPaymentMethodBottomSheet
-        isOpen={isAddOpen}
-        onClose={() => setIsAddOpen(false)}
-        onMethodAdded={handleMethodAdded}
+        isOpen={sheet === "method"}
+        onClose={() => onSheetChange(null)}
+        onMethodAdded={handleAdded}
       />
     </>
   );

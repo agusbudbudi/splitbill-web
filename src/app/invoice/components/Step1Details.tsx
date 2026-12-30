@@ -1,177 +1,130 @@
 "use client";
 
-import React, { useState, useRef } from "react";
-import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import React, { useRef, useState } from "react";
+import { ImagePlus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
-import { Upload, X, Camera } from "lucide-react";
-import Image from "next/image";
+import { Field, fieldErrorProps } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Input";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { useInvoiceStore } from "@/lib/stores/invoiceStore";
-import { generateInvoiceNumber } from "@/lib/utils/invoice";
-import { FormError } from "@/components/ui/FormError";
+import { cn } from "@/lib/utils";
+import { INVOICE_NO_SUFFIX_LENGTH } from "@/lib/utils/invoice";
+import { logoToDataUrl } from "@/lib/utils/logoImage";
+import { TARGET } from "../blocker";
 
 export function Step1Details() {
   const { currentInvoice, updateInvoice } = useInvoiceStore();
-  const [prefix, setPrefix] = useState("INV-");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isReadingLogo, setIsReadingLogo] = useState(false);
 
-  const handlePrefixChange = (newPrefix: string) => {
-    setPrefix(newPrefix);
-    const newInvoiceNo = generateInvoiceNumber(newPrefix);
-    updateInvoice({ invoiceNo: newInvoiceNo });
-  };
+  const { invoiceNo = "", invoiceDate = "", dueDate = "", logo } = currentInvoice;
+  const prefix = invoiceNo.slice(0, -INVOICE_NO_SUFFIX_LENGTH);
+  const suffix = invoiceNo.slice(-INVOICE_NO_SUFFIX_LENGTH);
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const invoiceDateError = invoiceDate ? undefined : "Isi tanggal invoice-nya dulu";
+  // YYYY-MM-DD, so comparing the text compares the dates
+  const dueDateError = !dueDate
+    ? "Isi jatuh temponya dulu"
+    : invoiceDate && dueDate < invoiceDate
+      ? "Jatuh tempo gak bisa sebelum tanggal invoice"
+      : undefined;
+
+  const handleLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        updateInvoice({ logo: reader.result as string });
-      };
-      reader.readAsDataURL(file);
+    // So picking the same file again still fires
+    e.target.value = "";
+    if (!file) return;
+    setIsReadingLogo(true);
+    try {
+      updateInvoice({ logo: await logoToDataUrl(file) });
+    } catch (error) {
+      console.error("Failed to read logo:", error);
+      toast.error("Gambarnya gak bisa dibuka. Coba pakai PNG atau JPG.");
+    } finally {
+      setIsReadingLogo(false);
     }
   };
-
-  const removeLogo = () => {
-    updateInvoice({ logo: undefined });
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
-
-  // Sync prefix from currentInvoice.invoiceNo on mount or change
-  React.useEffect(() => {
-    if (currentInvoice.invoiceNo && currentInvoice.invoiceNo.length > 11) {
-      const extractedPrefix = currentInvoice.invoiceNo.slice(
-        0,
-        currentInvoice.invoiceNo.length - 11,
-      );
-      setPrefix(extractedPrefix);
-    } else if (!currentInvoice.invoiceNo) {
-      // Generate if not exists
-      const newInvoiceNo = generateInvoiceNumber(prefix);
-      updateInvoice({ invoiceNo: newInvoiceNo });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentInvoice.invoiceNo]);
-
-  const logoPreview = currentInvoice.logo;
 
   return (
-    <Card className="p-5">
-      <div className="space-y-5">
-        {/* Invoice Number */}
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-foreground/70 tracking-tight">
-            Invoice No
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              type="text"
-              placeholder="Prefix (e.g. INV-)"
-              value={prefix}
-              onChange={(e) => handlePrefixChange(e.target.value)}
-            />
-            <Input
-              type="text"
-              value={currentInvoice.invoiceNo || ""}
-              readOnly
-              className="bg-muted/50"
-            />
-          </div>
-        </div>
+    <>
+      <SectionCard className="space-y-4 p-4">
+        <Field id="invoice-prefix" label="Awalan nomor" hint={`Nomor invoice: ${invoiceNo}`}>
+          <Input
+            id="invoice-prefix"
+            value={prefix}
+            onChange={(e) => updateInvoice({ invoiceNo: e.target.value + suffix })}
+            placeholder="Contoh: INV-"
+            autoComplete="off"
+            autoCapitalize="characters"
+            enterKeyHint="next"
+          />
+        </Field>
 
-        {/* Invoice Date & Due Date */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-foreground/70 tracking-tight">
-              Invoice Date
-            </label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+          <Field id={TARGET.invoiceDate} label="Tanggal invoice" error={invoiceDateError}>
             <Input
+              id={TARGET.invoiceDate}
               type="date"
-              value={currentInvoice.invoiceDate || ""}
+              value={invoiceDate}
               onChange={(e) => updateInvoice({ invoiceDate: e.target.value })}
-              className={!currentInvoice.invoiceDate ? "border-amber-200" : ""}
+              {...fieldErrorProps(TARGET.invoiceDate, invoiceDateError)}
+              className={cn(invoiceDateError && "border-destructive")}
             />
-            {!currentInvoice.invoiceDate && (
-              <FormError message="Tanggal invoice harus diisi" />
-            )}
-          </div>
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-foreground/70 tracking-tight">
-              Due Date
-            </label>
+          </Field>
+          <Field id={TARGET.dueDate} label="Jatuh tempo" error={dueDateError}>
             <Input
+              id={TARGET.dueDate}
               type="date"
-              value={currentInvoice.dueDate || ""}
+              value={dueDate}
+              min={invoiceDate || undefined}
               onChange={(e) => updateInvoice({ dueDate: e.target.value })}
-              className={
-                !currentInvoice.dueDate ||
-                  (currentInvoice.invoiceDate &&
-                    currentInvoice.dueDate &&
-                    new Date(currentInvoice.dueDate) <
-                    new Date(currentInvoice.invoiceDate))
-                  ? "border-destructive/30"
-                  : ""
-              }
+              {...fieldErrorProps(TARGET.dueDate, dueDateError)}
+              className={cn(dueDateError && "border-destructive")}
             />
-            {!currentInvoice.dueDate ? (
-              <FormError message="Jatuh tempo harus diisi" />
-            ) : currentInvoice.invoiceDate &&
-              new Date(currentInvoice.dueDate) <
-              new Date(currentInvoice.invoiceDate) ? (
-              <FormError message="Jatuh tempo tidak boleh sebelum tanggal invoice" />
-            ) : null}
+          </Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard className="space-y-3 p-4">
+        <div className="space-y-0.5 px-1">
+          <h2 className="text-base font-bold text-foreground">
+            Logo usaha <span className="text-xs font-normal text-muted-foreground">(opsional)</span>
+          </h2>
+          <p className="text-xs text-muted-foreground">Muncul di pojok kanan atas PDF.</p>
+        </div>
+
+        {logo && (
+          <div className="flex h-28 items-center justify-center rounded-md bg-slate-50 p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo} alt="Logo usaha kamu" className="max-h-full max-w-full object-contain" />
           </div>
-        </div>
-
-        {/* Logo Upload */}
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-foreground/70 tracking-tight">
-            Upload Logo (Optional)
-          </label>
-
-          {!logoPreview ? (
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-primary/20 rounded-md py-4 flex flex-col items-center justify-center gap-3 bg-primary/5 hover:bg-primary/10 transition-colors cursor-pointer group"
+        )}
+        <div className={cn("grid gap-3", logo && "grid-cols-2")}>
+          {logo && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => updateInvoice({ logo: undefined })}
+              className="h-12 border-slate-200 font-bold text-destructive shadow-none hover:bg-destructive/5 hover:text-destructive"
             >
-              <div className="w-12 h-12 rounded-full bg-white shadow-soft flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
-                <Camera className="w-6 h-6" />
-              </div>
-              <div className="text-center">
-                <p className="font-bold text-xs text-foreground">Upload Logo</p>
-                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-wider mt-0.5">
-                  Klik untuk pilih file
-                </p>
-              </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleLogoUpload}
-                className="hidden"
-              />
-            </div>
-          ) : (
-            <div className="relative aspect-[2/0.63] rounded-md overflow-hidden border border-primary/20 bg-muted">
-              <Image
-                src={logoPreview}
-                alt="Logo preview"
-                fill
-                className="object-contain"
-                unoptimized={logoPreview.startsWith("data:")}
-              />
-              <button
-                onClick={removeLogo}
-                className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center backdrop-blur-md hover:bg-black/70 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+              <Trash2 className="mr-2 h-4 w-4" aria-hidden />
+              Hapus
+            </Button>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            loading={isReadingLogo}
+            onClick={() => fileInputRef.current?.click()}
+            className="h-12 border-slate-200 font-bold shadow-none"
+          >
+            {!isReadingLogo && <ImagePlus className="mr-2 h-4 w-4" aria-hidden />}
+            {logo ? "Ganti" : "Pilih gambar"}
+          </Button>
         </div>
-      </div>
-    </Card>
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogo} className="hidden" tabIndex={-1} />
+      </SectionCard>
+    </>
   );
 }

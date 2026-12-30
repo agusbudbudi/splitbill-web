@@ -1,257 +1,190 @@
 "use client";
 
-import React, { useEffect, Suspense } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronRight, CreditCard, Eye, FileCheck, FileText, ShoppingCart, StickyNote, Users } from "lucide-react";
 import { Header } from "@/components/layout/Header";
-import { Button } from "@/components/ui/Button";
-import { useInvoiceStore } from "@/lib/stores/invoiceStore";
-import { validateInvoiceStep } from "@/lib/utils/invoice";
-import {
-  ChevronRight,
-  FileText,
-  Users,
-  ShoppingCart,
-  CreditCard,
-  FileCheck,
-  Eye,
-} from "lucide-react";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { StepperV2 } from "@/components/splitbill/StepperV2";
+import { Button } from "@/components/ui/Button";
+import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider } from "@/components/ui/SectionCard";
+import { useAuthStore } from "@/lib/stores/authStore";
+import { useInvoiceStore } from "@/lib/stores/invoiceStore";
+import type { Invoice } from "@/lib/types/invoice";
+import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/utils/haptics";
+import { canGoBackInApp } from "@/lib/utils/navigationHistory";
+import { revealRow } from "@/lib/utils/revealRow";
+import { useWalletStore } from "@/store/useWalletStore";
+import { getInvoiceBlocker, type InvoiceBlocker, type InvoiceSheet } from "../blocker";
 import { Step1Details } from "../components/Step1Details";
 import { Step2Billed } from "../components/Step2Billed";
 import { Step3Items } from "../components/Step3Items";
 import { Step4Payment } from "../components/Step4Payment";
 import { Step5TnC } from "../components/Step5TnC";
 import { Step6Preview } from "../components/Step6Preview";
-import { useRouter, useSearchParams } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { InfoBanner } from "@/components/ui/InfoBanner";
-import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+
+const STEPS = [
+  { id: 1, label: "Detail", icon: FileText },
+  { id: 2, label: "Kontak", icon: Users },
+  { id: 3, label: "Item", icon: ShoppingCart },
+  { id: 4, label: "Bayar", icon: CreditCard },
+  { id: 5, label: "Catatan", icon: StickyNote },
+  { id: 6, label: "Cek", icon: Eye },
+];
+
+const LAST_STEP = STEPS.length;
+
+const STEP_TITLES: Record<number, string> = {
+  1: "Detail invoice",
+  2: "Pengirim dan penerima",
+  3: "Item tagihan",
+  4: "Metode pembayaran",
+  5: "Catatan",
+  6: "Cek invoice",
+};
+
+const NEXT_LABELS: Record<number, string> = {
+  1: "Lanjut ke kontak",
+  2: "Lanjut ke item",
+  3: "Lanjut ke pembayaran",
+  4: "Lanjut ke catatan",
+  5: "Lihat hasilnya",
+  6: "Simpan invoice",
+};
 
 function InvoiceCreateContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const step = parseInt(searchParams.get("step") || "1");
+  const stepParam = Number(useSearchParams().get("step"));
+  const step = STEPS.some((s) => s.id === stepParam) ? stepParam : 1;
 
-  const {
-    currentStep,
-    currentInvoice,
-    finalizeInvoice,
-    resetInvoice,
-    setCurrentStep,
-  } = useInvoiceStore();
-  const [showFinalizeModal, setShowFinalizeModal] = React.useState(false);
+  const { currentInvoice, billedByList, billedToList, finalizeInvoice, refreshEmptyDraft } = useInvoiceStore();
+  const hasWalletMethods = useWalletStore((state) => state.paymentMethods.length > 0);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
-  // Sync step from query parameters to store
+  const [sheet, setSheet] = useState<InvoiceSheet | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
+  /** Set once saved: the store already holds the next draft while the detail page loads. */
+  const [saved, setSaved] = useState<Invoice | null>(null);
+
   useEffect(() => {
-    if (step >= 1 && step <= 6 && step !== currentStep) {
-      setCurrentStep(step);
-    }
-  }, [step, currentStep, setCurrentStep]);
+    refreshEmptyDraft();
+  }, [refreshEmptyDraft]);
 
-  // Check if invoice is finalized
-  const isFinalized = currentInvoice.status !== "draft";
+  const blocker = saved ? null : getInvoiceBlocker(step, currentInvoice);
 
-  const handleNext = () => {
-    // Validate current step before proceeding
-    const validation = validateInvoiceStep(currentStep, currentInvoice);
+  const goToStep = (next: number) => {
+    router.replace(`/invoice/create?step=${next}`);
+    window.scrollTo(0, 0);
+  };
 
-    if (!validation.valid) {
-      alert(validation.errors.join("\n"));
+  const resolveBlocker = ({ step: blockedStep, targetId, sheet: form }: InvoiceBlocker) => {
+    if (blockedStep !== step) {
+      goToStep(blockedStep);
       return;
     }
-
-    if (currentStep === 6) {
-      // Show Finalize Modal
-      setShowFinalizeModal(true);
-    } else {
-      const nextStepNum = currentStep + 1;
-      router.replace(`/invoice/create?step=${nextStepNum}`);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    const nothingToPick = { by: !billedByList.length, to: !billedToList.length, item: true, method: !hasWalletMethods };
+    if (form && nothingToPick[form]) {
+      setSheet(form);
+      return;
     }
+    const target = document.getElementById(targetId);
+    revealRow(target, { color: "#fef3c7" });
+    if (target instanceof HTMLInputElement) target.focus({ preventScroll: true });
   };
 
-  const handleFinalize = () => {
-    const finalized = finalizeInvoice();
-    setShowFinalizeModal(false);
-    // Redirect to invoice detail page
-    router.push(`/history/invoice/${finalized.id}`);
+  const handleNext = () => {
+    haptic(blocker ? "error" : "medium");
+    if (blocker) resolveBlocker(blocker);
+    else if (step === LAST_STEP) setIsConfirming(true);
+    else goToStep(step + 1);
   };
 
-  const handlePrev = () => {
-    if (currentStep > 1) {
-      const prevStepNum = currentStep - 1;
-      router.replace(`/invoice/create?step=${prevStepNum}`);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else {
-      router.back();
-    }
+  const handleBack = () => {
+    if (saved) return;
+    if (step > 1) goToStep(step - 1);
+    else if (canGoBackInApp()) router.back();
+    else router.replace(isAuthenticated ? "/member/invoice" : "/invoice");
   };
 
-  const renderStep = () => {
-    switch (currentStep) {
-      case 1:
-        return <Step1Details />;
-      case 2:
-        return <Step2Billed />;
-      case 3:
-        return <Step3Items />;
-      case 4:
-        return <Step4Payment />;
-      case 5:
-        return <Step5TnC />;
-      case 6:
-        return <Step6Preview />;
-      default:
-        return <Step1Details />;
-    }
+  const handleSave = () => {
+    const invoice = finalizeInvoice();
+    setSaved(invoice);
+    setIsConfirming(false);
+    // Replace, so going back from there doesn't land on a finished wizard
+    router.replace(`/history/invoice/${invoice.id}`);
   };
 
-  const steps = [
-    { id: 1, label: "Details", icon: FileText },
-    { id: 2, label: "Billed", icon: Users },
-    { id: 3, label: "Items", icon: ShoppingCart },
-    { id: 4, label: "Payment", icon: CreditCard },
-    { id: 5, label: "TnC", icon: FileCheck },
-    { id: 6, label: "Preview", icon: Eye },
-  ];
-
-  const getStepTitle = () => {
-    switch (currentStep) {
-      case 1:
-        return "Invoice Details 📄";
-      case 2:
-        return "Billed By/To 👥";
-      case 3:
-        return "Invoice Items 🛒";
-      case 4:
-        return "Payment Methods 💳";
-      case 5:
-        return "Terms & Conditions 📋";
-      case 6:
-        return "Preview & Finalize ✅";
-      default:
-        return "Invoice";
-    }
-  };
-
-  const getStepSubtitle = () => {
-    switch (currentStep) {
-      case 1:
-        return "Isi detail invoice kamu";
-      case 2:
-        return "Siapa yang tagih & ditagih?";
-      case 3:
-        return "Tambahkan item invoice";
-      case 4:
-        return "Pilih metode pembayaran";
-      case 5:
-        return "Tambahkan T&C (opsional)";
-      case 6:
-        return "Cek & finalisasi invoice";
-      default:
-        return "";
-    }
-  };
-
-  const canProceed = () => {
-    const validation = validateInvoiceStep(currentStep, currentInvoice);
-    return validation.valid;
-  };
-
-  const getValidationMessage = () => {
-    const validation = validateInvoiceStep(currentStep, currentInvoice);
-    if (validation.valid) return null;
-    return validation.errors[0];
-  };
+  const sheetProps = { sheet, onSheetChange: setSheet };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center relative">
+    <div className="relative flex min-h-screen flex-col items-center bg-background">
       <Header
-        title="Invoice"
+        title={STEP_TITLES[step]}
         showBackButton
-        onBack={handlePrev}
-        sticky={true}
+        onBack={handleBack}
+        sticky
         className="rounded-b-none shadow-none"
       />
 
-      <div className="relative w-full max-w-[600px] flex-1 flex flex-col">
-        {/* Stepper Row */}
-        <div className="relative z-20">
-          <StepperV2 steps={steps} currentStep={currentStep} />
+      <div className={cn("relative flex w-full max-w-[600px] flex-1 flex-col", FLAT_BACKDROP)}>
+        <div className="relative z-20 max-sm:border-b max-sm:border-slate-200/70 max-sm:bg-white">
+          <StepperV2 steps={STEPS} currentStep={step} className="max-sm:bg-white" />
         </div>
 
-        <main className="relative z-10 w-full px-4 pt-4 pb-8 space-y-8 flex flex-col">
-          <div className="flex flex-col items-start text-left gap-1 mb-3 animate-in fade-in slide-in-from-right-4 duration-500">
-            <h2 className="text-lg font-bold text-foreground">{getStepTitle()}</h2>
-            <p className="text-muted-foreground text-xs max-w-[360px]">{getStepSubtitle()}</p>
-          </div>
-
-          <div className="animate-in fade-in slide-in-from-right-4 duration-500">
-            {renderStep()}
-          </div>
+        <main className="relative z-10 w-full px-4 pb-8 pt-4 max-sm:pt-0">
+          <FlatSectionsProvider>
+            <div key={step} className={cn("space-y-6", FLAT_GAP)}>
+              {step === 1 && <Step1Details />}
+              {step === 2 && <Step2Billed {...sheetProps} />}
+              {step === 3 && <Step3Items {...sheetProps} />}
+              {step === 4 && <Step4Payment {...sheetProps} />}
+              {step === 5 && <Step5TnC />}
+              {step === 6 && <Step6Preview invoice={saved ?? currentInvoice} />}
+            </div>
+          </FlatSectionsProvider>
         </main>
       </div>
 
-      {/* Sticky CTA Footer - Show for all steps less than 6 OR (step 6 IF not finalized) */}
-      {(currentStep < 6 || (currentStep === 6 && !isFinalized)) && (
-        <div className="sticky bottom-0 w-full z-50 pointer-events-none flex justify-center mt-auto">
-          <div className="w-full max-w-[600px] relative pointer-events-auto flex flex-col">
-            <div className="bg-background px-4 pb-4 pb-safe flex flex-col gap-3">
-              {!canProceed() && getValidationMessage() && (
-                <InfoBanner message={getValidationMessage()!} variant="blue" />
-              )}
-              <Button
-                onClick={handleNext}
-                disabled={!canProceed()}
-                className={cn(
-                  "w-full h-14 text-lg font-bold rounded-md shadow-xl shadow-primary/20 text-white !disabled:opacity-100 disabled:bg-[#ede9fe] disabled:text-primary/40 disabled:shadow-none transition-all duration-300",
-                  currentStep === 6
-                    ? "bg-green-600 hover:bg-green-700 shadow-green-600/20"
-                    : "bg-primary hover:bg-primary/90",
-                )}
-              >
-                {currentStep === 6 ? (
-                  <>
-                    <FileCheck className="w-5 h-5 mr-2" /> Finalize Invoice
-                  </>
-                ) : currentStep === 5 ? (
-                  <>
-                    Lihat Preview <ChevronRight className="ml-2 w-5 h-5" />
-                  </>
-                ) : (
-                  <>
-                    Lanjutkan <ChevronRight className="ml-2 w-5 h-5" />
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
+      <div className="sticky bottom-0 z-50 mt-auto flex w-full justify-center">
+        <div className="w-full max-w-[600px] bg-background px-4 pb-4 pb-safe max-sm:border-t max-sm:border-slate-200/70 max-sm:bg-white max-sm:pt-3">
+          <Button
+            type="button"
+            variant={blocker ? "secondary" : "default"}
+            loading={saved !== null}
+            onClick={handleNext}
+            className="h-14 w-full text-base font-bold"
+          >
+            {saved ? "Menyimpan..." : (blocker?.label ?? NEXT_LABELS[step])}
+            {!blocker && step < LAST_STEP && <ChevronRight className="ml-2 h-5 w-5" aria-hidden />}
+          </Button>
         </div>
-      )}
+      </div>
 
-      {/* Finalize Modal */}
       <ConfirmationModal
-        isOpen={showFinalizeModal}
-        onClose={() => setShowFinalizeModal(false)}
-        onConfirm={handleFinalize}
-        title="Finalize Invoice"
-        description="Kamu yakin ingin menyelesaikan invoice ini? Invoice yang sudah di-finalize akan tersimpan ke history dan tidak dapat diubah lagi."
+        isOpen={isConfirming}
+        onClose={() => setIsConfirming(false)}
+        onConfirm={handleSave}
+        title="Simpan invoice ini?"
+        description="Setelah disimpan, isinya gak bisa diubah lagi. PDF-nya bisa kamu download di halaman berikutnya."
         icon={FileCheck}
-        confirmText="Ya, Finalize"
-        cancelText="Batal"
-        confirmButtonClassName="bg-green-600 hover:bg-green-700 text-white shadow-green-600/20"
+        confirmText="Ya, simpan"
+        cancelText="Cek lagi"
       />
     </div>
   );
 }
 
-export default function InvoicePage() {
+export default function InvoiceCreatePage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <LoadingIndicator />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          <LoadingIndicator />
+        </div>
+      }
+    >
       <InvoiceCreateContent />
     </Suspense>
   );

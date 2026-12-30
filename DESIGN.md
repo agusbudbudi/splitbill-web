@@ -206,6 +206,8 @@ Elemen mengambang menempel di tepi layar dan tidak boleh menutupi nominal. Di HP
 | Pilih orang di form | [PersonSelector](src/components/splitbill/PersonSelector.tsx) |
 | Tambah peserta | [ParticipantsFormCard](src/components/splitbill/ParticipantsFormCard.tsx) |
 | Daftar rekening atau e-wallet dengan tombol salin | [PaymentMethodsSection](src/components/wallet/PaymentMethodsSection.tsx) |
+| Logo bank atau e-wallet | [ProviderLogo](src/components/wallet/ProviderLogo.tsx) |
+| Teks berformat | [RichTextEditor](src/components/ui/RichTextEditor.tsx) untuk mengisi, [RichText](src/components/ui/RichText.tsx) untuk menampilkan |
 | Avatar | `getFriendAvatarUrl(nama, ukuran)`. Jangan membuat URL DiceBear sendiri |
 
 ### Tombol

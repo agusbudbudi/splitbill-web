@@ -4,16 +4,14 @@ import React, { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { SectionCard } from "@/components/ui/SectionCard";
-import { DynamicFinLogo } from "@/components/wallet/DynamicFinLogo";
+import { ProviderLogo } from "@/components/wallet/ProviderLogo";
 import { trackWallet } from "@/lib/gtag";
-import { getProviderLogoInfo } from "@/lib/providerLogos";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/utils/haptics";
 import type { PaymentMethod } from "@/store/useWalletStore";
 
 const PaymentMethodRow = ({ method }: { method: PaymentMethod }) => {
   const [isCopied, setIsCopied] = useState(false);
-  const logo = getProviderLogoInfo(method.providerName, method.type === "bank" ? "bank" : "ewallet");
   const number = method.accountNumber || method.phoneNumber || "";
 
   useEffect(() => {
@@ -36,14 +34,7 @@ const PaymentMethodRow = ({ method }: { method: PaymentMethod }) => {
 
   return (
     <li className="flex items-center gap-3 rounded-md border border-slate-200/80 bg-white p-3">
-      <span className="flex h-12 w-16 shrink-0 items-center justify-center rounded-[8px] bg-slate-50 p-1.5">
-        {logo.slug ? (
-          <DynamicFinLogo slug={logo.slug} aria-hidden className="h-full w-full" />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logo.image} alt="" className="h-full w-full object-contain" />
-        )}
-      </span>
+      <ProviderLogo method={method} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-semibold text-muted-foreground">{method.providerName}</p>
         <p className="truncate text-base font-bold leading-snug text-foreground tabular-nums">{number}</p>

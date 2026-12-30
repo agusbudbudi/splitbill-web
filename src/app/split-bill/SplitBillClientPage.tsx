@@ -52,7 +52,6 @@ import {
   Share2,
   Calendar,
   Info,
-  Loader2,
 } from "lucide-react";
 import { cn, formatToIDR, getDefaultActivityName, getFriendAvatarUrl } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -717,6 +716,20 @@ const SplitBillContent = () => {
     }
   };
 
+  /** Step 3: save the draft, then turn it into a saved bill. */
+  const saveAndFinalize = async () => {
+    setIsCalculating(true);
+    try {
+      await saveDraft();
+      await handleFinalize();
+    } catch {
+      toast.error("Gagal menyimpan split bill. Coba lagi.");
+    } finally {
+      // Also after a failed finalize, or the button spins forever
+      setIsCalculating(false);
+    }
+  };
+
   // Auto-finalize after login
   useEffect(() => {
     const finalizeParam = searchParams.get("finalize") === "true";
@@ -728,10 +741,7 @@ const SplitBillContent = () => {
       !isFinalizingRef.current
     ) {
       if (step === 3) {
-        setIsCalculating(true);
-        saveDraft()
-          .then(() => handleFinalize())
-          .catch(() => setIsCalculating(false));
+        saveAndFinalize();
       } else {
         handleFinalize();
       }
@@ -1401,9 +1411,7 @@ const SplitBillContent = () => {
                 <div className="mt-4 flex flex-col gap-2">
                   <Button
                     className="h-12 w-full font-bold"
-                    onClick={() =>
-                      router.push(`/history/split-bill/${lastSavedId}?new=true`)
-                    }
+                    href={`/history/split-bill/${lastSavedId}?new=true`}
                   >
                     <Share2 className="mr-2 h-5 w-5" />
                     Lihat detail & bagikan
@@ -1411,7 +1419,7 @@ const SplitBillContent = () => {
                   <Button
                     variant="outline"
                     className="h-12 w-full border-slate-200 font-bold shadow-none"
-                    onClick={() => router.push("/")}
+                    href="/"
                   >
                     <Home className="mr-2 h-4 w-4" />
                     Ke beranda
@@ -1436,7 +1444,7 @@ const SplitBillContent = () => {
                       : "Tambah item dulu, baru hasil split-nya muncul di sini."}
                   </p>
                   <Button
-                    onClick={() => router.push(people.length === 0 ? "/split-bill?step=1" : "/split-bill?step=2")}
+                    href={people.length === 0 ? "/split-bill?step=1" : "/split-bill?step=2"}
                     variant="outline"
                     className="mt-3 h-11 px-6 font-bold border-primary/20 text-primary shadow-none hover:shadow-none hover:bg-primary/5"
                   >
@@ -1544,7 +1552,8 @@ const SplitBillContent = () => {
             {step === 1 && (
               <Button
                 onClick={nextStep}
-                disabled={isSavingDraft}
+                loading={isSavingDraft}
+                loadingText="Menyimpan..."
                 className={cn(
                   "w-full h-14 text-lg font-bold transition-all duration-300 active:scale-95 flex items-center justify-center",
                   people.length >= 2
@@ -1552,19 +1561,10 @@ const SplitBillContent = () => {
                     : "bg-primary/10 text-primary shadow-none opacity-80",
                 )}
               >
-                {isSavingDraft ? (
-                  <div className="flex items-center justify-center gap-2.5">
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Sabar bestie, lagi diproses... ✨</span>
-                  </div>
-                ) : (
-                  <>
-                    {people.length < 2
-                      ? `Tambah ${2 - people.length} Orang Lagi`
-                      : "Lanjut ke Input Pengeluaran"}
-                    <ChevronRight className="ml-2 w-5 h-5" />
-                  </>
-                )}
+                {people.length < 2
+                  ? `Tambah ${2 - people.length} Orang Lagi`
+                  : "Lanjut ke Input Pengeluaran"}
+                <ChevronRight className="ml-2 w-5 h-5" />
               </Button>
             )}
 
@@ -1586,7 +1586,9 @@ const SplitBillContent = () => {
 
                 <Button
                   onClick={nextStep}
-                  disabled={expenses.length === 0 || isSavingDraft}
+                  disabled={expenses.length === 0}
+                  loading={isSavingDraft}
+                  loadingText="Menyimpan..."
                   className={cn(
                     "w-full h-14 text-base font-bold transition-all duration-300 flex items-center justify-center",
                     expenses.length > 0 &&
@@ -1598,26 +1600,17 @@ const SplitBillContent = () => {
                     "opacity-100 bg-primary/10 text-primary/40 shadow-none",
                   )}
                 >
-                  {isSavingDraft ? (
-                    <div className="flex items-center justify-center gap-2.5">
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </div>
-                  ) : (
-                    <>
-                      {(() => {
-                        const totalUnassigned = unassignedCount + unassignedAdxCount;
-                        if (expenses.length > 0 && totalUnassigned === 0) {
-                          return "Lanjut ke detail";
-                        }
-                        if (totalUnassigned > 0) {
-                          return `Atur ${totalUnassigned} item lagi`;
-                        }
-                        return "Lanjut";
-                      })()}
-                      <ChevronRight className="ml-2 w-5 h-5" />
-                    </>
-                  )}
+                  {(() => {
+                    const totalUnassigned = unassignedCount + unassignedAdxCount;
+                    if (expenses.length > 0 && totalUnassigned === 0) {
+                      return "Lanjut ke detail";
+                    }
+                    if (totalUnassigned > 0) {
+                      return `Atur ${totalUnassigned} item lagi`;
+                    }
+                    return "Lanjut";
+                  })()}
+                  <ChevronRight className="ml-2 w-5 h-5" />
                 </Button>
               </>
             )}
@@ -1632,20 +1625,12 @@ const SplitBillContent = () => {
                 {!isAuthenticated && (
                   <Button
                     onClick={nextStep}
-                    disabled={isCalculating}
+                    loading={isCalculating}
+                    loadingText="Menghitung..."
                     variant="outline"
                     className="h-14 text-base font-bold border-primary/20 text-primary hover:bg-primary/5 active:scale-95 transition-all flex items-center justify-center"
                   >
-                    {isCalculating ? (
-                      <div className="flex items-center justify-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Menghitung...</span>
-                      </div>
-                    ) : (
-                      <>
-                        <Eye className="mr-1.5 w-4 h-4" /> Lihat hasil
-                      </>
-                    )}
+                    <Eye className="mr-1.5 w-4 h-4" /> Lihat hasil
                   </Button>
                 )}
 
@@ -1657,35 +1642,25 @@ const SplitBillContent = () => {
                         return;
                       }
                       // If authenticated, do the save and calculate
-                      setIsCalculating(true);
-                      saveDraft()
-                        .then(() => handleFinalize())
-                        .catch(() => setIsCalculating(false));
+                      saveAndFinalize();
                     };
 
                     if (!isVip) {
-                      getRandomAdCampaign().then((selectedAd) => {
+                      // Returned, so the button shows its spinner while the ad loads
+                      return getRandomAdCampaign().then((selectedAd) => {
                         setCurrentAd(selectedAd);
                         setOnAdFinishedCallback(() => action);
                         setShowAdModal(true);
                       });
-                      return;
                     }
                     action();
                   }}
-                  disabled={isCalculating || isFinalizing}
+                  disabled={isCalculating}
+                  loading={isFinalizing || (isCalculating && isAuthenticated)}
+                  loadingText="Menyimpan..."
                   className="h-14 text-base font-bold bg-primary text-white active:scale-95 transition-all flex items-center justify-center"
                 >
-                  {isCalculating || isFinalizing ? (
-                    <div className="flex items-center justify-center gap-2">
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Menyimpan...</span>
-                    </div>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="mr-1.5 w-4 h-4" /> {isAuthenticated ? "Hitung & simpan" : "Simpan"}
-                    </>
-                  )}
+                  <CheckCircle2 className="mr-1.5 w-4 h-4" /> {isAuthenticated ? "Hitung & simpan" : "Simpan"}
                 </Button>
               </div>
             )}
@@ -1717,19 +1692,11 @@ const SplitBillContent = () => {
                   }
                   handleFinalize();
                 }}
-                disabled={isFinalizing}
+                loading={isFinalizing}
+                loadingText="Menyimpan..."
                 className="w-full h-14 text-lg font-bold bg-primary text-white active:scale-95 transition-all !disabled:opacity-70 flex items-center justify-center"
               >
-                {isFinalizing ? (
-                  <div className="flex items-center justify-center gap-2.5">
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Lagi disimpan...</span>
-                  </div>
-                ) : (
-                  <>
-                    <CheckCircle2 className="mr-2 w-5 h-5" /> Simpan & bagikan
-                  </>
-                )}
+                <CheckCircle2 className="mr-2 w-5 h-5" /> Simpan & bagikan
               </Button>
               </>
             )}

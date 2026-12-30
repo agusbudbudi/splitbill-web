@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   History,
   Gift,
-  Loader2,
   Check,
   ChevronRight,
 } from "lucide-react";
@@ -569,10 +568,8 @@ export const AIScanForm = ({
           onManualClick={onSwitchToManual}
           action={
             <Button
-              onClick={() => {
-                trackSubscription.premiumFeatureClick("ai_scan_quota_barrier");
-                router.push("/subscription");
-              }}
+              href="/subscription"
+              onClick={() => trackSubscription.premiumFeatureClick("ai_scan_quota_barrier")}
               className="h-12 w-full text-base font-bold"
             >
               Upgrade ke VIP
@@ -623,20 +620,12 @@ export const AIScanForm = ({
                 {/* Failures are shown in the scan session modal, not here */}
                 <Button
                   onClick={() => handleScan()}
-                  disabled={isScanning}
+                  loading={isScanning}
+                  loadingText="Lagi baca struk..."
                   className="w-full h-12 text-base font-bold"
                 >
-                  {isScanning ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Lagi baca struk...
-                    </>
-                  ) : (
-                    <>
-                      <ScanAiMiniIcon className="w-6 h-6 mr-2" hue="violet" />
-                      Mulai Scan AI
-                    </>
-                  )}
+                  <ScanAiMiniIcon className="w-6 h-6 mr-2" hue="violet" />
+                  Mulai Scan AI
                 </Button>
               </div>
             ) : (

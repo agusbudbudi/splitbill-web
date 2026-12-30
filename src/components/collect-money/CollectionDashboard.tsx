@@ -14,7 +14,6 @@ import {
   Share2,
   Trash2,
   Edit2,
-  Loader2,
   Wallet,
   CheckCircle2,
   Circle,
@@ -26,6 +25,7 @@ import {
 } from "lucide-react";
 import { useWalletStore } from "@/store/useWalletStore";
 import { useRouter } from "next/navigation";
+import { Spinner } from "@/components/ui/Spinner";
 import { formatToIDR, cn, formatRelativeTime, getFriendAvatarUrl } from "@/lib/utils";
 import { toPng } from "html-to-image";
 import { toast } from "sonner";
@@ -298,9 +298,7 @@ export const CollectionDashboard = ({
                 className="text-white/80 hover:text-white hover:bg-white/10 p-2 rounded-full transition-colors disabled:opacity-50 cursor-pointer"
                 title="Bagikan Gambar"
               >
-                <Share2
-                  className={cn("w-5 h-5", isGenerating && "animate-pulse")}
-                />
+                {isGenerating ? <Spinner className="h-5 w-5" /> : <Share2 className="w-5 h-5" />}
               </button>
               <button
                 onClick={() => setIsMoreOpen(true)}

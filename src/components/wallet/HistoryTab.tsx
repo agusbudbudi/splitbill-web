@@ -1,276 +1,246 @@
 "use client";
 
 import React from "react";
-import { useWalletStore } from "@/store/useWalletStore";
-import { formatToIDR } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/Card";
-import {
-  ChevronRight,
-  FileText,
-  ReceiptText,
-  Clock,
-  Filter,
-  X,
-} from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Filter } from "lucide-react";
+import { useWalletStore } from "@/store/useWalletStore";
 import { useInvoiceStore } from "@/lib/stores/invoiceStore";
-import { cn } from "@/lib/utils";
-import { TabsUnderline } from "@/components/ui/TabsUnderline";
 import { useTransactionFilter } from "@/hooks/useTransactionFilter";
 import { TransactionFilterBottomSheet } from "@/components/history/TransactionFilterBottomSheet";
-import { Badge } from "@/components/ui/Badge";
-import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
-import { TransactionCardSkeleton } from "@/components/ui/TransactionCardSkeleton";
-import { SplitBillListCard } from "@/components/splitbill/SplitBillListCard";
+import { InvoiceListRow } from "@/components/history/InvoiceListRow";
+import { SplitBillListCard, SplitBillRowSkeleton } from "@/components/splitbill/SplitBillListCard";
+import { NavInvoiceMiniIcon, NavSplitBillMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
+import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
+import { NewInvoiceSpot } from "@/components/illustrations/spot/NewInvoiceSpot";
+import { Button } from "@/components/ui/Button";
+import { SectionCard } from "@/components/ui/SectionCard";
+import { SectionMessage } from "@/components/ui/SectionMessage";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { cn } from "@/lib/utils";
+
+type TabId = "split-bill" | "invoice";
+
+const TABS = [
+  { id: "split-bill", label: "Split bill", icon: NavSplitBillMiniIcon },
+  { id: "invoice", label: "Invoice", icon: NavInvoiceMiniIcon },
+];
+
+const LIST_CLASS = "divide-y divide-slate-100";
+const OUTLINE_BUTTON_CLASS = "border-slate-200 text-primary shadow-none";
+const PULSE = "animate-pulse bg-slate-200/80 motion-reduce:animate-none";
+
+function BillsSkeleton() {
+  return (
+    <div className={LIST_CLASS} aria-busy="true" aria-label="Memuat split bill">
+      {[0, 1, 2, 3].map((i) => (
+        <SplitBillRowSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+/** Same sections and heights as HistoryTab, for the page's Suspense fallback. */
+export function HistoryTabSkeleton() {
+  return (
+    <>
+      <SectionCard className="flex items-center gap-2 p-3">
+        <div className={cn("h-12 flex-1 rounded-sm", PULSE)} />
+        <div className={cn("h-12 w-12 shrink-0 rounded-sm", PULSE)} />
+      </SectionCard>
+      <SectionCard className="overflow-hidden">
+        <div className="flex h-[52px] items-center px-4 pt-4 pb-1">
+          <div className={cn("h-4 w-36 rounded-full", PULSE)} />
+        </div>
+        <BillsSkeleton />
+      </SectionCard>
+    </>
+  );
+}
 
 export const HistoryTab = () => {
-  const { savedBills, fetchBills, isLoading } = useWalletStore();
-  const { invoiceHistory } = useInvoiceStore();
+  const savedBills = useWalletStore((state) => state.savedBills);
+  const isLoading = useWalletStore((state) => state.isLoading);
+  const loadError = useWalletStore((state) => state.error);
+  const fetchBills = useWalletStore((state) => state.fetchBills);
+  const invoiceHistory = useInvoiceStore((state) => state.invoiceHistory);
   const searchParams = useSearchParams();
-  const defaultTab =
-    (searchParams.get("tab") as "split-bill" | "invoice") || "split-bill";
-  const [activeTab, setActiveTab] = React.useState<"split-bill" | "invoice">(
-    defaultTab,
+  const [activeTab, setActiveTab] = React.useState<TabId>(
+    searchParams.get("tab") === "invoice" ? "invoice" : "split-bill",
   );
+  const isBillTab = activeTab === "split-bill";
 
   React.useEffect(() => {
-    if (activeTab === "split-bill") {
-      fetchBills();
-    }
-  }, [activeTab, fetchBills]);
+    if (isBillTab) fetchBills();
+  }, [isBillTab, fetchBills]);
 
-  const tabs = [
-    { id: "split-bill", label: "Split Bill", icon: ReceiptText },
-    { id: "invoice", label: "Invoice", icon: FileText },
-  ] as const;
+  // Newest first in both tabs
+  const bills = React.useMemo(
+    () =>
+      [...(savedBills || [])].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+      ),
+    [savedBills],
+  );
+  const invoices = React.useMemo(() => [...(invoiceHistory || [])].reverse(), [invoiceHistory]);
 
-  type TabId = (typeof tabs)[number]["id"];
-
-  // Filter for Split Bill
-  const splitBillFilter = useTransactionFilter({
-    data: savedBills || [],
+  const billFilter = useTransactionFilter({
+    data: bills,
     getDate: (bill) => bill?.date || "",
   });
-
-  // Filter for Invoice
   const invoiceFilter = useTransactionFilter({
-    data: invoiceHistory || [],
+    data: invoices,
     getDate: (invoice) => invoice?.createdAt || "",
   });
+  const filter = isBillTab ? billFilter : invoiceFilter;
 
-  // Get current filter based on active tab
-  const currentFilter =
-    activeTab === "split-bill" ? splitBillFilter : invoiceFilter;
+  const noun = isBillTab ? "split bill" : "invoice";
+  const total = isBillTab ? bills.length : invoices.length;
+  const shown = filter.filteredData.length;
+  // With nothing to filter, the empty/loading/error states speak for themselves
+  const isFiltered = filter.hasActiveFilters && total > 0;
 
-  const renderEmptyState = ({ type }: { type: "split-bill" | "invoice" }) => {
-    if (type === "split-bill") {
+  const renderList = () => {
+    if (shown > 0) {
       return (
-        <IllustratedEmptyState
-          illustration="/img/empty-state/empty-transaction-image.png"
-          title="Belum Ada Split Bill"
-          description="Yuk buat split bill pertamamu!"
-          ctaText="Buat Split Bill"
-          ctaHref="/split-bill"
+        <div className={LIST_CLASS}>
+          {isBillTab
+            ? billFilter.filteredData.map((bill) => (
+                <SplitBillListCard key={bill.id} bill={bill} variant="row" />
+              ))
+            : invoiceFilter.filteredData.map((invoice) => (
+                <InvoiceListRow key={invoice.id} invoice={invoice} />
+              ))}
+        </div>
+      );
+    }
+
+    if (isFiltered) {
+      return (
+        <SectionMessage
+          illustration={<BillNotFoundSpot className="h-24 w-24" />}
+          title={`Gak ada ${noun} di tanggal ini`}
+          description="Coba pilih rentang tanggal yang lebih panjang."
+          action={
+            <Button variant="outline" onClick={filter.openFilter} className={OUTLINE_BUTTON_CLASS}>
+              Ubah tanggal
+            </Button>
+          }
+        />
+      );
+    }
+
+    if (isBillTab && isLoading) return <BillsSkeleton />;
+
+    if (isBillTab && loadError) {
+      return (
+        <SectionMessage
+          illustration={<BillNotFoundSpot className="h-24 w-24" />}
+          title="Gagal memuat split bill"
+          description="Cek koneksi internet kamu, lalu coba lagi."
+          action={
+            <Button variant="outline" onClick={() => fetchBills()} className={OUTLINE_BUTTON_CLASS}>
+              Coba lagi
+            </Button>
+          }
         />
       );
     }
 
     return (
-      <IllustratedEmptyState
-        illustration="/img/empty-state/empty-transaction-image.png"
-        title="Belum Ada Invoice"
-        description="Yuk buat invoice pertamamu!"
-        ctaText="Buat Invoice"
-        ctaHref="/invoice/create"
+      <SectionMessage
+        illustration={
+          isBillTab ? (
+            <EmptyReceiptSpot className="h-24 w-24" />
+          ) : (
+            <NewInvoiceSpot className="h-24 w-24" />
+          )
+        }
+        title={`Belum ada ${noun}`}
+        description={
+          isBillTab
+            ? "Split bill yang kamu simpan bakal muncul di sini."
+            : "Invoice yang kamu buat bakal muncul di sini."
+        }
+        action={
+          <Button asChild variant="outline" className={OUTLINE_BUTTON_CLASS}>
+            <Link href={isBillTab ? "/split-bill" : "/invoice/create"}>Buat {noun}</Link>
+          </Button>
+        }
       />
     );
   };
 
-  const renderFilteredEmptyState = () => (
-    <IllustratedEmptyState
-      illustration="/img/empty-state/empty-search-image.png"
-      title={`Tidak Ada ${activeTab === "split-bill" ? "Split Bill" : "Invoice"}`}
-      description="Tidak ada data dalam periode yang dipilih."
-      ctaText="Hapus Filter"
-      onCtaClick={(e) => {
-        e.preventDefault();
-        currentFilter.resetFilter();
-      }}
-    />
-  );
-
-  const renderSplitBillList = (data: typeof savedBills) => (
-    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {data.map((bill) => (
-        <SplitBillListCard key={bill.id} bill={bill} />
-      ))}
-    </div>
-  );
-
-  const renderInvoiceList = (data: typeof invoiceHistory) => (
-    <div className="space-y-4">
-      {[...data].reverse().map((invoice) => (
-        <Link
-          key={invoice.id}
-          href={`/member/history/invoice/${invoice.id}`}
-          className="block"
-        >
-          <Card className="shadow-md overflow-hidden relative hover:shadow-lg hover:shadow-primary/5 transition-all cursor-pointer group">
-            <CardContent className="p-4 flex items-stretch justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-primary/5 flex items-center justify-center">
-                  <FileText className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-foreground line-clamp-1">
-                    {invoice.invoiceNo}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground font-medium">
-                    Ke: {invoice?.billedTo?.name || "N/A"}
-                  </p>
-                  <div className="flex flex-col gap-1 mt-1">
-                    <div className="flex items-center gap-1 opacity-60">
-                      <Clock className="w-2.5 h-2.5" />
-                      <p className="text-[9px] font-medium">
-                        {new Date(invoice?.createdAt || "").toLocaleDateString(
-                          "id-ID",
-                          {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <div
-                        className={cn(
-                          "w-1 h-1 rounded-full",
-                          invoice?.status === "paid"
-                            ? "bg-green-500"
-                            : "bg-orange-500",
-                        )}
-                      />
-                      <span
-                        className={cn(
-                          "text-[9px] font-bold uppercase",
-                          invoice?.status === "paid"
-                            ? "text-green-500"
-                            : "text-orange-500",
-                        )}
-                      >
-                        {invoice?.status || ""}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="text-right flex flex-col items-end justify-between py-0.5">
-                <p className="text-xs font-black text-foreground">
-                  {formatToIDR(invoice?.total || 0)}
-                </p>
-                <div className="flex items-center gap-1">
-                  <span className="text-[10px] text-primary">Lihat Detail</span>
-                  <ChevronRight className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors ml-0.5" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
-      ))}
-    </div>
-  );
-
   return (
-    <div className="space-y-6">
-      {/* Tabs and Filter Button */}
-      <div className="flex items-center gap-3">
-        <div className="flex-1">
-          <TabsUnderline
-            options={tabs}
-            activeId={activeTab}
-            onChange={(id) => setActiveTab(id as TabId)}
-          />
-        </div>
+    <>
+      <SectionCard className="flex items-center gap-2 p-3">
+        <SegmentedControl
+          options={TABS}
+          activeId={activeTab}
+          onChange={(id) => setActiveTab(id as TabId)}
+          className="min-w-0 flex-1 p-0"
+        />
         <button
-          onClick={currentFilter.openFilter}
-          className="relative p-2.5 rounded-xl bg-white border border-primary/10 hover:bg-primary/5 transition-all cursor-pointer shadow-sm hover:shadow-md"
+          type="button"
+          onClick={filter.openFilter}
+          disabled={total === 0}
+          aria-label={isFiltered ? "Filter tanggal, sedang aktif" : "Filter tanggal"}
+          className={cn(
+            "relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50",
+            isFiltered
+              ? "border-primary/40 bg-primary/10 text-primary"
+              : "border-slate-200/80 bg-white text-slate-600 enabled:hover:bg-slate-50 enabled:active:bg-slate-100",
+          )}
         >
-          <Filter className="w-5 h-5 text-primary" />
-          {currentFilter.hasActiveFilters && (
-            <Badge
-              variant="default"
-              className="absolute -top-1.5 -right-1.5 w-5 h-5 p-0 flex items-center justify-center text-[10px] font-bold"
-            >
-              {currentFilter.activeFilterCount}
-            </Badge>
+          <Filter className="h-5 w-5" aria-hidden />
+          {isFiltered && (
+            <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-primary ring-2 ring-white" />
           )}
         </button>
-      </div>
+      </SectionCard>
 
-      {/* Active Filter Summary */}
-      {currentFilter.hasActiveFilters && (
-        <div className="bg-primary/5 border border-primary/10 rounded-sm p-3 flex items-center justify-between animate-in slide-in-from-top-2">
-          <div className="flex-1">
-            <p className="text-xs font-bold text-primary">
-              Menampilkan {currentFilter.filteredData.length} dari{" "}
-              {activeTab === "split-bill"
-                ? savedBills.length
-                : invoiceHistory.length}{" "}
-              transaksi
-            </p>
-            <p className="text-[10px] text-muted-foreground mt-0.5">
-              {currentFilter.getFilterSummary()}
-            </p>
+      <SectionCard
+        role="tabpanel"
+        aria-label={isBillTab ? "Split bill" : "Invoice"}
+        className="overflow-hidden"
+      >
+        {/* Top-aligned, so the title stays put when the filter summary appears */}
+        <div className="flex items-start justify-between gap-3 px-4 pt-5 pb-2">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-foreground">Semua {noun}</h2>
+            {isFiltered && (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {shown} dari {total} · {filter.getFilterSummary()}
+              </p>
+            )}
           </div>
-          <button
-            onClick={currentFilter.resetFilter}
-            className="p-1.5 rounded-lg hover:bg-white/50 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4 text-muted-foreground" />
-          </button>
+          {isFiltered ? (
+            <button
+              type="button"
+              onClick={filter.resetFilter}
+              className="relative -mt-1 h-8 shrink-0 cursor-pointer rounded-full bg-primary/5 px-3 text-xs font-bold text-primary transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:bg-primary/10"
+            >
+              Hapus filter
+            </button>
+          ) : (
+            total > 0 && (
+              <span className="shrink-0 text-xs font-semibold leading-6 text-muted-foreground">
+                {total} {noun}
+              </span>
+            )
+          )}
         </div>
-      )}
+        {renderList()}
+      </SectionCard>
 
-      {/* List Content */}
-      <div className="min-h-[300px]">
-        {activeTab === "split-bill" && isLoading && savedBills.length === 0 ? (
-          <div className="space-y-4">
-            {[1, 2, 3].map((i) => (
-              <TransactionCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : activeTab === "split-bill" ? (
-          splitBillFilter.filteredData.length > 0
-            ? renderSplitBillList(splitBillFilter.filteredData)
-            : currentFilter.hasActiveFilters
-              ? renderFilteredEmptyState()
-              : renderEmptyState({ type: "split-bill" })
-        ) : invoiceFilter.filteredData.length > 0 ? (
-          renderInvoiceList(invoiceFilter.filteredData)
-        ) : currentFilter.hasActiveFilters ? (
-          renderFilteredEmptyState()
-        ) : (
-          renderEmptyState({ type: "invoice" })
-        )}
-      </div>
-
-      {/* Filter Bottom Sheets */}
       <TransactionFilterBottomSheet
-        isOpen={splitBillFilter.isFilterOpen}
-        onClose={splitBillFilter.closeFilter}
-        onApplyFilter={splitBillFilter.applyFilter}
-        onResetFilter={splitBillFilter.resetFilter}
-        currentFilters={splitBillFilter.filters}
+        isOpen={filter.isFilterOpen}
+        onClose={filter.closeFilter}
+        onApplyFilter={filter.applyFilter}
+        onResetFilter={filter.resetFilter}
+        currentFilters={filter.filters}
       />
-      <TransactionFilterBottomSheet
-        isOpen={invoiceFilter.isFilterOpen}
-        onClose={invoiceFilter.closeFilter}
-        onApplyFilter={invoiceFilter.applyFilter}
-        onResetFilter={invoiceFilter.resetFilter}
-        currentFilters={invoiceFilter.filters}
-      />
-    </div>
+    </>
   );
 };

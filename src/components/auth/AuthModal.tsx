@@ -43,7 +43,7 @@ export function AuthModal({
   // silently bouncing users back to "/" after Google login.
   const googleCallbackUrl = currentRedirect;
 
-  const loginUrl = `/login?redirect=${encodeURIComponent(currentRedirect)}`;
+  const loginUrl = `/login?method=email&redirect=${encodeURIComponent(currentRedirect)}`;
   const registerUrl = `/register?redirect=${encodeURIComponent(currentRedirect)}`;
 
   return (
@@ -105,7 +105,7 @@ export function AuthModal({
             className="flex h-12 w-full items-center justify-center gap-2.5 rounded-sm border border-slate-200 bg-white font-semibold text-foreground transition-colors hover:bg-slate-50 active:bg-slate-100"
           >
             <EmailMiniIcon className="h-6 w-6" hue="blue" />
-            <span>Masuk dengan Email</span>
+            <span>Masuk pakai email</span>
           </Link>
         </div>
 

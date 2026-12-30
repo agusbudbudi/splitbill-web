@@ -182,7 +182,7 @@ export const ICONS: IconEntry[] = [
     hue: "blue",
     description: "Amplop dengan lipatan: masuk/daftar atau kirim lewat email.",
     tags: ["email", "surel", "mail", "amplop", "envelope", "login", "masuk", "daftar", "pesan"],
-    usedIn: ["AuthModal: tombol Masuk dengan Email", "Profil member: baris Hubungi kami"],
+    usedIn: ["AuthModal, /login, /register: tombol pakai email", "Profil member: baris Hubungi kami"],
     addedOn: "2026-12-27",
     render: (c) => <EmailMiniIcon className={c} hue="blue" />,
   },

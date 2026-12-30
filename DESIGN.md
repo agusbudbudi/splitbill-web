@@ -205,6 +205,7 @@ Elemen mengambang menempel di tepi layar dan tidak boleh menutupi nominal. Di HP
 | Pilih orang di baris daftar | [PersonChip](src/components/splitbill/PersonChip.tsx): hijau untuk pembayar, biru untuk yang ikut split |
 | Pilih orang di form | [PersonSelector](src/components/splitbill/PersonSelector.tsx) |
 | Tambah peserta | [ParticipantsFormCard](src/components/splitbill/ParticipantsFormCard.tsx) |
+| Daftar rekening atau e-wallet dengan tombol salin | [PaymentMethodsSection](src/components/wallet/PaymentMethodsSection.tsx) |
 | Avatar | `getFriendAvatarUrl(nama, ukuran)`. Jangan membuat URL DiceBear sendiri |
 
 ### Tombol

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ScanAiMiniIcon, VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { ScanLockedSpot } from "@/components/illustrations/spot/ScanLockedSpot";
 import { ScanReceiptSpot } from "@/components/illustrations/spot/ScanReceiptSpot";
-import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { getGuestScanQuota, GUEST_LIMIT } from "@/lib/utils/guestQuota";
@@ -34,7 +33,6 @@ const CardVariant = ({
   className?: string;
   showRedirect?: boolean;
 }) => {
-  const router = useRouter();
   const { isAuthenticated, user } = useAuthStore();
   const [mounted, setMounted] = useState(false);
 
@@ -78,10 +76,8 @@ const CardVariant = ({
             <Link href="/split-bill?step=1">Isi manual</Link>
           </Button>
           <Button
-            onClick={() => {
-              trackSubscription.premiumFeatureClick("ai_scan_quota_barrier");
-              router.push("/subscription");
-            }}
+            href="/subscription"
+            onClick={() => trackSubscription.premiumFeatureClick("ai_scan_quota_barrier")}
             className="h-12 px-3 font-bold"
           >
             Upgrade ke VIP

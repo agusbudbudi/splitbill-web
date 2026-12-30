@@ -6,10 +6,12 @@ import { cn, getDicebearAvatarUrl } from "@/lib/utils";
 interface AuthLayoutProps {
   title: string;
   description: string;
+  /** Status picture above the title, on every screen size. Replaces the phone illustration and social proof. */
+  art?: React.ReactNode;
   /** "Belum punya akun?" and where it leads. */
-  switchText: string;
-  switchLabel: string;
-  switchHref: string;
+  switchText?: string;
+  switchLabel?: string;
+  switchHref?: string;
   children: React.ReactNode;
 }
 
@@ -59,7 +61,7 @@ const SocialProof = ({ className }: { className?: string }) => (
 const HERO_FADE = "[mask-image:linear-gradient(to_bottom,black_78%,transparent)]";
 
 /** One white page on phones; from md up, the illustration gets its own panel. */
-export function AuthLayout({ title, description, switchText, switchLabel, switchHref, children }: AuthLayoutProps) {
+export function AuthLayout({ art, title, description, switchText, switchLabel, switchHref, children }: AuthLayoutProps) {
   return (
     <div className="flex min-h-dvh bg-white">
       <aside className="hidden w-1/2 flex-col items-center justify-center gap-6 bg-primary/5 p-8 text-center md:flex">
@@ -83,32 +85,40 @@ export function AuthLayout({ title, description, switchText, switchLabel, switch
         <div className="w-full max-w-[400px]">
           <div className="flex flex-col items-center text-center md:items-start md:text-left">
             <Logo />
-            <Image
-              src="/img/hero-auth.png"
-              alt=""
-              width={330}
-              height={220}
-              sizes="330px"
-              className={cn("mt-2 h-auto w-full max-w-[330px] md:hidden", HERO_FADE)}
-              priority
-            />
-            <h1 className="mt-3 text-xl font-bold text-foreground md:mt-6">{title}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+            {art ? (
+              <div className="mt-6">{art}</div>
+            ) : (
+              <Image
+                src="/img/hero-auth.png"
+                alt=""
+                width={330}
+                height={220}
+                sizes="330px"
+                className={cn("mt-2 h-auto w-full max-w-[330px] md:hidden", HERO_FADE)}
+                priority
+              />
+            )}
+            <div aria-live="polite">
+              <h1 className="mt-3 text-xl font-bold text-foreground md:mt-6">{title}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+            </div>
           </div>
 
           <div className="mt-6">{children}</div>
 
-          <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1 text-sm text-muted-foreground">
-            {switchText}
-            <Link
-              href={switchHref}
-              className="inline-flex h-11 items-center rounded-sm px-1 font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-            >
-              {switchLabel}
-            </Link>
-          </p>
+          {switchHref && (
+            <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1 text-sm text-muted-foreground">
+              {switchText}
+              <Link
+                href={switchHref}
+                className="inline-flex h-11 items-center rounded-sm px-1 font-bold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                {switchLabel}
+              </Link>
+            </p>
+          )}
 
-          <SocialProof className="mt-2 bg-slate-50 md:hidden" />
+          {!art && <SocialProof className="mt-2 bg-slate-50 md:hidden" />}
         </div>
       </main>
     </div>

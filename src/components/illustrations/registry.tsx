@@ -56,6 +56,7 @@ import { ScanOfflineSpot } from "./spot/ScanOfflineSpot";
 import { ReceiptMismatchSpot } from "./spot/ReceiptMismatchSpot";
 import { RatingSpot } from "./spot/RatingSpot";
 import { BillNotFoundSpot } from "./spot/BillNotFoundSpot";
+import { EmailInvalidSpot, EmailOfflineSpot, EmailPendingSpot, EmailVerifiedSpot } from "./spot/EmailStatusSpots";
 import type { HueName } from "./spot/tokens";
 
 export type IconTier = "mini" | "spot";
@@ -643,6 +644,54 @@ export const ICONS: IconEntry[] = [
     usedIn: ["Detail split bill: state Split bill tidak ditemukan", "Panel member Split Bill dan Home member: gagal memuat daftar", "Aktivitas (/member/history): gagal memuat, atau kosong di tanggal yang difilter", "Pesanan saya: gagal memuat, atau detail pesanan gak ketemu", "Paket VIP (/subscription) dan pembayaran: gagal memuat, gak ketemu, atau kedaluwarsa", "Membership (/member/membership) dan Level (/member/level): gagal memuat"],
     addedOn: "2026-12-28",
     render: (c) => <BillNotFoundSpot className={c} />,
+  },
+  {
+    id: "sb-spot-email-pending",
+    name: "Email menunggu",
+    tier: "spot",
+    component: "EmailPendingSpot",
+    importPath: "@/components/illustrations/spot/EmailStatusSpots",
+    description: "Amplop biru dengan badge titik tiga amber: link sedang diperiksa atau menunggu dibuka.",
+    tags: ["email", "verifikasi", "verify", "amplop", "envelope", "menunggu", "pending", "cek email", "inbox"],
+    usedIn: ["Verifikasi email (/verify): memeriksa link, minta link baru, dan link terkirim"],
+    addedOn: "2026-12-30",
+    render: (c) => <EmailPendingSpot className={c} />,
+  },
+  {
+    id: "sb-spot-email-verified",
+    name: "Email terverifikasi",
+    tier: "spot",
+    component: "EmailVerifiedSpot",
+    importPath: "@/components/illustrations/spot/EmailStatusSpots",
+    description: "Amplop biru dengan badge centang hijau: email terverifikasi, akun aktif.",
+    tags: ["email", "verifikasi", "verify", "amplop", "envelope", "berhasil", "success", "aktif", "centang"],
+    usedIn: ["Verifikasi email (/verify): berhasil"],
+    addedOn: "2026-12-30",
+    render: (c) => <EmailVerifiedSpot className={c} />,
+  },
+  {
+    id: "sb-spot-email-invalid",
+    name: "Link email gak berlaku",
+    tier: "spot",
+    component: "EmailInvalidSpot",
+    importPath: "@/components/illustrations/spot/EmailStatusSpots",
+    description: "Amplop biru dengan badge tanda seru amber: link kedaluwarsa atau udah dipakai.",
+    tags: ["email", "verifikasi", "verify", "amplop", "envelope", "kedaluwarsa", "expired", "invalid", "link salah"],
+    usedIn: ["Verifikasi email (/verify): link ditolak"],
+    addedOn: "2026-12-30",
+    render: (c) => <EmailInvalidSpot className={c} />,
+  },
+  {
+    id: "sb-spot-email-offline",
+    name: "Email gagal diperiksa",
+    tier: "spot",
+    component: "EmailOfflineSpot",
+    importPath: "@/components/illustrations/spot/EmailStatusSpots",
+    description: "Amplop biru dengan badge wifi dicoret slate: koneksi putus, coba lagi.",
+    tags: ["email", "verifikasi", "verify", "amplop", "envelope", "offline", "koneksi", "gagal", "coba lagi"],
+    usedIn: ["Verifikasi email (/verify): koneksi atau server bermasalah"],
+    addedOn: "2026-12-30",
+    render: (c) => <EmailOfflineSpot className={c} />,
   },
 ];
 

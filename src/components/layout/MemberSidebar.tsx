@@ -1,117 +1,96 @@
 "use client";
 
-import React, { useRef, useCallback } from "react";
-import { Home, ReceiptText, Camera, History } from "lucide-react";
+import React, { useRef } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { cn } from "@/lib/utils";
-import { useSplitBillStore } from "@/store/useSplitBillStore";
+import { usePathname } from "next/navigation";
+import {
+  NavActivityMiniIcon,
+  NavHomeMiniIcon,
+  NavInvoiceMiniIcon,
+  NavScanMiniIcon,
+  NavSplitBillMiniIcon,
+  type MiniIconProps,
+} from "@/components/illustrations/icons/MiniIcons";
+import { useReceiptCapture } from "@/hooks/useReceiptCapture";
 import { useAuthStore } from "@/lib/stores/authStore";
-import { toast } from "sonner";
-import { compressImageFile } from "@/lib/utils/imageCompress";
+import { cn } from "@/lib/utils";
 
+const ITEM_CLASS =
+  "group relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-primary";
+
+/** Name of the icon, next to it on hover and keyboard focus. */
+const Tooltip = ({ children }: { children: string }) => (
+  <span className="pointer-events-none absolute left-full top-1/2 ml-3 -translate-y-1/2 whitespace-nowrap rounded-[8px] bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100">
+    {children}
+  </span>
+);
+
+interface RailLinkProps {
+  href: string;
+  label: string;
+  icon: React.ComponentType<MiniIconProps>;
+  active?: boolean;
+}
+
+const RailLink = ({ href, label, icon: Icon, active = false }: RailLinkProps) => (
+  <Link
+    href={href}
+    aria-current={active ? "page" : undefined}
+    className={cn(ITEM_CLASS, active && "bg-primary/10 hover:bg-primary/10")}
+  >
+    <Icon hue={active ? "blue" : "slate"} className="h-6 w-6" />
+    <Tooltip>{label}</Tooltip>
+  </Link>
+);
+
+/**
+ * Desktop icon rail on pages outside /member (wizards, public details), which
+ * have no MemberSidebarNav. Same items and order as the bottom nav on phones.
+ */
 export const MemberSidebar = () => {
   const pathname = usePathname();
-  const router = useRouter();
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const { setPendingCapturedImage } = useSplitBillStore();
-  const { isAuthenticated } = useAuthStore();
-
-  const handleCameraCapture = useCallback(() => {
-    cameraInputRef.current?.click();
-  }, []);
-
-  const handleFileChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      const onCaptured = (dataUrl: string) => {
-        setPendingCapturedImage(dataUrl);
-        toast.success("Foto tersimpan! 📸", {
-          description: "Tambahkan teman dulu, lalu lanjut ke scan AI.",
-          duration: 3000,
-        });
-        router.push("/split-bill?step=1");
-      };
-
-      compressImageFile(file)
-        .then(onCaptured)
-        .catch((err) => {
-          console.warn("Image compression failed, using original file:", err);
-          const reader = new FileReader();
-          reader.onloadend = () => onCaptured(reader.result as string);
-          reader.readAsDataURL(file);
-        });
-
-      e.target.value = "";
-    },
-    [setPendingCapturedImage, router],
-  );
-
-  const menuItems = [
-    { icon: Home, label: "Home", href: "/member" },
-    { icon: ReceiptText, label: "Split Bill", href: "/split-bill" },
-    { icon: Camera, label: "Scan Bill", onClick: handleCameraCapture },
-    {
-      icon: History,
-      label: "Aktivitas",
-      href: isAuthenticated ? "/member/history" : "/login",
-      activeHref: "/member/history"
-    },
-  ];
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const handleFileChange = useReceiptCapture();
 
   return (
-    <aside className="hidden lg:flex flex-col items-center py-2 w-14 fixed left-6 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-xl border border-slate-100 rounded-full shadow-soft z-50 gap-3">
-      {menuItems.map((item) => {
-        const Icon = item.icon;
-        const targetHref = "activeHref" in item ? item.activeHref : item.href;
-        const isActive = targetHref
-          ? (targetHref === "/member" ? (pathname === "/member" || pathname === "/") : pathname.startsWith(targetHref))
-          : false;
-
-        const content = (
-          <div
-            key={item.label}
-            className={cn(
-              "group relative flex flex-col items-center cursor-pointer transition-all duration-300",
-              isActive ? "scale-105" : "hover:scale-105"
-            )}
-            onClick={item.onClick}
-          >
-            <div className={cn(
-              "p-2.5 rounded-full transition-all duration-300",
-              isActive
-                ? "bg-primary text-white shadow-md shadow-primary/20"
-                : "text-slate-400 hover:text-primary hover:bg-primary/5"
-            )}>
-              <Icon className={cn("w-5 h-5", isActive && "stroke-[2.5px]")} />
-            </div>
-
-            {/* Custom Tooltip - instant appearance on hover */}
-            <div className="absolute left-[130%] top-1/2 -translate-y-1/2 bg-slate-900 text-white text-[11px] font-bold py-1.5 px-3 rounded-lg shadow-lg pointer-events-none opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 transition-all duration-75 origin-left whitespace-nowrap z-50">
-              {item.label}
-              {/* Tooltip Arrow */}
-              <div className="absolute right-full top-1/2 -translate-y-1/2 border-y-4 border-r-4 border-y-transparent border-r-slate-900 ml-[-4px]"></div>
-            </div>
-          </div>
-        );
-
-        return item.href ? (
-          <Link key={item.label} href={item.href} className="w-full flex justify-center">
-            {content}
-          </Link>
-        ) : content;
-      })}
+    <nav
+      aria-label="Navigasi utama"
+      className="fixed left-6 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 rounded-full border border-slate-200/80 bg-white p-1.5 lg:flex"
+    >
+      <RailLink href={isAuthenticated ? "/member" : "/"} label="Home" icon={NavHomeMiniIcon} />
+      <RailLink
+        href={isAuthenticated ? "/member/split-bill" : "/split-bill"}
+        label="Split bill"
+        icon={NavSplitBillMiniIcon}
+        active={pathname === "/split-bill" || pathname.startsWith("/split-bill/")}
+      />
+      <button type="button" onClick={() => fileInputRef.current?.click()} className={ITEM_CLASS}>
+        <NavScanMiniIcon hue="violet" className="h-6 w-6" />
+        <Tooltip>Scan struk</Tooltip>
+      </button>
+      <RailLink
+        href={isAuthenticated ? "/member/invoice" : "/invoice"}
+        label="Invoice"
+        icon={NavInvoiceMiniIcon}
+        active={pathname === "/invoice" || pathname.startsWith("/invoice/")}
+      />
+      <RailLink
+        href={isAuthenticated ? "/member/history" : "/login"}
+        label="Aktivitas"
+        icon={NavActivityMiniIcon}
+        active={pathname.startsWith("/history/")}
+      />
 
       <input
-        ref={cameraInputRef}
+        ref={fileInputRef}
         type="file"
         accept="image/*"
         capture="environment"
         className="hidden"
+        tabIndex={-1}
         onChange={handleFileChange}
       />
-    </aside>
+    </nav>
   );
 };

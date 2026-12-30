@@ -47,7 +47,7 @@ export const NavigationMenu = () => (
               className="h-12 w-12 object-contain"
             />
             {item.badge && (
-              <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold leading-tight text-violet-700 ring-2 ring-white">
+              <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold leading-tight text-violet-700 ring-2 ring-white">
                 {item.badge}
               </span>
             )}

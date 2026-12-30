@@ -2,66 +2,52 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { cn, getAvatarUrl } from "@/lib/utils";
-import { useAuthStore } from "@/lib/stores/authStore";
 import { PremiumBanner } from "@/components/subscription/PremiumBanner";
-import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { useAuthStore } from "@/lib/stores/authStore";
+import { cn, getAvatarUrl } from "@/lib/utils";
 
+/** Who is signed in and their VIP status, on top of the member sidebar. */
 export function SidebarProfileCard() {
-  const { user: authUser } = useAuthStore();
-
-  const user = authUser || {
-    name: "Guest User",
-    email: "guest@splitbill.app",
-  };
-  const avatarUrl = getAvatarUrl(user);
-  const isVip = authUser?.subscriptionStatus === "active";
+  const pathname = usePathname();
+  const user = useAuthStore((state) => state.user);
+  const isVip = user?.subscriptionStatus === "active";
+  const isActive = pathname === "/member/profile";
 
   return (
-    <div className="rounded-xs border border-border/50 bg-card overflow-hidden">
+    <div className="space-y-1 rounded-sm border border-slate-200/80 bg-white p-2">
       <Link
         href="/member/profile"
-        className="flex items-center gap-3 p-3 hover:bg-accent/40 transition-colors"
+        aria-current={isActive ? "page" : undefined}
+        className={cn(
+          "flex items-center gap-3 rounded-sm p-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+          isActive ? "bg-primary/10" : "hover:bg-slate-50 active:bg-slate-100",
+        )}
       >
-        <div
+        <span
           className={cn(
-            "relative flex items-center justify-center rounded-full transition-all duration-500 shrink-0",
-            isVip
-              ? "w-12 h-12 p-[3px] bg-gradient-gold shadow-[0_0_15px_rgba(246,226,122,0.3)]"
-              : "w-11 h-11 border-2 border-primary/20 bg-primary/5 shadow-sm",
+            "h-11 w-11 shrink-0 rounded-full",
+            isVip ? "bg-gradient-gold p-0.5" : "border-2 border-primary/20",
           )}
         >
-          <div className="w-full h-full rounded-full overflow-hidden bg-white/20">
-            <img src={avatarUrl} alt="User Avatar" className="w-full h-full object-cover" />
-          </div>
-          {isVip && (
-            <div className="absolute -bottom-0 -right-0 w-4.5 h-4.5 bg-white rounded-full flex items-center justify-center shadow-lg border border-slate-100 z-10 p-0.5">
-              <VipMiniIcon className="w-full h-full" title="VIP" />
-            </div>
-          )}
-        </div>
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex items-center gap-1.5">
-            <h2 className="font-bold text-sm leading-tight tracking-tight text-foreground truncate">
-              {user.name}
-            </h2>
-            {isVip && (
-              <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-primary to-violet-600 text-[9px] font-bold text-white uppercase tracking-wider">
-                VIP
-              </span>
-            )}
-          </div>
-          <p className="text-[12px] font-medium text-muted-foreground truncate">{user.email}</p>
-        </div>
-        <ChevronRight className="w-4 h-4 text-muted-foreground/50 shrink-0" />
+          <img
+            src={getAvatarUrl(user)}
+            alt=""
+            className="h-full w-full rounded-full bg-slate-50 object-cover"
+          />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold text-foreground">{user?.name || "Tamu"}</span>
+          {user?.email && <span className="block truncate text-xs text-muted-foreground">{user.email}</span>}
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       </Link>
 
       <PremiumBanner
-        status={(authUser?.subscriptionStatus as "active" | "expired" | "free") ?? "free"}
-        embedded
+        status={(user?.subscriptionStatus as "active" | "expired" | "free") ?? "free"}
+        soft
         compact
-        href="/member/membership"
       />
     </div>
   );

@@ -121,6 +121,10 @@ Ada tiga jenis. **Tombol sticky dan bottom nav tidak dipakai bersamaan** karena 
 | Detail publik | `/history/split-bill/[id]` | Judul halaman, tombol kembali | `Footer` (bottom nav) |
 | Panel member | `/member/history/split-bill/[id]` | Dari layout member | Bottom nav dari layout member |
 
+### Navigasi di desktop
+
+Mulai 1024px, bottom nav diganti [MemberSidebarNav](src/components/member/MemberSidebarNav.tsx) di halaman `/member`, dan bar ikon [MemberSidebar](src/components/layout/MemberSidebar.tsx) di halaman lain. Aturannya sama dengan bottom nav: mini ikon `Nav…`, `blue` untuk menu aktif dan `slate` untuk yang lain. Menu aktif berlatar `bg-primary/10`, dengan label tetap `text-foreground`. Jumlah total ditulis abu-abu, bukan badge biru, supaya tidak dikira notifikasi.
+
 ### Section flat di HP
 
 Dasarnya [SectionCard.tsx](src/components/ui/SectionCard.tsx). Di dalam `FlatSectionsProvider`, `SectionCard` melebar ke tepi layar di bawah 640px dan tetap menjadi kartu di atasnya.

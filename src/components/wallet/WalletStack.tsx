@@ -280,7 +280,7 @@ export function WalletStack({ initialOpenId }: { initialOpenId?: string | null }
                           <Button variant="outline" onClick={() => copy(m)} className="h-11 gap-1.5 px-2 [&_svg]:shrink-0 border-slate-200 text-sm font-bold">
                             <CopyMiniIcon className="h-5 w-5" hue="blue" /> Salin
                           </Button>
-                          <Button variant="outline" onClick={() => share([m], m.providerName)} className="h-11 gap-1.5 px-2 [&_svg]:shrink-0 border-slate-200 text-sm font-bold">
+                          <Button variant="outline" onClick={() => void share([m], m.providerName)} className="h-11 gap-1.5 px-2 [&_svg]:shrink-0 border-slate-200 text-sm font-bold">
                             <ShareMiniIcon className="h-5 w-5" hue="green" /> Bagikan
                           </Button>
                           <Button
@@ -306,7 +306,7 @@ export function WalletStack({ initialOpenId }: { initialOpenId?: string | null }
           {paymentMethods.length > 1 && (
             <Button
               variant="outline"
-              onClick={() => share(paymentMethods, "all_methods")}
+              onClick={() => void share(paymentMethods, "all_methods")}
               className="h-12 w-full gap-2 border-primary/30 text-sm font-bold text-primary"
             >
               <Share2 className="h-4 w-4" /> Bagikan semua rekening

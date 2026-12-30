@@ -23,6 +23,7 @@ import {
   Download,
   Pencil,
 } from "lucide-react";
+import { Spinner } from "@/components/ui/Spinner";
 import { cn, getFriendAvatarUrl } from "@/lib/utils";
 import { toast } from "sonner";
 import { ShareGoalReceipt } from "@/components/goals/ShareGoalReceipt";
@@ -345,9 +346,7 @@ export const GoalDetailView = ({
                 className="text-white/80 hover:text-white hover:bg-white/10 p-2 rounded-full transition-colors disabled:opacity-50 cursor-pointer"
                 title="Bagikan Progress"
               >
-                <Share2
-                  className={cn("w-5 h-5", isSharing && "animate-pulse")}
-                />
+                {isSharing ? <Spinner className="h-5 w-5" /> : <Share2 className="w-5 h-5" />}
               </button>
               <button
                 onClick={() => setShowDeleteConfirm(true)}

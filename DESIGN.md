@@ -197,6 +197,7 @@ Elemen mengambang menempel di tepi layar dan tidak boleh menutupi nominal. Di HP
 | Section | [SectionCard](src/components/ui/SectionCard.tsx) |
 | Tombol | [Button](src/components/ui/Button.tsx): `default` untuk aksi utama, `outline` untuk alternatif, `ghost` untuk aksi ringan |
 | Input | [Input](src/components/ui/Input.tsx), [CurrencyInput](src/components/ui/CurrencyInput.tsx) |
+| Centang satu pilihan | [Checkbox](src/components/ui/Checkbox.tsx), dibungkus `<label>` supaya seluruh barisnya bisa ditekan |
 | Pilih 1 dari 2–3 tampilan | [SegmentedControl](src/components/ui/SegmentedControl.tsx) |
 | Form atau pilihan tambahan | [BottomSheet](src/components/ui/BottomSheet.tsx) (menjadi modal mulai 1024px) |
 | Konfirmasi hapus | [ConfirmationModal](src/components/ui/ConfirmationModal.tsx) dengan `tone="danger"` |

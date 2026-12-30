@@ -36,6 +36,17 @@ export const FLAT_BLOCK = "max-sm:-mx-4 max-sm:bg-white max-sm:p-4";
 /** Gap between sections: a thin separator on mobile, the usual spacing above. */
 export const FLAT_GAP = "max-sm:space-y-2";
 
+/**
+ * For panels inside the member layout, whose container already adds px-4/py-4:
+ * on mobile, bleeds the gray backdrop to the screen edges and gives the content
+ * back the px-4 that flat sections cancel. At least as tall as the space between
+ * header and bottom nav, and no taller, so a short page doesn't scroll.
+ */
+export const MEMBER_PANEL_BLEED = cn(
+  "max-sm:w-auto max-sm:-mx-4 max-sm:-mt-4 max-sm:-mb-8 max-sm:px-4 max-sm:pt-3 max-sm:pb-7 max-sm:min-h-[calc(100dvh-var(--member-header-h)-var(--member-banner-h)-var(--member-nav-h))]",
+  FLAT_BACKDROP,
+);
+
 export const SectionCard = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>

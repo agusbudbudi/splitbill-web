@@ -132,6 +132,8 @@ export const BottomSheet = ({
                 <div className="flex items-center gap-2">
                   {showBackButton && (
                     <button
+                      type="button"
+                      aria-label="Kembali"
                       onClick={onBack ?? onClose}
                       className="p-2 -ml-2 text-muted-foreground hover:text-foreground rounded-full hover:bg-muted/10 transition-colors cursor-pointer"
                     >
@@ -144,6 +146,8 @@ export const BottomSheet = ({
                   ? headerAction
                   : !showBackButton && (
                     <button
+                      type="button"
+                      aria-label="Tutup"
                       onClick={onClose}
                       className="p-2 -mr-2 text-muted-foreground hover:text-foreground rounded-full hover:bg-muted/10 transition-colors cursor-pointer"
                     >

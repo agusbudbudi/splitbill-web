@@ -54,25 +54,28 @@ const InvoiceSummary = ({ invoice, isDraft, floatingSummary }: InvoiceContentPro
   return (
     <Wrapper className="space-y-4 p-4">
       <div className="flex items-center gap-3">
-        {invoice.logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={invoice.logo} alt="" className="h-12 max-w-24 shrink-0 object-contain" />
-        ) : (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border border-slate-200/80 bg-slate-50">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-slate-200/80 bg-slate-50">
+          {invoice.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={invoice.logo} alt="" className="h-full w-full object-contain p-1" />
+          ) : (
             <NavInvoiceMiniIcon className="h-8 w-8" />
-          </span>
-        )}
+          )}
+        </span>
         <div className="min-w-0 flex-1">
           <h1 className="line-clamp-2 break-words text-lg font-bold text-foreground">
             {invoice.invoiceNo || "Invoice tanpa nomor"}
           </h1>
           <p className="text-xs text-muted-foreground">{formatDate(invoice.invoiceDate || invoice.createdAt)}</p>
         </div>
-        {!isDraft && <InvoiceStatusBadge status={invoice.status} className="shrink-0" />}
       </div>
 
       <div className="border-t border-slate-100 pt-4">
-        <p className="text-xs text-muted-foreground">Total tagihan</p>
+        {/* The status sits here, so the number above gets the full width */}
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs text-muted-foreground">Total tagihan</p>
+          {!isDraft && <InvoiceStatusBadge status={invoice.status} className="shrink-0" />}
+        </div>
         <p className="break-words text-3xl font-bold tracking-tight text-primary tabular-nums">
           {formatToIDR(invoice.total || 0)}
         </p>
@@ -94,8 +97,8 @@ const InvoiceSummary = ({ invoice, isDraft, floatingSummary }: InvoiceContentPro
         </Button>
         <p className="text-center text-xs text-muted-foreground">
           {isDraft
-            ? "Cek lagi isinya. Setelah disimpan gak bisa diubah."
-            : "Invoice ini cuma tersimpan di perangkat ini. Kirim PDF-nya ke penerima."}
+            ? "Setelah disimpan, isinya gak bisa diubah."
+            : "Invoice ini cuma tersimpan di perangkat ini."}
         </p>
       </div>
     </Wrapper>

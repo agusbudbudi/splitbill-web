@@ -2,23 +2,20 @@
 
 import React from "react";
 import { BucketReceipt, SplitLaterBucket } from "@/store/useSplitLaterStore";
-import { useWalletStore } from "@/store/useWalletStore";
-import { Card, CardContent } from "@/components/ui/Card";
-import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
-import { formatToIDR, getDicebearAvatarUrl } from "@/lib/utils";
-import {
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Share2,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { HowToReadSummary } from "@/components/splitbill/HowToReadSummary";
+import { useWalletStore, type SavedBill } from "@/store/useWalletStore";
+import { ArrowRight, Check, ChevronDown, Copy, Share2 } from "lucide-react";
+import { CheckMiniIcon, TransferMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
+import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
+import { SplitBadge } from "@/components/splitbill/SplitBadge";
+import { Button } from "@/components/ui/Button";
+import { SectionMessage } from "@/components/ui/SectionMessage";
+import { cn, formatToIDR, getFriendAvatarUrl } from "@/lib/utils";
+import { mapBackendToFrontend, splitBillApi } from "@/lib/api/split-bills";
+import { haptic } from "@/lib/utils/haptics";
 import { toast } from "sonner";
 import * as htmlToImage from "html-to-image";
 import { SocialSplitLaterReceipt } from "./SocialSplitLaterReceipt";
-import Image from "next/image";
 
 interface BucketSettlementProps {
   receipts: BucketReceipt[];
@@ -48,12 +45,163 @@ interface SettlementInstruction {
   amount: number;
 }
 
+const PULSE = "animate-pulse bg-slate-200/80 motion-reduce:animate-none";
+
+const SettlementSkeleton = () => (
+  <div className="space-y-3 px-3 pb-3" aria-busy="true" aria-label="Memuat rangkuman">
+    <div className={cn("h-44 rounded-md", PULSE)} />
+    <div className={cn("h-12 rounded-sm", PULSE)} />
+  </div>
+);
+
+const BADGES: Record<string, { icon: string; className: string }> = {
+  "Si Paling Traktir": { icon: "💳", className: "bg-emerald-100 text-emerald-700" },
+  "Si Paling Sultan": { icon: "👑", className: "bg-amber-100 text-amber-700" },
+  "Si Paling Hemat": { icon: "🍃", className: "bg-blue-100 text-blue-700" },
+};
+
+/** One person: what they still pay or get, with their items per receipt behind a tap. */
+const PersonBox = ({
+  person,
+  badge,
+  isOpen,
+  onToggle,
+}: {
+  person: PersonBalance;
+  badge?: string;
+  isOpen: boolean;
+  onToggle: () => void;
+}) => {
+  // Shares are unrounded floats; under half a rupiah is settled
+  const isSettled = Math.abs(person.balance) < 0.5;
+  const isOwed = person.balance > 0;
+  const canExpand = person.items.length > 0;
+  const badgeStyle = badge ? BADGES[badge] : undefined;
+
+  const itemsByReceipt = new Map<string, SettlementItem[]>();
+  for (const item of person.items) {
+    itemsByReceipt.set(item.receiptName, [...(itemsByReceipt.get(item.receiptName) ?? []), item]);
+  }
+
+  return (
+    <div className="overflow-hidden rounded-md border border-slate-200/80 bg-white">
+      <button
+        type="button"
+        onClick={() => canExpand && onToggle()}
+        aria-expanded={canExpand ? isOpen : undefined}
+        className={cn(
+          "flex w-full items-center gap-3 px-3 py-3 text-left",
+          canExpand && "cursor-pointer transition-colors hover:bg-slate-50 active:bg-slate-100",
+        )}
+      >
+        <img
+          src={getFriendAvatarUrl(person.name, 72)}
+          alt=""
+          className="h-10 w-10 shrink-0 rounded-full border border-slate-100 bg-white"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold text-foreground">{person.name}</span>
+          {badgeStyle && (
+            <span
+              className={cn(
+                "mt-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                badgeStyle.className,
+              )}
+            >
+              <span aria-hidden>{badgeStyle.icon}</span>
+              {badge}
+            </span>
+          )}
+        </span>
+        {isSettled ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
+            <Check className="h-3.5 w-3.5" aria-hidden />
+            Lunas
+          </span>
+        ) : (
+          <span className={cn("shrink-0 text-right", isOwed ? "text-emerald-600" : "text-destructive")}>
+            <span className="block text-xs font-semibold">{isOwed ? "Akan terima" : "Harus bayar"}</span>
+            <span className="block text-base font-bold tabular-nums">{formatToIDR(Math.abs(person.balance))}</span>
+          </span>
+        )}
+        {canExpand && (
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+              isOpen && "rotate-180",
+            )}
+            aria-hidden
+          />
+        )}
+      </button>
+
+      {canExpand && isOpen && (
+        <div className="divide-y divide-dashed divide-slate-200 border-t border-dashed border-slate-200 px-3">
+          {Array.from(itemsByReceipt, ([receiptName, items]) => (
+            <div key={receiptName} className="space-y-2 py-2.5">
+              <div className="flex items-center justify-between gap-3 text-sm font-semibold text-foreground">
+                <span className="min-w-0 truncate">{receiptName}</span>
+                <span className="shrink-0 tabular-nums">
+                  {formatToIDR(items.reduce((sum, item) => sum + item.share, 0))}
+                </span>
+              </div>
+              {items.map((item, idx) => (
+                <div key={idx} className="flex items-start justify-between gap-3 text-xs">
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    <span className="truncate text-muted-foreground">{item.itemName}</span>
+                    {item.isAdditional && (
+                      <SplitBadge type={item.method === "prop" ? "proportionally" : "equally"} />
+                    )}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 font-medium tabular-nums",
+                      item.share < 0 ? "text-emerald-600" : "text-foreground",
+                    )}
+                  >
+                    {formatToIDR(item.share)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 border-t border-slate-100 bg-slate-50/70">
+        <div className="px-3 py-2">
+          <p className="text-[11px] text-muted-foreground">Sudah bayar</p>
+          <p className="text-sm font-medium text-foreground tabular-nums">{formatToIDR(person.totalPaid)}</p>
+        </div>
+        <div className="px-3 py-2 text-right">
+          <p className="text-[11px] text-muted-foreground">Bagian dia</p>
+          <p className="text-sm font-medium text-foreground tabular-nums">{formatToIDR(person.totalOwed)}</p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+type BillLookup = SavedBill | "notfound" | "failed";
+
+async function lookUpBill(id: string): Promise<BillLookup> {
+  try {
+    const response = await splitBillApi.getById(id);
+    const record = response.data?.record || response.record;
+    return record ? mapBackendToFrontend(record) : "notfound";
+  } catch (err) {
+    const { status, message } = err as Error & { status?: number };
+    const isGone = status === 404 || /tidak ditemukan|not found/i.test(message ?? "");
+    return isGone ? "notfound" : "failed";
+  }
+}
+
 export const BucketSettlement = ({
   receipts,
   participants,
   bucket,
 }: BucketSettlementProps) => {
-  const { savedBills, paymentMethods, fetchBills } = useWalletStore();
+  const { savedBills: listedBills, paymentMethods, fetchBills, isLoading } = useWalletStore();
   const [expandedPeople, setExpandedPeople] = React.useState<
     Record<string, boolean>
   >({});
@@ -64,12 +212,27 @@ export const BucketSettlement = ({
   // member sidebar mount) — a bill finalized via the split-later "Proses Struk"
   // flow never touches this store directly, so refresh it whenever this tab
   // is actually viewed instead of relying on a stale earlier fetch.
+  const [isRefreshed, setIsRefreshed] = React.useState(false);
   React.useEffect(() => {
-    fetchBills().catch((err) =>
-      console.error("Failed to refresh saved bills:", err),
-    );
+    fetchBills().finally(() => setIsRefreshed(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Copy a transfer amount as plain digits (what banking apps accept)
+  const [copiedIdx, setCopiedIdx] = React.useState<number | null>(null);
+  const copiedTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyAmount = async (idx: number, amount: number) => {
+    try {
+      await navigator.clipboard.writeText(String(amount));
+    } catch {
+      toast.error("Gagal menyalin nominal");
+      return;
+    }
+    haptic();
+    setCopiedIdx(idx);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopiedIdx(null), 2000);
+  };
 
   const togglePerson = (name: string) => {
     setExpandedPeople((prev) => ({
@@ -78,9 +241,35 @@ export const BucketSettlement = ({
     }));
   };
 
-  const completedReceipts = receipts.filter(
-    (r) => r.status === "completed" && r.splitBillId,
+  const completedReceipts = receipts.filter((r) => r.status === "completed");
+
+  // The bill list is only the recent history (one page, and a limited period on
+  // the free plan), while a Split Later can be older. Whatever it doesn't hold
+  // is fetched by id, like the split bill detail page does.
+  const [lookups, setLookups] = React.useState<Record<string, BillLookup>>({});
+  const savedBills = React.useMemo(
+    () => [...listedBills, ...Object.values(lookups).filter((l): l is SavedBill => typeof l !== "string")],
+    [listedBills, lookups],
   );
+  const unlistedIds = completedReceipts
+    .map((r) => r.splitBillId)
+    .filter((id): id is string => !!id && !listedBills.some((bill) => bill.id === id));
+  const pendingKey = isRefreshed && !isLoading ? unlistedIds.filter((id) => !lookups[id]).join(",") : "";
+
+  React.useEffect(() => {
+    if (!pendingKey) return;
+    let cancelled = false;
+    Promise.all(pendingKey.split(",").map(async (id) => [id, await lookUpBill(id)] as const)).then((found) => {
+      if (!cancelled) setLookups((prev) => ({ ...prev, ...Object.fromEntries(found) }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingKey]);
+
+  const hasFailed = unlistedIds.some((id) => lookups[id] === "failed");
+  const retryFailed = () =>
+    setLookups((prev) => Object.fromEntries(Object.entries(prev).filter(([, lookup]) => lookup !== "failed")));
 
   // Aggregate balances across all completed split bills in this bucket
   const balances = React.useMemo<PersonBalance[]>(() => {
@@ -314,7 +503,7 @@ export const BucketSettlement = ({
     if (!socialReceiptRef.current) return;
 
     setIsSharing(true);
-    const toastId = toast.loading("Menyiapkan gambar keren buat sosmed...");
+    const toastId = toast.loading("Lagi bikin gambar rangkuman...");
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -344,7 +533,7 @@ export const BucketSettlement = ({
               title: bucket.title || "Split Later Settlement",
               text: caption,
             });
-            toast.success("Berhasil dibagikan! 📸✨", { id: toastId });
+            toast.success("Gambar dibagikan", { id: toastId });
             return;
           }
         } catch (shareErr) {
@@ -361,12 +550,12 @@ export const BucketSettlement = ({
       link.href = dataUrl;
       link.click();
 
-      toast.success("Gambar berhasil dibuat! Tinggal share deh. 📸✨", {
+      toast.success("Gambar tersimpan, tinggal dibagikan", {
         id: toastId,
       });
     } catch (err) {
       console.error("Sharing failed:", err);
-      toast.error("Gagal membagikan gambar.", { id: toastId });
+      toast.error("Gagal bikin gambar, coba lagi", { id: toastId });
     } finally {
       setIsSharing(false);
     }
@@ -374,329 +563,150 @@ export const BucketSettlement = ({
 
   if (completedReceipts.length === 0) {
     return (
-      <IllustratedEmptyState
-        illustration="/img/empty-state/empty-transaction-image.png"
-        title="Belum Ada Struk yang Diproses"
-        description="Proses struk di tab Struk dulu ya!"
-      />
+      <div>
+        <SectionMessage
+          illustration={<EmptyReceiptSpot className="h-24 w-24" />}
+          title="Belum ada yang dihitung"
+          description="Split struknya dulu, nanti di sini kelihatan siapa bayar ke siapa."
+        />
+      </div>
     );
   }
 
-  const getBadgeIcon = (badge: string) => {
-    switch (badge) {
-      case "Si Paling Traktir":
-        return "💳";
-      case "Si Paling Sultan":
-        return "👑";
-      case "Si Paling Hemat":
-        return "🍃";
-      default:
-        return "✨";
-    }
-  };
+  // The numbers come from the split bills made from each receipt. Without one of
+  // those, the totals would be wrong, so never present them as settled.
+  const missingCount = completedReceipts.filter(
+    (receipt) => !savedBills.some((bill) => bill.id === receipt.splitBillId),
+  ).length;
 
-  const getRibbonColor = (badge: string) => {
-    switch (badge) {
-      case "Si Paling Traktir":
-        return "bg-emerald-100 text-emerald-700";
-      case "Si Paling Sultan":
-        return "bg-amber-100 text-amber-700";
-      case "Si Paling Hemat":
-        return "bg-blue-100 text-blue-700";
-      default:
-        return "bg-primary/10 text-primary";
-    }
-  };
+  if (unlistedIds.some((id) => !lookups[id])) return <SettlementSkeleton />;
+
+  if (missingCount > 0 && (hasFailed || missingCount === completedReceipts.length)) {
+    return (
+      <div>
+        <SectionMessage
+          illustration={<BillNotFoundSpot className="h-24 w-24" />}
+          title={hasFailed ? "Gagal memuat rangkuman" : "Split bill-nya gak ketemu"}
+          description={
+            hasFailed
+              ? "Cek koneksi internet kamu, lalu coba lagi."
+              : "Split bill dari struk ini mungkin udah dihapus, jadi gak bisa dihitung."
+          }
+          action={
+            hasFailed && (
+              <Button
+                variant="outline"
+                onClick={retryFailed}
+                className="border-slate-200 text-primary shadow-none"
+              >
+                Coba lagi
+              </Button>
+            )
+          }
+        />
+      </div>
+    );
+  }
+
+  const involved = balances.filter((person) => person.totalPaid > 0 || person.totalOwed > 0);
 
   return (
-    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      {/* Encourage to Share Card (SaveBillNudge style) */}
-      <Card className="p-3 shadow-md overflow-hidden relative">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />
-        <CardContent className="p-2 space-y-4 relative z-10">
-          <div className="flex items-start gap-4">
-            <div className="w-10 h-10 rounded-sm relative overflow-hidden shrink-0">
-              <Image
-                src="/img/save-bill-icon.png"
-                alt="Save Bill Icon"
-                fill
-                className="object-contain"
-              />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-lg font-bold text-foreground">
-                Bagikan Settlement Trip! 📸
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                <strong>{completedReceipts.length} struk</strong> kelar di-split share gambar settlement ke grup sekarang! 😉
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={handleShareSocial}
-            disabled={isSharing}
-            className={cn(
-              "w-full h-12 rounded-sm font-bold gap-2 text-sm transition-all active:scale-[0.98] bg-primary text-white shadow-lg shadow-primary/20 flex items-center justify-center group cursor-pointer",
-              isSharing && "opacity-70 cursor-not-allowed",
-            )}
-          >
-            <Share2
-              className={cn(
-                "w-4 h-4 group-hover:rotate-12 transition-transform",
-                isSharing && "animate-pulse",
-              )}
-            />
-            {isSharing ? "Menyiapkan Gambar..." : "Bagikan Rangkuman"}
-          </button>
-        </CardContent>
-      </Card>
-
-      {/* Settlement instructions */}
-      {settlements.length > 0 ? (
-        <Card className="p-3 shadow-md overflow-hidden relative">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />
-          <div className="relative z-10">
-            <div className="p-3 bg-primary rounded-sm space-y-3 shadow-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 bg-white/20 rounded-full flex items-center justify-center">
-                  <ArrowRight className="w-4 h-4 text-white" />
-                </div>
-                <p className="text-sm font-black text-white tracking-tight">
-                  Siapa Bayar ke Siapa
-                </p>
-              </div>
-              <div className="grid gap-2">
-                {settlements.map((s, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between p-3 bg-white border border-primary/10 rounded-sm"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <img
-                        src={getDicebearAvatarUrl(s.from, { format: "png", size: 64 })}
-                        className="w-7 h-7 rounded-full bg-white border border-primary/20"
-                        alt={s.from}
-                      />
-                      <p className="text-xs font-medium text-muted-foreground">
-                        <span className="text-destructive font-bold">
-                          {s.from}
-                        </span>{" "}
-                        Transfer ke{" "}
-                        <span className="text-emerald-600 font-bold">
-                          {s.to}
-                        </span>
-                      </p>
-                    </div>
-                    <span className="text-sm font-black text-primary">
-                      {formatToIDR(s.amount)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </Card>
-      ) : (
-        <Card className="p-3 shadow-md overflow-hidden relative bg-emerald-50">
-          <CardContent className="p-2 flex items-center gap-3">
-            <CheckCircle2 className="w-8 h-8 text-emerald-600 shrink-0" />
-            <div>
-              <p className="font-bold text-emerald-800">
-                Semua Sudah Beres! 🎉
-              </p>
-              <p className="text-xs text-emerald-700 mt-0.5">
-                Tidak ada hutang-piutang yang tersisa.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+    <>
+      {missingCount > 0 && (
+        <p className="mx-3 mb-3 rounded-sm bg-amber-100/70 px-3 py-2.5 text-xs text-amber-900">
+          {missingCount} struk gak ikut dihitung karena split bill-nya gak ketemu.
+        </p>
       )}
 
-      {/* Per-person breakdown */}
-      <Card className="p-3 shadow-md overflow-hidden relative">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />
-        <div className="space-y-4 relative z-10">
-          <h3 className="font-bold text-xs text-foreground/70 uppercase px-1">
-            Rincian Per Orang
-          </h3>
-          <div className="grid gap-3">
-            {balances.map((person, i) => {
-              const isExpanded = !!expandedPeople[person.name];
-              const badge = badges[person.name]?.[0];
-
-              // Group items by receipt name
-              const groupedItems = person.items.reduce<
-                Record<string, typeof person.items>
-              >((acc, item) => {
-                if (!acc[item.receiptName]) {
-                  acc[item.receiptName] = [];
-                }
-                acc[item.receiptName].push(item);
-                return acc;
-              }, {});
-
-              return (
-                <div
-                  key={i}
-                  className="overflow-hidden rounded-sm border border-primary/10 bg-muted/5 transition-all hover:border-primary/20"
-                >
-                  {/* Person Header */}
-                  <div className="bg-primary/5 border-b border-primary/10 hover:bg-primary/10 transition-colors">
-                    {badge && (
-                      <div
-                        className={cn(
-                          "w-fit rounded-br-sm px-2 py-1 text-[8px] font-black flex items-center gap-0.5",
-                          getRibbonColor(badge),
-                        )}
-                      >
-                        <span>{getBadgeIcon(badge)}</span>
-                        {badge}
-                      </div>
-                    )}
-                    <div
-                      onClick={() => togglePerson(person.name)}
-                      className="px-3 py-2.5 flex items-center justify-between cursor-pointer"
+      {/* Who pays whom, and the picture to send them */}
+      <div className="space-y-3 px-3 pb-4">
+        {settlements.length > 0 ? (
+          <div className="space-y-3 rounded-md bg-gradient-to-br from-primary to-blue-600 p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white">
+                <TransferMiniIcon className="h-6 w-6" hue="blue" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-base font-bold text-white">Instruksi transfer</h2>
+                <p className="text-sm font-medium text-white">
+                  {settlements.length} transfer dari {completedReceipts.length - missingCount} struk
+                </p>
+              </div>
+            </div>
+            <ul className="grid gap-2">
+              {settlements.map((s, idx) => (
+                <li key={`${s.from}-${s.to}`} className="flex items-center gap-3 rounded-md bg-white px-3 py-2.5">
+                  <img
+                    src={getFriendAvatarUrl(s.from, 72)}
+                    alt=""
+                    className="h-9 w-9 shrink-0 rounded-full border border-slate-100 bg-white"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold text-foreground">{s.from}</p>
+                    <p className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                      <ArrowRight className="h-3 w-3 shrink-0" aria-hidden />
+                      ke
+                      <img
+                        src={getFriendAvatarUrl(s.to, 40)}
+                        alt=""
+                        className="h-4 w-4 shrink-0 rounded-full bg-white"
+                      />
+                      <span className="truncate font-semibold text-foreground/80">{s.to}</span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyAmount(idx, s.amount)}
+                    aria-label={`Salin nominal ${formatToIDR(s.amount)}`}
+                    className="flex shrink-0 cursor-pointer flex-col items-end rounded-md px-1.5 py-0.5 transition-colors hover:bg-primary/5 active:scale-95"
+                  >
+                    <span className="text-base font-bold text-primary tabular-nums">{formatToIDR(s.amount)}</span>
+                    <span
+                      className={cn(
+                        "flex items-center gap-0.5 text-[11px] font-semibold",
+                        copiedIdx === idx ? "text-emerald-600" : "text-muted-foreground",
+                      )}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full border border-primary/10 overflow-hidden bg-white">
-                          <img
-                            src={getDicebearAvatarUrl(person.name, { format: "png", size: 64 })}
-                            alt={person.name}
-                            className="w-full h-full"
-                          />
-                        </div>
-                        <h4 className="font-bold text-sm tracking-tight text-foreground">
-                          {person.name}
-                        </h4>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <div
-                            className={cn(
-                              "text-[8px] font-black tracking-tight px-2 py-0.5 rounded-full inline-block whitespace-nowrap",
-                              person.balance > 0.01
-                                ? "bg-emerald-500/10 text-emerald-600"
-                                : person.balance < -0.01
-                                  ? "bg-destructive/10 text-destructive"
-                                  : "bg-muted text-muted-foreground",
-                            )}
-                          >
-                            {person.balance > 0.01
-                              ? "Akan Menerima"
-                              : person.balance < -0.01
-                                ? "Harus Bayar"
-                                : "Lunas"}
-                          </div>
-                          <p
-                            className={cn(
-                              "text-xs font-black mt-0.5",
-                              person.balance > 0.01
-                                ? "text-emerald-600"
-                                : person.balance < -0.01
-                                  ? "text-destructive"
-                                  : "text-muted-foreground",
-                            )}
-                          >
-                            {formatToIDR(Math.abs(person.balance))}
-                          </p>
-                        </div>
-                        {person.items.length > 0 && (
-                          <div className="text-muted-foreground">
-                            {isExpanded ? (
-                              <ChevronUp className="w-4 h-4" />
-                            ) : (
-                              <ChevronDown className="w-4 h-4" />
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Items List */}
-                  {person.items.length > 0 && isExpanded && (
-                    <div className="bg-white/20 animate-in slide-in-from-top-2 duration-200">
-                      <div className="px-3 py-1 divide-y divide-dashed divide-primary/10">
-                        {Object.entries(groupedItems).map(
-                          ([receiptName, items], idx) => {
-                            const receiptSubtotal = items.reduce(
-                              (sum, item) => sum + item.share,
-                              0,
-                            );
-                            return (
-                              <div key={idx} className="py-2.5">
-                                {/* Receipt Header */}
-                                <div className="flex items-center justify-between mb-1.5">
-                                  <span className="text-sm font-extrabold text-primary truncate max-w-[70%]">
-                                    {receiptName}
-                                  </span>
-                                  <span className="text-sm font-extrabold text-primary shrink-0">
-                                    {formatToIDR(receiptSubtotal)}
-                                  </span>
-                                </div>
-                                {/* Receipt Items */}
-                                <div className="space-y-1.5">
-                                  {items.map((item, itemIdx) => (
-                                    <div
-                                      key={itemIdx}
-                                      className="flex justify-between items-start text-[11px]"
-                                    >
-                                      <span className="text-muted-foreground font-medium truncate max-w-[65%] flex items-center gap-1">
-                                        {item.itemName}
-                                        {item.isAdditional && (
-                                          <span className="text-[8px] font-black uppercase px-1 rounded bg-primary/10 text-primary shrink-0 scale-90">
-                                            {item.method === "prop"
-                                              ? "Proporsional"
-                                              : "Biaya Tambahan"}
-                                          </span>
-                                        )}
-                                      </span>
-                                      <span className="font-bold text-foreground/80 shrink-0">
-                                        {formatToIDR(item.share)}
-                                      </span>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          },
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Summary Row */}
-                  <div className="grid grid-cols-2 divide-x divide-primary/5 border-t border-primary/5 bg-white/40">
-                    <div className="px-3 py-1.5">
-                      <p className="text-[9px] text-muted-foreground font-bold uppercase">
-                        Sudah Dibayar
-                      </p>
-                      <p className="text-xs font-bold text-foreground">
-                        {formatToIDR(person.totalPaid)}
-                      </p>
-                    </div>
-                    <div className="px-3 py-1.5 text-right">
-                      <p className="text-[9px] text-muted-foreground font-bold uppercase">
-                        Tagihan Kamu
-                      </p>
-                      <p className="text-xs font-bold text-primary">
-                        {formatToIDR(person.totalOwed)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                      {copiedIdx === idx ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedIdx === idx ? "Tersalin" : "Salin nominal"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
+        ) : (
+          <div className="flex items-center gap-3 p-1">
+            <CheckMiniIcon className="h-9 w-9 shrink-0" hue="green" />
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-foreground">Semua udah pas</h2>
+              <p className="text-xs text-muted-foreground">Gak ada yang perlu transfer ke siapa pun.</p>
+            </div>
+          </div>
+        )}
+        <Button onClick={handleShareSocial} loading={isSharing} className="h-12 w-full gap-2 font-bold shadow-none">
+          {!isSharing && <Share2 className="h-4 w-4" aria-hidden />}
+          {isSharing ? "Menyiapkan gambar..." : "Bagikan rangkuman"}
+        </Button>
+      </div>
+
+      <div className="space-y-3 border-t border-slate-100 px-3 pb-3 pt-4">
+        <h2 className="px-1 text-base font-bold text-foreground">Rincian per orang</h2>
+        <div className="grid gap-2">
+          {involved.map((person) => (
+            <PersonBox
+              key={person.name}
+              person={person}
+              badge={badges[person.name]?.[0]}
+              isOpen={!!expandedPeople[person.name]}
+              onToggle={() => togglePerson(person.name)}
+            />
+          ))}
         </div>
-      </Card>
+      </div>
 
-      {/* How to Read Section */}
-      <HowToReadSummary />
-
-      {/* Hidden Social Receipt for Capture */}
-      <div className="fixed -left-[2000px] top-0 pointer-events-none">
+      {/* Off-screen, only to be captured as an image */}
+      <div className="pointer-events-none fixed -left-[2000px] top-0" aria-hidden>
         <SocialSplitLaterReceipt
           ref={socialReceiptRef}
           bucket={bucket}
@@ -707,6 +717,6 @@ export const BucketSettlement = ({
           paymentMethods={paymentMethods}
         />
       </div>
-    </div>
+    </>
   );
 };

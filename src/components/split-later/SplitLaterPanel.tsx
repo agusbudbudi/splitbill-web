@@ -1,98 +1,124 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect } from "react";
+import Link from "next/link";
+import { SplitLaterMiniIcon, HelpMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
+import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
+import { SplitBillRowSkeleton } from "@/components/splitbill/SplitBillListCard";
+import { Button } from "@/components/ui/Button";
+import { FLAT_GAP, FlatSectionsProvider, MEMBER_PANEL_BLEED, SectionCard } from "@/components/ui/SectionCard";
+import { SectionMessage } from "@/components/ui/SectionMessage";
+import { SectionNavRow } from "@/components/ui/SectionNavRow";
 import { useSplitLaterStore } from "@/store/useSplitLaterStore";
-import { BucketCard } from "@/components/split-later/BucketCard";
-import { FeatureBanner } from "@/components/ui/FeatureBanner";
-import { PromoBanner } from "@/components/ui/PromoBanner";
-import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
-import { Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { BucketRow } from "./BucketRow";
 
-export function SplitLaterPanel() {
-  const router = useRouter();
-  const { buckets, getBucketStats, fetchBuckets, migrateLegacyBuckets } =
-    useSplitLaterStore();
+/** Start a new one, the ones already there, and how it works. */
+export function SplitLaterSections({ basePath }: { basePath: string }) {
+  const { buckets, isLoaded, loadError, getBucketStats, fetchBuckets, migrateLegacyBuckets } = useSplitLaterStore();
 
   useEffect(() => {
     migrateLegacyBuckets().finally(() => fetchBuckets());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const goToPublicCreate = () => router.push("/split-later?step=1");
-
-  return (
-    <div className="w-full max-w-[600px] mx-auto space-y-6">
-      {/* Feature Banner */}
-      <FeatureBanner
-        title="Split Later Easy"
-        description={
-          <>
-            Kumpulin semua struk dulu, <br />
-            <span className="font-bold text-primary">
-              split belakangan pas udah santai!
-            </span>
-          </>
-        }
-        ctaText="Buat Split Later"
-        ctaHref="#"
-        illustration="/img/feature-split-later.png"
-        illustrationAlt="Ilustrasi Split Later — Kumpulkan foto struk dan split belakangan"
-        variant="secondary"
-        onCtaClick={(e) => {
-          e.preventDefault();
-          goToPublicCreate();
-        }}
-      />
-
-      {/* Bucket list */}
-      {buckets.length === 0 ? (
-        <IllustratedEmptyState
-          illustration="/img/empty-state/empty-transaction-image.png"
-          title="Belum Ada Split Later"
-          description="Yuk buat Split Later pertamamu!"
-          ctaText="Buat Split Later"
-          onCtaClick={(e) => {
-            e.preventDefault();
-            goToPublicCreate();
-          }}
-        />
-      ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-sm font-bold text-foreground/70">
-              Split Later Kamu ({buckets.length})
-            </h2>
-            <button
-              onClick={goToPublicCreate}
-              className="flex items-center gap-1 text-xs font-bold text-primary hover:text-primary/80 transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Buat Baru
-            </button>
-          </div>
+  const renderBuckets = () => {
+    if (buckets.length > 0) {
+      return (
+        <div className="divide-y divide-slate-100">
           {buckets.map((bucket) => (
-            <BucketCard
+            <BucketRow
               key={bucket.id}
               bucket={bucket}
               stats={getBucketStats(bucket.id)}
-              onClick={() => router.push(`/member/split-later/${bucket.id}`)}
+              href={`${basePath}/${bucket.id}`}
             />
           ))}
         </div>
-      )}
+      );
+    }
 
-      {/* Fokus Healing Dulu Banner */}
-      <PromoBanner
-        isCompact
-        href="/split-later?step=1"
-        image="/img/promoBanner-split-later-new.jpg"
-        titleText="Udah kumpul struknya?"
-        titleHighlight="Yuk mulai split-nya! 🧾"
-        description="Semua struk yang udah kekumpul siap dihitung dan dibagi rata."
-        compactDescription="Struk siap? Yuk split sekarang."
-        ctaText="Buat Split Later Baru"
+    if (loadError) {
+      return (
+        <SectionMessage
+          illustration={<BillNotFoundSpot className="h-24 w-24" />}
+          title="Gagal memuat Split Later"
+          description="Cek koneksi internet kamu, lalu coba lagi."
+          action={
+            <Button
+              variant="outline"
+              onClick={() => fetchBuckets()}
+              className="border-slate-200 text-primary shadow-none"
+            >
+              Coba lagi
+            </Button>
+          }
+        />
+      );
+    }
+
+    if (!isLoaded) {
+      return (
+        <div className="divide-y divide-slate-100" aria-busy="true" aria-label="Memuat Split Later">
+          {[0, 1, 2].map((i) => (
+            <SplitBillRowSkeleton key={i} />
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <SectionMessage
+        illustration={<EmptyReceiptSpot className="h-24 w-24" />}
+        title="Belum ada Split Later"
+        description="Yang kamu buat bakal muncul di sini, lengkap sama struknya."
       />
+    );
+  };
+
+  return (
+    <FlatSectionsProvider>
+      <div className={cn("space-y-4", FLAT_GAP)}>
+        <SectionCard className="space-y-4 p-4">
+          <div className="flex items-center gap-3">
+            <SplitLaterMiniIcon className="h-12 w-12 shrink-0" hue="amber" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-bold text-foreground">Kumpulin struk, split nanti</h2>
+              <p className="text-xs text-muted-foreground">Pas buat liburan atau acara yang struknya banyak.</p>
+            </div>
+          </div>
+          <Button asChild className="h-12 w-full font-bold shadow-none">
+            <Link href="/split-later?step=1">Buat Split Later</Link>
+          </Button>
+        </SectionCard>
+
+        <SectionCard className="overflow-hidden">
+          <div className="flex h-[52px] items-center justify-between gap-3 px-4 pb-1 pt-4">
+            <h2 className="text-base font-bold text-foreground">Split Later kamu</h2>
+            {buckets.length > 0 && (
+              <span className="text-xs font-semibold text-muted-foreground">{buckets.length} acara</span>
+            )}
+          </div>
+          {renderBuckets()}
+        </SectionCard>
+
+        <SectionNavRow
+          href="/split-later/cara-pakai"
+          icon={<HelpMiniIcon className="h-9 w-9 shrink-0" hue="blue" />}
+          title="Cara pakai Split Later"
+          description="Dari foto struk sampai tau siapa bayar siapa"
+        />
+      </div>
+    </FlatSectionsProvider>
+  );
+}
+
+export function SplitLaterPanel() {
+  return (
+    <div className={cn("mx-auto w-full max-w-[600px]", MEMBER_PANEL_BLEED, "max-sm:pt-0")}>
+      <h1 className="sr-only">Split Later</h1>
+      <SplitLaterSections basePath="/member/split-later" />
     </div>
   );
 }

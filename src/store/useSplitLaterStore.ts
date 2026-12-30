@@ -77,6 +77,8 @@ interface SplitLaterState {
   receipts: BucketReceipt[];
   isLoaded: boolean;
   isLoading: boolean;
+  /** The last fetch failed; cached buckets, if any, are still shown. */
+  loadError: boolean;
 
   // Backend sync
   fetchBuckets: () => Promise<void>;
@@ -151,9 +153,10 @@ export const useSplitLaterStore = create<SplitLaterState>()(
         receipts: [],
         isLoaded: false,
         isLoading: false,
+        loadError: false,
 
         fetchBuckets: async () => {
-          set({ isLoading: true });
+          set({ isLoading: true, loadError: false });
           try {
             const { buckets } = await splitLaterApi.list();
             const allReceipts = buckets.flatMap((b) =>
@@ -167,7 +170,7 @@ export const useSplitLaterStore = create<SplitLaterState>()(
             });
           } catch (error) {
             console.error("Failed to fetch split-later buckets:", error);
-            set({ isLoading: false });
+            set({ isLoading: false, loadError: true });
           }
         },
 

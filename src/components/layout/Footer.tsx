@@ -18,6 +18,30 @@ import { toast } from "sonner";
 import { compressImageFile } from "@/lib/utils/imageCompress";
 import { ScanChoiceBottomSheet } from "@/components/splitbill/ScanChoiceBottomSheet";
 
+const LABEL_CLASS = "text-[11px] font-semibold leading-4";
+
+interface NavItemProps {
+  path: string;
+  label: string;
+  icon: React.ComponentType<MiniIconProps>;
+  active: boolean;
+}
+
+const NavItem = ({ path, label, icon: Icon, active }: NavItemProps) => (
+  <Link
+    href={path}
+    aria-current={active ? "page" : undefined}
+    className={cn(
+      "relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-sm transition-transform active:scale-95 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none",
+      active ? "text-primary" : "text-muted-foreground",
+    )}
+  >
+    {active && <span aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-primary" />}
+    <Icon hue={active ? "blue" : "slate"} className="h-6 w-6" />
+    <span className={LABEL_CLASS}>{label}</span>
+  </Link>
+);
+
 export const Footer = () => {
   const pathname = usePathname();
   const router = useRouter();
@@ -45,7 +69,7 @@ export const Footer = () => {
     },
     {
       path: "/member/split-bill",
-      label: "Split Bill",
+      label: "Split bill",
       icon: NavSplitBillMiniIcon,
     },
   ];
@@ -97,87 +121,40 @@ export const Footer = () => {
     [setPendingCapturedImage, router],
   );
 
-  const NavItem = ({
-    path,
-    label,
-    icon: Icon,
-    activePath,
-  }: {
-    path: string;
-    label: string;
-    icon: React.ComponentType<MiniIconProps>;
-    activePath?: string;
-  }) => {
-    const active = isActive(activePath || path);
-    return (
-      <Link
-        href={path}
-        aria-current={active ? "page" : undefined}
-        className={cn(
-          "relative flex flex-col items-center justify-center gap-1 transition-all duration-300 cursor-pointer min-w-[64px]",
-          active
-            ? "text-primary"
-            : "text-muted-foreground hover:text-primary/70",
-        )}
-      >
-        {/* Active Indicator Pill */}
-        {active && (
-          <span className="absolute -top-3 w-8 h-1 bg-primary rounded-full shadow-[0_0_15px_rgba(var(--primary),0.6)] animate-in fade-in slide-in-from-top-1 duration-500" />
-        )}
-
-        <Icon
-          hue={active ? "blue" : "slate"}
-          className={cn(
-            "h-6 w-6 transition-transform duration-300 motion-reduce:transition-none",
-            active && "scale-110",
-          )}
-        />
-
-        <span
-          className={cn(
-            "text-[10px] font-medium transition-all duration-300 tracking-tight",
-            active
-              ? "text-primary font-semibold"
-              : "text-muted-foreground/60",
-          )}
-        >
-          {label}
-        </span>
-      </Link>
-    );
-  };
-
   // Native shell has its own bottom tab bar — avoid a duplicate nav here.
   if (isNativeApp) return null;
 
   return (
     <>
-      {/* Spacer to prevent content from being covered by the fixed bottom nav */}
-      <div className="h-[76px] pb-safe w-full lg:hidden block pointer-events-none" />
+      {/* In-flow spacer, exactly as tall as the fixed nav below */}
+      <div className="pointer-events-none box-content h-14 w-full pb-safe lg:hidden" />
 
-      <div className="fixed bottom-0 left-0 right-0 w-full max-w-[600px] mx-auto bg-background/80 backdrop-blur-xl border-t border-primary/5 py-3 px-6 flex justify-around items-center shadow-[0_-10px_30px_rgba(0,0,0,0.04)] z-40 pb-safe lg:hidden">
-        {/* Left items */}
+      {/* Equal columns: every item keeps its place down to 320px */}
+      <nav
+        aria-label="Navigasi utama"
+        className="fixed bottom-0 left-0 right-0 z-40 mx-auto grid w-full max-w-[600px] auto-rows-[56px] grid-cols-5 bg-white px-2 pb-safe shadow-[0_-1px_0_rgba(15,23,42,0.06),0_-10px_30px_rgba(15,23,42,0.05)] lg:hidden"
+      >
         {leftMenuItems.map((item) => (
-          <NavItem key={item.path} {...item} />
+          <NavItem key={item.path} {...item} active={isActive(item.path)} />
         ))}
 
-        {/* Center: Camera Scan FAB */}
-        <div className="relative flex flex-col items-center justify-center -mt-7">
+        {/* Center: scan button, rising above the bar */}
+        <div className="relative flex flex-col items-center justify-end pb-1.5">
           <button
+            type="button"
             onClick={() => setIsScanChoiceOpen(true)}
             aria-label="Scan struk"
             className={cn(
-              "relative flex h-14 w-14 items-center justify-center rounded-full cursor-pointer",
+              "absolute -top-6 flex h-[60px] w-[60px] cursor-pointer items-center justify-center rounded-full border-4 border-white",
               "bg-gradient-to-br from-[#5AAEF0] via-primary to-violet-600",
-              "border-4 border-background",
-              "shadow-[0_6px_16px_-4px_rgba(71,159,234,0.55),inset_0_1px_0_rgba(255,255,255,0.35)]",
               "transition-transform duration-200 active:scale-95 motion-reduce:transition-none",
+              // Reaches down over the label, so tapping "Scan" works too
+              "after:absolute after:-bottom-6 after:inset-x-0 after:top-0 after:content-['']",
             )}
           >
-            <NavScanMiniIcon onColor className="h-[26px] w-[26px]" />
+            <NavScanMiniIcon onColor className="h-7 w-7" />
           </button>
-
-          <span className="mt-1 text-[10px] font-semibold tracking-tight text-foreground/70">
+          <span aria-hidden className={cn(LABEL_CLASS, "text-foreground")}>
             Scan
           </span>
 
@@ -194,9 +171,15 @@ export const Footer = () => {
 
         {/* Right items */}
         {rightMenuItems.map((item) => (
-          <NavItem key={item.path} {...item} />
+          <NavItem
+            key={item.activePath ?? item.path}
+            path={item.path}
+            label={item.label}
+            icon={item.icon}
+            active={isActive(item.activePath ?? item.path)}
+          />
         ))}
-      </div>
+      </nav>
 
       <ScanChoiceBottomSheet
         isOpen={isScanChoiceOpen}

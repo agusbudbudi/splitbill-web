@@ -71,7 +71,7 @@ export function PwaInstallBanner({ containerClassName }: PwaInstallBannerProps) 
             <div className="flex items-center gap-2">
               <button
                 onClick={handlePwaInstall}
-                className="cursor-pointer font-black text-white text-xs flex items-center gap-1 hover:underline bg-white/15 px-2.5 py-1 rounded-md hover:bg-white/25 transition-all"
+                className="cursor-pointer font-bold text-white text-xs flex items-center gap-1 hover:underline bg-white/15 px-2.5 py-1 rounded-md hover:bg-white/25 transition-all"
               >
                 ⚡ {isIOS ? "Cara Install" : "Install"}
               </button>

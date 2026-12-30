@@ -186,8 +186,9 @@ export const Header = ({
                 {isAuthenticated ? (
                   <Link
                     href="/member/profile"
+                    aria-label="Buka profil"
                     className={cn(
-                      "group relative flex items-center justify-center rounded-full transition-all duration-300",
+                      "group relative after:absolute after:-inset-1.5 after:content-[''] flex items-center justify-center rounded-full transition-all duration-300",
                       user?.subscriptionStatus === "active"
                         ? "w-9 h-9 lg:w-10 lg:h-10 p-[2px] bg-gradient-gold shadow-[0_0_10px_rgba(246,226,122,0.4)] hover:scale-105"
                         : "w-8 h-8 lg:w-9 lg:h-9 border-2 border-white/30 hover:border-white bg-white/10 backdrop-blur-sm",
@@ -196,7 +197,7 @@ export const Header = ({
                     <div className="w-full h-full rounded-full overflow-hidden bg-white/20">
                       <img
                         src={getAvatarUrl(user)}
-                        alt={`Avatar Profil ${user?.name || "Pengguna"} — SplitBill Online`}
+                        alt=""
                         className="w-full h-full object-cover"
                       />
                     </div>

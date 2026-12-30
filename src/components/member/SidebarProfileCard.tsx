@@ -8,11 +8,7 @@ import { useAuthStore } from "@/lib/stores/authStore";
 import { PremiumBanner } from "@/components/subscription/PremiumBanner";
 import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
-interface SidebarProfileCardProps {
-  onNavigate?: () => void;
-}
-
-export function SidebarProfileCard({ onNavigate }: SidebarProfileCardProps) {
+export function SidebarProfileCard() {
   const { user: authUser } = useAuthStore();
 
   const user = authUser || {
@@ -26,7 +22,6 @@ export function SidebarProfileCard({ onNavigate }: SidebarProfileCardProps) {
     <div className="rounded-xs border border-border/50 bg-card overflow-hidden">
       <Link
         href="/member/profile"
-        onClick={onNavigate}
         className="flex items-center gap-3 p-3 hover:bg-accent/40 transition-colors"
       >
         <div
@@ -52,7 +47,7 @@ export function SidebarProfileCard({ onNavigate }: SidebarProfileCardProps) {
               {user.name}
             </h2>
             {isVip && (
-              <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-primary to-violet-600 text-[9px] font-black text-white uppercase tracking-wider">
+              <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-primary to-violet-600 text-[9px] font-bold text-white uppercase tracking-wider">
                 VIP
               </span>
             )}
@@ -64,11 +59,9 @@ export function SidebarProfileCard({ onNavigate }: SidebarProfileCardProps) {
 
       <PremiumBanner
         status={(authUser?.subscriptionStatus as "active" | "expired" | "free") ?? "free"}
-        className="m-0"
         embedded
         compact
         href="/member/membership"
-        onClick={onNavigate}
       />
     </div>
   );

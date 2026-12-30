@@ -46,11 +46,7 @@ const bottomNavItems: NavItem[] = [
   { label: "Pesanan Saya", href: "/member/orders", icon: ShoppingBag, countKey: "orders" },
 ];
 
-interface MemberSidebarNavProps {
-  onNavigate?: () => void;
-}
-
-export function MemberSidebarNav({ onNavigate }: MemberSidebarNavProps) {
+export function MemberSidebarNav() {
   const pathname = usePathname();
   const friends = useFriendStore((state) => state.friends);
   const { savedBills, paymentMethods, fetchBills } = useWalletStore();
@@ -88,7 +84,6 @@ export function MemberSidebarNav({ onNavigate }: MemberSidebarNavProps) {
       <Link
         key={item.href}
         href={item.href}
-        onClick={onNavigate}
         className={cn(
           "flex items-center gap-3 px-3 py-2.5 rounded-xs text-sm font-medium border transition-colors",
           isActive
@@ -104,13 +99,13 @@ export function MemberSidebarNav({ onNavigate }: MemberSidebarNavProps) {
         <span className="flex-1 flex items-center gap-1.5">
           {item.label}
           {item.badge && (
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-black uppercase tracking-wide leading-none">
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-bold uppercase tracking-wide leading-none">
               {item.badge}
             </span>
           )}
         </span>
         {count !== undefined && count > 0 && (
-          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[9px] font-black leading-none">
+          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[9px] font-bold leading-none">
             {count}
           </span>
         )}
@@ -120,7 +115,7 @@ export function MemberSidebarNav({ onNavigate }: MemberSidebarNavProps) {
 
   return (
     <div className="flex flex-col gap-4 w-full">
-      <SidebarProfileCard onNavigate={onNavigate} />
+      <SidebarProfileCard />
 
       <nav className="flex flex-col gap-1">
         {topNavItems.map(renderNavItem)}
@@ -160,7 +155,6 @@ export function MemberSidebarNav({ onNavigate }: MemberSidebarNavProps) {
       <nav className="flex flex-col gap-1">
         <Link
           href="/faq"
-          onClick={onNavigate}
           className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-foreground/70 hover:bg-accent/40 hover:text-foreground transition-all"
         >
           <HelpCircle className="w-4.5 h-4.5" />

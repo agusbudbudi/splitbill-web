@@ -61,10 +61,10 @@ export const QuickAssignHeader = () => {
       {/* Subtotal Section */}
       <div className="bg-primary/10 p-4 flex justify-between items-center">
         <div className="space-y-0.5">
-          <p className="text-[10px] font-black uppercase text-primary/40 tracking-wider leading-none">
+          <p className="text-[10px] font-bold uppercase text-primary/40 tracking-wider leading-none">
             Total Belanja
           </p>
-          <p className="text-xl font-black text-primary leading-none">
+          <p className="text-xl font-bold text-primary leading-none">
             {formatToIDR(subtotal)}
           </p>
         </div>
@@ -86,7 +86,7 @@ export const QuickAssignHeader = () => {
       <CardContent className="p-4 space-y-4">
 
         <div className="space-y-3">
-          <label className="text-[10px] font-black uppercase text-muted-foreground/60 tracking-wider">
+          <label className="text-[10px] font-bold uppercase text-muted-foreground/60 tracking-wider">
             1. Siapa yang bayar semua item ini?
           </label>
           <div className="flex flex-wrap gap-3">
@@ -103,7 +103,7 @@ export const QuickAssignHeader = () => {
         </div>
 
         <div className="space-y-2 pt-1">
-          <label className="text-[10px] font-black uppercase text-muted-foreground/60 tracking-wider">
+          <label className="text-[10px] font-bold uppercase text-muted-foreground/60 tracking-wider">
             2. Siapa aja yang kebagian?
           </label>
           <Button

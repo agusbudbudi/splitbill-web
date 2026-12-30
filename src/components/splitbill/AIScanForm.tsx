@@ -729,7 +729,7 @@ export const AIScanForm = ({
                   {scanResult.total_amount ? (
                     <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
                       <span className="text-sm font-bold text-foreground">Total di struk</span>
-                      <span className="text-base font-black text-primary tabular-nums">
+                      <span className="text-base font-bold text-primary tabular-nums">
                         {formatCurrency(scanResult.total_amount)}
                       </span>
                     </div>

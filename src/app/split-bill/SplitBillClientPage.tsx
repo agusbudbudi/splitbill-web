@@ -1105,10 +1105,10 @@ const SplitBillContent = () => {
 
                     <div className="relative z-10 flex items-center justify-between">
                       <div className="space-y-1">
-                        <p className="text-[10px] font-black uppercase text-primary/80 tracking-widest">
+                        <p className="text-[10px] font-bold uppercase text-primary/80 tracking-widest">
                           Siap dihitung
                         </p>
-                        <h3 className="text-3xl font-black text-primary/90 tracking-tighter">
+                        <h3 className="text-3xl font-bold text-primary/90 tracking-tighter">
                           {formatToIDR(totalSpent)}
                         </h3>
                         <div className="flex items-center gap-1.5 pt-0.5">
@@ -1174,7 +1174,7 @@ const SplitBillContent = () => {
                   )}
                 </button>
                 <div className="min-w-0 flex-1">
-                  <p className="text-base font-black text-foreground tabular-nums">{formatToIDR(totalSpent)}</p>
+                  <p className="text-base font-bold text-foreground tabular-nums">{formatToIDR(totalSpent)}</p>
                   <p className="text-xs text-muted-foreground">
                     {people.length} orang · {expenses.length + additionalExpenses.length} item
                   </p>
@@ -1372,7 +1372,7 @@ const SplitBillContent = () => {
             >
               <SectionCard className="w-full p-4 text-left">
                 <div className="space-y-1 min-w-0">
-                  <h3 className="truncate text-lg font-black text-foreground">
+                  <h3 className="truncate text-lg font-bold text-foreground">
                     {displayActivityName}
                   </h3>
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -1388,7 +1388,7 @@ const SplitBillContent = () => {
                 <div className="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-muted-foreground">Total tagihan</p>
-                    <p className="text-2xl font-black tracking-tight text-primary tabular-nums">
+                    <p className="text-2xl font-bold tracking-tight text-primary tabular-nums">
                       {formatToIDR(displayTotalSpent)}
                     </p>
                   </div>
@@ -1578,7 +1578,7 @@ const SplitBillContent = () => {
                         Total <span className="font-semibold text-foreground">{expenses.length + additionalExpenses.length} item</span>
                       </span>
                     </div>
-                    <span className="shrink-0 text-base font-black text-primary tabular-nums">
+                    <span className="shrink-0 text-base font-bold text-primary tabular-nums">
                       {formatToIDR(totalSpent)}
                     </span>
                   </div>
@@ -1811,7 +1811,7 @@ const SplitBillContent = () => {
             </div>
             <div className="flex items-center justify-between border-t border-slate-200 bg-amber-50 px-4 py-3">
               <span className="font-bold text-amber-900">Selisih</span>
-              <span className="text-base font-black text-amber-700 tabular-nums">
+              <span className="text-base font-bold text-amber-700 tabular-nums">
                 {formatToIDR(Math.abs(totalMismatchInfo.scanTotal - totalMismatchInfo.addedTotal))}
               </span>
             </div>

@@ -231,7 +231,7 @@ export const AdditionalExpenses = () => {
                   </div>
                   <span
                     className={cn(
-                      "text-sm font-black block leading-tight",
+                      "text-sm font-bold block leading-tight",
                       adx.amount < 0 ? "text-success" : "text-primary",
                     )}
                   >

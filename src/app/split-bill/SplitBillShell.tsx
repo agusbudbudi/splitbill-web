@@ -86,7 +86,7 @@ export function SplitBillShell() {
               <div className={cn("space-y-4", FLAT_BLOCK)}>
                 <div className="flex items-center justify-between px-1">
                   <p className="text-sm font-bold text-foreground">Peserta Split Bill</p>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-primary/10 text-primary">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
                     0 Teman / min. 2
                   </span>
                 </div>

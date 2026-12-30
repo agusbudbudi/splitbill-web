@@ -38,7 +38,7 @@ export const VisualReceiptPreview = ({ bottomClass = "bottom-24" }: VisualReceip
           className="relative flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-[0_4px_14px_rgba(71,159,234,0.35)] transition-transform active:scale-95 cursor-pointer"
         >
           <ReceiptText className="h-5 w-5" />
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-primary px-1 text-[10px] font-black leading-none text-white tabular-nums">
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-primary px-1 text-[10px] font-bold leading-none text-white tabular-nums">
             {count}
           </span>
         </button>

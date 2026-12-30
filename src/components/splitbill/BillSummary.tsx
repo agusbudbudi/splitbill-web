@@ -396,7 +396,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
             {/* Header */}
             <div className="flex flex-col gap-4">
               <div className="space-y-1 min-w-0">
-                <h2 className="text-xl font-black text-foreground truncate">
+                <h2 className="text-xl font-bold text-foreground truncate">
                   {activityName || "Aktivitas Tanpa Nama"}
                 </h2>
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5">
@@ -417,7 +417,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
               <div className="flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted-foreground">Total tagihan</p>
-                  <p className="text-3xl font-black text-primary tracking-tight tabular-nums">
+                  <p className="text-3xl font-bold text-primary tracking-tight tabular-nums">
                     {formatToIDR(totalSpent)}
                   </p>
                 </div>
@@ -498,7 +498,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
                         aria-label={`Salin nominal ${formatToIDR(inst.amount)}`}
                         className="flex shrink-0 flex-col items-end rounded-md px-1.5 py-0.5 transition-colors hover:bg-primary/5 active:scale-95 cursor-pointer"
                       >
-                        <span className="text-base font-black text-primary tabular-nums">
+                        <span className="text-base font-bold text-primary tabular-nums">
                           {formatToIDR(inst.amount)}
                         </span>
                         <span
@@ -666,7 +666,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
                                 </p>
                                 <p
                                   className={cn(
-                                    "text-base font-black tabular-nums",
+                                    "text-base font-bold tabular-nums",
                                     isOwed ? "text-emerald-600" : "text-destructive",
                                   )}
                                 >

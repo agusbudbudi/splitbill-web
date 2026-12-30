@@ -114,9 +114,9 @@ export const SavedBestiesSelection = ({
         <div className="flex items-center gap-3">
           <FriendsMiniIcon className="h-9 w-9" hue="blue" />
           <div className="text-left">
-            <p className="text-sm font-bold">Teman Tersimpan</p>
+            <p className="text-sm font-bold">Teman tersimpan</p>
             <p className="text-xs text-muted-foreground">
-              {friends.length} Teman & {groupsWithMembers.length} Circle
+              {friends.length} teman · {groupsWithMembers.length} circle
             </p>
           </div>
         </div>
@@ -162,8 +162,8 @@ export const SavedBestiesSelection = ({
             {(visibleGroups.length > 0 || isManaging) && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 px-1">
-                  <label className="text-xs font-bold text-foreground/50 block">
-                    Circle Gua 🤝
+                  <label className="text-xs font-bold text-muted-foreground block">
+                    Circle
                   </label>
                   {isManaging && (
                     <button
@@ -267,7 +267,7 @@ export const SavedBestiesSelection = ({
             {(friends.length > 0 || isManaging) && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 px-1">
-                  <label className="text-xs font-bold text-foreground/50 block">
+                  <label className="text-xs font-bold text-muted-foreground block">
                     Teman tersimpan
                   </label>
                   {isManaging && (
@@ -387,7 +387,7 @@ export const SavedBestiesSelection = ({
                       </>
                     ) : (
                       <>
-                        Lihat Semua <ChevronDown className="w-3 h-3" />
+                        Lihat semua <ChevronDown className="w-3 h-3" />
                       </>
                     )}
                   </button>

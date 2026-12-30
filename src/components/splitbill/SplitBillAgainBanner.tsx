@@ -58,7 +58,7 @@ export const SplitBillAgainBanner = ({
         />
 
         <span className="relative z-10 min-w-0 flex-1">
-          <span className="block text-base font-black leading-tight sm:text-lg">{title}</span>
+          <span className="block text-base font-bold leading-tight sm:text-lg">{title}</span>
           <span className="mt-0.5 line-clamp-2 text-xs leading-snug text-white/85 sm:line-clamp-none sm:text-sm">
             {description}
           </span>

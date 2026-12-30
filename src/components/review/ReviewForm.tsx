@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Star } from "lucide-react";
 import { toast } from "sonner";
 import { GiftMiniIcon } from "@/components/illustrations/icons/MiniIcons";
@@ -26,7 +25,6 @@ type FieldErrors = Partial<Record<"review" | "email" | "phone", string>>;
 const cleanPhone = (value: string) => value.replace(/[\s()+.-]/g, "");
 
 export function ReviewForm() {
-  const router = useRouter();
   const { submitReview, isSubmitting, remainingCooldown, isInCooldown } = useReview();
   const { user, isAuthenticated, getCurrentUser } = useAuthStore();
 
@@ -110,12 +108,12 @@ export function ReviewForm() {
                 : "Masukan kamu kami pakai buat bikin SplitBill lebih enak dipakai."}
             </p>
             <div className="mt-6 flex w-full max-w-[300px] flex-col gap-2">
-              <Button onClick={() => router.push("/split-bill")} className="h-12 w-full font-bold">
+              <Button href="/split-bill" className="h-12 w-full font-bold">
                 Buat split bill
               </Button>
               <Button
                 variant="outline"
-                onClick={() => router.push(isAuthenticated ? "/member" : "/")}
+                href={isAuthenticated ? "/member" : "/"}
                 className="h-12 w-full border-slate-200 font-bold shadow-none"
               >
                 Ke beranda

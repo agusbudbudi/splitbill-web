@@ -216,7 +216,11 @@ Elemen mengambang menempel di tepi layar dan tidak boleh menutupi nominal. Di HP
 - Satu tombol `default` per layar atau sheet. Sisanya `outline` atau `ghost`.
 - `outline` di samping tombol utama: tambahkan `border-slate-200 shadow-none`.
 - Dua tombol berdampingan: `grid grid-cols-2 gap-3`, tombol utama di kanan. Kalau ditumpuk, tombol utama di atas.
-- Saat memproses, tombol dinonaktifkan dan menampilkan spinner dengan kata kerja: `Menyimpan...`, `Menghitung...`. Pakai prop `loading`.
+- Saat memproses, tombol dinonaktifkan dan menampilkan spinner dengan kata kerja: `Menyimpan...`, `Menghitung...`. Spinner diurus `Button` dan menggantikan ikon tombolnya, jadi jangan pasang `Loader2` sendiri:
+  - `onClick` yang mengembalikan promise: spinner muncul sendiri sampai selesai. Cukup isi `loadingText` kalau labelnya berubah.
+  - Pindah halaman: pakai `href`, bukan `onClick={() => router.push(...)}`. Spinner muncul sampai halamannya terbuka.
+  - Proses yang dimulai dari tempat lain (submit form, modal konfirmasi): isi `loading`.
+  - Bukan `Button` (baris, tombol ikon di header): pakai [Spinner](src/components/ui/Spinner.tsx).
 
 ### Judul section
 

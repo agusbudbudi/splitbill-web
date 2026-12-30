@@ -1,143 +1,58 @@
-"use client";
-
-import { Check, Clock, Tag } from "lucide-react";
-import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { cn, formatToIDR } from "@/lib/utils";
+import { formatToIDR } from "@/lib/utils";
 import type { SubscriptionPackage } from "@/lib/types/subscription";
 
 interface SubscriptionCardProps {
   pkg: SubscriptionPackage;
-  isBestValue?: boolean;
-  onBuy?: (packageId: string) => void;
-  isProcessing?: boolean;
+  isSelected: boolean;
+  onSelect: (packageId: string) => void;
+  disabled?: boolean;
 }
 
-export function SubscriptionCard({
-  pkg,
-  isBestValue,
-  onBuy,
-  isProcessing,
-}: SubscriptionCardProps) {
-  const hasDiscount = pkg.discountValue > 0;
-  const discountLabel =
-    pkg.discountType === "percentage"
-      ? `Hemat ${pkg.discountValue}%`
-      : `Hemat ${formatToIDR(pkg.discountValue)}`;
+const getDurationLabel = (months: number) =>
+  months > 0 && months % 12 === 0 ? `${months / 12} tahun` : `${months} bulan`;
 
-  const durationLabel =
-    pkg.durationMonths === 1
-      ? "1 Bulan"
-      : pkg.durationMonths === 12
-        ? "1 Tahun"
-        : `${pkg.durationMonths} Bulan`;
+/** One selectable plan. Goes inside a radiogroup. */
+export function SubscriptionCard({ pkg, isSelected, onSelect, disabled }: SubscriptionCardProps) {
+  const hasDiscount = pkg.discountValue > 0;
+  const months = pkg.durationMonths;
 
   return (
-    <Card
-      className={cn(
-        "relative flex flex-col overflow-hidden rounded-md border shadow-sm transition-all",
-        isBestValue
-          ? "border-primary shadow-primary/10 shadow-md"
-          : "border-border/50",
-      )}
-    >
-      {isBestValue && (
-        <div className="bg-primary px-4 py-1.5 text-center">
-          <span className="text-[11px] font-bold text-primary-foreground tracking-wider uppercase">
-            Pilihan Terbaik
+    <label className="relative flex cursor-pointer items-center gap-3 rounded-sm border border-slate-200 p-3 transition-colors hover:bg-slate-50 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
+      <input
+        type="radio"
+        name="subscription-plan"
+        value={pkg._id}
+        checked={isSelected}
+        onChange={() => onSelect(pkg._id)}
+        disabled={disabled}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden
+        className="h-5 w-5 shrink-0 rounded-full border-2 border-slate-300 bg-white peer-checked:border-[6px] peer-checked:border-primary"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block break-words text-sm font-bold text-foreground">{pkg.name}</span>
+        <span className="block text-xs text-muted-foreground tabular-nums">
+          {months > 1
+            ? `${getDurationLabel(months)}, ${formatToIDR(Math.round(pkg.finalPrice / months))}/bulan`
+            : months === 1 && getDurationLabel(months)}
+        </span>
+        {hasDiscount && (
+          <span className="mt-1 inline-block whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-600">
+            Hemat {pkg.discountType === "percentage" ? `${pkg.discountValue}%` : formatToIDR(pkg.discountValue)}
           </span>
-        </div>
-      )}
-
-      <div className="flex flex-col flex-1 p-5 gap-4">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1">
-            <h3 className="font-bold text-base text-foreground leading-tight">
-              {pkg.name}
-            </h3>
-            {pkg.description && (
-              <p className="text-[13px] text-muted-foreground leading-snug">
-                {pkg.description}
-              </p>
-            )}
-          </div>
-          <div
-            className={cn(
-              "shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold",
-              isBestValue
-                ? "bg-primary/10 text-primary"
-                : "bg-muted text-muted-foreground",
-            )}
-          >
-            <Clock className="w-3 h-3" />
-            {durationLabel}
-          </div>
-        </div>
-
-        {/* Pricing */}
-        <div className="space-y-1">
-          {hasDiscount && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground line-through">
-                {formatToIDR(pkg.price)}
-              </span>
-              <span className="flex items-center gap-1 text-[11px] font-extrabold text-white bg-emerald-500 px-2.5 py-1 rounded-full">
-                <Tag className="w-2.5 h-2.5" />
-                {discountLabel}
-              </span>
-            </div>
-          )}
-          <p
-            className={cn(
-              "font-extrabold tracking-tight",
-              isBestValue
-                ? "text-2xl text-primary"
-                : "text-2xl text-foreground",
-            )}
-          >
-            {formatToIDR(pkg.finalPrice)}
-            <span className="text-sm font-medium text-muted-foreground ml-1">
-              / {durationLabel.toLowerCase()}
-            </span>
-          </p>
-        </div>
-
-        {/* Benefits */}
-        {pkg.benefits.length > 0 && (
-          <ul className="space-y-2">
-            {pkg.benefits.map((benefit, i) => (
-              <li key={i} className="flex items-start gap-2.5 text-[13px]">
-                <span
-                  className={cn(
-                    "mt-0.5 shrink-0 w-4 h-4 rounded-full flex items-center justify-center",
-                    isBestValue
-                      ? "bg-primary/10 text-primary"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  <Check className="w-2.5 h-2.5" />
-                </span>
-                <span className="text-muted-foreground leading-snug">
-                  {benefit}
-                </span>
-              </li>
-            ))}
-          </ul>
         )}
-
-        {/* CTA */}
-        <div className="mt-auto pt-1">
-          <Button
-            className="w-full border-1 border-primary/50"
-            variant={isBestValue ? "default" : "outline"}
-            onClick={() => onBuy?.(pkg._id)}
-            disabled={isProcessing}
-          >
-            {isProcessing ? "Memproses..." : "Upgrade Sekarang"}
-          </Button>
-        </div>
-      </div>
-    </Card>
+      </span>
+      <span className="shrink-0 text-right tabular-nums">
+        <span className="block text-base font-bold text-foreground">{formatToIDR(pkg.finalPrice)}</span>
+        {hasDiscount && (
+          <span className="block text-xs text-muted-foreground">
+            <span className="sr-only">Harga normal </span>
+            <span className="line-through">{formatToIDR(pkg.price)}</span>
+          </span>
+        )}
+      </span>
+    </label>
   );
 }

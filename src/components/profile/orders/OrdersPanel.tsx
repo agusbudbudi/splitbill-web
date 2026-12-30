@@ -1,149 +1,149 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/Card";
-import {
-  ShoppingBag,
-  ChevronRight,
-  Calendar,
-  AlertCircle,
-} from "lucide-react";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
+import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
+import { LIST_ROW_LINK_CLASS, LIST_ROW_TILE_CLASS, SplitBillRowSkeleton } from "@/components/splitbill/SplitBillListCard";
+import { Button } from "@/components/ui/Button";
+import { PanelBackButton } from "@/components/ui/PanelBackButton";
+import { FLAT_GAP, FlatSectionsProvider, MEMBER_PANEL_BLEED, SectionCard } from "@/components/ui/SectionCard";
+import { SectionMessage } from "@/components/ui/SectionMessage";
 import { getOrders } from "@/lib/api/subscription";
 import type { Order } from "@/lib/types/subscription";
-import { formatToIDR, cn, formatDate } from "@/lib/utils";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
-import { Badge } from "@/components/ui/Badge";
-import { TransactionCardSkeleton } from "@/components/ui/TransactionCardSkeleton";
+import { cn, formatToIDR } from "@/lib/utils";
+import { getOrderName, getOrderTotal, OrderIcon, OrderStatusBadge } from "./orderDisplay";
+
+const LIST_CLASS = "divide-y divide-slate-100";
+
+const formatShortDate = (date?: string) =>
+  date
+    ? new Date(date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+    : "";
+
+const OrderRow = ({ order }: { order: Order }) => (
+  <Link href={`/member/orders/${order.orderId}`} className={LIST_ROW_LINK_CLASS}>
+    <span className={LIST_ROW_TILE_CLASS}>
+      <OrderIcon type={order.type} className="h-7 w-7" />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block truncate text-sm font-bold text-foreground">{getOrderName(order)}</span>
+      <span className="mt-0.5 block">
+        <OrderStatusBadge status={order.status} />
+      </span>
+    </span>
+    <span className="shrink-0 text-right">
+      {/* Muted when nothing was or will be paid */}
+      <span
+        className={cn(
+          "block text-sm font-bold tabular-nums",
+          order.status === "paid" || order.status === "pending" ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {formatToIDR(getOrderTotal(order))}
+      </span>
+      <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{formatShortDate(order.createdAt)}</span>
+    </span>
+    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+  </Link>
+);
 
 export function OrdersPanel() {
-  const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  /** Bumped by "Coba lagi" to load again. */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        const data = await getOrders();
-        setOrders(data);
-      } catch (err) {
-        setError("Gagal memuat daftar pesanan");
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
+    let ignore = false;
+    getOrders()
+      .then((data) => {
+        if (ignore) return;
+        setOrders(Array.isArray(data) ? data : []);
+        setStatus("ready");
+      })
+      .catch((error) => {
+        console.error("Failed to load orders:", error);
+        if (!ignore) setStatus("error");
+      });
+    return () => {
+      ignore = true;
     };
+  }, [attempt]);
 
-    fetchOrders();
-  }, []);
+  const retry = () => {
+    setStatus("loading");
+    setAttempt((n) => n + 1);
+  };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "paid":
-        return "bg-green-500/10 text-green-600 border-green-500/20";
-      case "pending":
-        return "bg-orange-500/10 text-orange-600 border-orange-500/20";
-      case "expired":
-        return "bg-muted text-muted-foreground border-border";
-      default:
-        return "bg-destructive/10 text-destructive border-destructive/20";
+  const renderList = () => {
+    if (status === "loading") {
+      return (
+        <div className={LIST_CLASS} aria-busy="true" aria-label="Memuat pesanan">
+          {[0, 1, 2].map((i) => (
+            <SplitBillRowSkeleton key={i} />
+          ))}
+        </div>
+      );
     }
+
+    if (status === "error") {
+      return (
+        <SectionMessage
+          illustration={<BillNotFoundSpot className="h-24 w-24" />}
+          title="Gagal memuat pesanan"
+          description="Cek koneksi internet kamu, lalu coba lagi."
+          action={
+            <Button variant="outline" onClick={retry} className="border-slate-200 text-primary shadow-none">
+              Coba lagi
+            </Button>
+          }
+        />
+      );
+    }
+
+    if (orders.length === 0) {
+      return (
+        <SectionMessage
+          illustration={<EmptyReceiptSpot className="h-24 w-24" />}
+          title="Belum ada pesanan"
+          description="Paket VIP yang kamu beli bakal muncul di sini."
+          action={
+            <Button asChild variant="outline" className="border-slate-200 text-primary shadow-none">
+              <Link href="/subscription">Lihat paket VIP</Link>
+            </Button>
+          }
+        />
+      );
+    }
+
+    return (
+      <div className={LIST_CLASS}>
+        {orders.map((order) => (
+          <OrderRow key={order.orderId} order={order} />
+        ))}
+      </div>
+    );
   };
 
   return (
-    <div className="w-full max-w-[600px] mx-auto">
-      {isLoading ? (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <TransactionCardSkeleton key={i} />
-          ))}
+    <div className={cn("space-y-3", MEMBER_PANEL_BLEED)}>
+      <PanelBackButton fallbackHref="/member/profile" />
+
+      <FlatSectionsProvider>
+        <div className={cn("space-y-4", FLAT_GAP)}>
+          <SectionCard className="overflow-hidden">
+            <div className="flex h-[52px] items-center justify-between gap-3 px-4 pb-1 pt-4">
+              <h1 className="text-base font-bold text-foreground">Pesanan saya</h1>
+              {status === "ready" && orders.length > 0 && (
+                <span className="shrink-0 text-xs font-semibold text-muted-foreground">{orders.length} pesanan</span>
+              )}
+            </div>
+            {renderList()}
+          </SectionCard>
         </div>
-      ) : error ? (
-        <EmptyState
-          icon={AlertCircle}
-          message="Terjadi Kesalahan"
-          subtitle={error}
-          action={
-            <button
-              onClick={() => window.location.reload()}
-              className="text-primary font-bold text-sm"
-            >
-              Coba Lagi
-            </button>
-          }
-        />
-      ) : Array.isArray(orders) && orders.length > 0 ? (
-        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-          {orders.map((order) => (
-            <Card
-              key={order.orderId}
-              className="shadow-md overflow-hidden relative hover:shadow-lg hover:shadow-primary/5 transition-all cursor-pointer group"
-              onClick={() =>
-                router.push(`/member/orders/${order.orderId}`)
-              }
-            >
-              <CardContent className="p-4 flex items-stretch justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-primary/5 flex items-center justify-center">
-                    <ShoppingBag className="w-5 h-5 text-primary" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="text-[13px] font-bold text-foreground">
-                      {order.snapshot?.name || "Subscription Plan"}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        className={cn(
-                          "text-[9px] px-1.5 py-0 uppercase font-black tracking-wider",
-                          getStatusColor(order.status),
-                        )}
-                      >
-                        {order.status}
-                      </Badge>
-                      <span className="text-[10px] text-muted-foreground">
-                        •
-                      </span>
-                      <div className="flex items-center gap-1 opacity-60">
-                        <Calendar className="w-2.5 h-2.5" />
-                        <p className="text-[9px] font-medium">
-                          {formatDate(order.createdAt)}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground font-medium">
-                      ID: {order.orderId}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right flex flex-col items-end justify-between py-0.5">
-                  <p className="text-sm font-black text-foreground">
-                    {formatToIDR(order.totalPayment || order.amount)}
-                  </p>
-                  <div className="flex items-center gap-1 group-hover:gap-1.5 transition-all">
-                    <span className="text-[10px] text-primary font-bold">
-                      Detail
-                    </span>
-                    <ChevronRight className="w-3 h-3 text-primary transition-colors" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <IllustratedEmptyState
-          illustration="/img/empty-state/empty-transaction-image.png"
-          title="Belum Ada Pesanan"
-          description="Yuk pilih paket langganan pertamamu!"
-          ctaText="Pilih Paket Langganan"
-          onCtaClick={(e: React.MouseEvent<HTMLButtonElement>) => {
-            e.preventDefault();
-            router.push("/subscription");
-          }}
-        />
-      )}
+      </FlatSectionsProvider>
     </div>
   );
 }

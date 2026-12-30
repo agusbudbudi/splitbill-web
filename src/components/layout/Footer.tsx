@@ -12,10 +12,8 @@ import {
 import { cn, isNativeAppWebView } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useSplitBillStore } from "@/store/useSplitBillStore";
 import { useAuthStore } from "@/lib/stores/authStore";
-import { toast } from "sonner";
-import { compressImageFile } from "@/lib/utils/imageCompress";
+import { useReceiptCapture } from "@/hooks/useReceiptCapture";
 import { ScanChoiceBottomSheet } from "@/components/splitbill/ScanChoiceBottomSheet";
 
 const LABEL_CLASS = "text-[11px] font-semibold leading-4";
@@ -46,7 +44,6 @@ export const Footer = () => {
   const pathname = usePathname();
   const router = useRouter();
   const cameraInputRef = useRef<HTMLInputElement>(null);
-  const { setPendingCapturedImage } = useSplitBillStore();
   const { isAuthenticated } = useAuthStore();
   const [isScanChoiceOpen, setIsScanChoiceOpen] = useState(false);
   const [isNativeApp, setIsNativeApp] = useState(false);
@@ -92,34 +89,7 @@ export const Footer = () => {
     cameraInputRef.current?.click();
   }, []);
 
-  const handleFileChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      const onCaptured = (dataUrl: string) => {
-        setPendingCapturedImage(dataUrl);
-        toast.success("Foto struk tersimpan", {
-          description: "Tambahin teman dulu, habis itu lanjut scan AI.",
-          duration: 3000,
-        });
-        router.push("/split-bill?step=1");
-      };
-
-      compressImageFile(file)
-        .then(onCaptured)
-        .catch((err) => {
-          console.warn("Image compression failed, using original file:", err);
-          const reader = new FileReader();
-          reader.onloadend = () => onCaptured(reader.result as string);
-          reader.readAsDataURL(file);
-        });
-
-      // Reset so the same file can be re-selected
-      e.target.value = "";
-    },
-    [setPendingCapturedImage, router],
-  );
+  const handleFileChange = useReceiptCapture();
 
   // Native shell has its own bottom tab bar — avoid a duplicate nav here.
   if (isNativeApp) return null;

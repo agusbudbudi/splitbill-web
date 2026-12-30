@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Lock, Plus, Share2, Trash2 } from "lucide-react";
+import { Lock, Plus, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
@@ -333,9 +333,7 @@ export function WalletStack({ initialOpenId }: { initialOpenId?: string | null }
         description={
           pendingDelete ? `${pendingDelete.providerName} a.n. ${pendingDelete.accountName} dihapus dari daftar dompet kamu.` : ""
         }
-        icon={Trash2}
-        confirmText="Hapus"
-        cancelText="Batal"
+        confirmText="Ya, hapus"
         tone="danger"
       />
     </div>

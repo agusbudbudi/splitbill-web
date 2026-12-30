@@ -391,7 +391,6 @@ function BucketDetail({ bucketId }: { bucketId: string }) {
             : `${bucket.title} bakal dihapus permanen.`
         }
         confirmText="Ya, hapus"
-        icon={Trash2}
       />
 
       <ConfirmationModal
@@ -403,7 +402,6 @@ function BucketDetail({ bucketId }: { bucketId: string }) {
         title="Hapus struk ini?"
         description="Fotonya bakal dihapus permanen dari Split Later ini."
         confirmText="Ya, hapus"
-        icon={Trash2}
       />
     </>
   );

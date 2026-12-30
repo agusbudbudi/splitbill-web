@@ -362,10 +362,9 @@ export const EditAdditionalExpenseBottomSheet = ({
       onClose={() => setIsConfirmOpen(false)}
       onConfirm={confirmDelete}
       title="Hapus biaya tambahan ini?"
-      description="Biaya ini akan dihapus dari split bill. Gak bisa dibatalkan."
-      icon={Trash2}
-      confirmText="Ya, Hapus"
-      confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
+      description="Biayanya bakal hilang dari split bill ini."
+      confirmText="Ya, hapus"
+      tone="danger"
     />
     </>
   );

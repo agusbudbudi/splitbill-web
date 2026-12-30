@@ -732,11 +732,10 @@ export const CollectionDashboard = ({
         isOpen={deleteConfirmOpen}
         onClose={() => setDeleteConfirmOpen(false)}
         onConfirm={handleDelete}
-        title="Hapus Patungan Ini?"
-        description="Data yang dihapus tidak bisa dikembalikan."
-        confirmText="Hapus"
-        icon={Trash2}
-        confirmButtonClassName="bg-destructive"
+        title="Hapus patungan ini?"
+        description="Datanya bakal hilang permanen."
+        confirmText="Ya, hapus"
+        tone="danger"
       />
 
       <CollectionMoreBottomSheet

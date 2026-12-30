@@ -2,7 +2,7 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { useInvoiceStore } from "@/lib/stores/invoiceStore";
@@ -84,7 +84,6 @@ export const BilledToShortcut = () => {
         }}
         title="Ganti invoice yang belum selesai?"
         description="Item yang udah kamu isi di invoice itu bakal hilang."
-        icon={FileText}
         confirmText="Ya, ganti"
         tone="danger"
       />

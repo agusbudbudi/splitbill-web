@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
@@ -221,7 +221,6 @@ export function Step2Billed({ sheet, onSheetChange }: InvoiceSheetProps) {
         onConfirm={confirmRemove}
         title={`Hapus ${removing?.name ?? "kontak"}?`}
         description="Gak bisa dipilih lagi buat invoice berikutnya. Invoice yang udah jadi gak berubah."
-        icon={Trash2}
         confirmText="Ya, hapus"
         tone="danger"
       />

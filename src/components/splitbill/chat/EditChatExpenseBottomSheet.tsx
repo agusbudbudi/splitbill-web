@@ -180,17 +180,16 @@ export const EditChatExpenseBottomSheet = ({
         isOpen={isConfirmOpen}
         onClose={() => setIsConfirmOpen(false)}
         onConfirm={confirmDelete}
-        title="Hapus Transaksi?"
-        description="Data pengeluaran ini akan dihapus permanen dari sesi chat. Kamu yakin?"
-        icon={Trash2}
-        confirmText="Ya, Hapus"
-        confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
+        title="Hapus transaksi ini?"
+        description="Transaksinya bakal hilang dari chat ini."
+        confirmText="Ya, hapus"
+        tone="danger"
       />
 
       <InfoModal
         isOpen={isInfoOpen}
         onClose={() => setIsInfoOpen(false)}
-        title="ℹ️ Informasi Jumlah"
+        title="Informasi jumlah"
         description={`• Isi jumlah pengeluaran seperti: Rp 50.000\n• Untuk diskon atau pengurangan, kamu bisa menambahkan di bagian Biaya Tambahan`}
       />
     </>

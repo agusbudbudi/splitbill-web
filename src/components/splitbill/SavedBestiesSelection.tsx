@@ -420,9 +420,7 @@ export const SavedBestiesSelection = ({
               : `${pendingDelete.name} dihapus dari teman tersimpan dan semua circle. Split bill yang lagi kamu isi gak berubah.`
             : ""
         }
-        icon={Trash2}
-        confirmText="Hapus"
-        cancelText="Batal"
+        confirmText="Ya, hapus"
         tone="danger"
       />
     </div>

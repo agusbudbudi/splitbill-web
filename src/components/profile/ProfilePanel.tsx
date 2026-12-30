@@ -276,7 +276,6 @@ export function ProfilePanel() {
         onClose={() => setIsLogoutOpen(false)}
         onConfirm={handleLogout}
         isLoading={isLoggingOut}
-        icon={LogOut}
         tone="danger"
         title="Keluar dari akun?"
         description="Kamu perlu masuk lagi buat lihat split bill dan invoice kamu."

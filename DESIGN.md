@@ -200,7 +200,8 @@ Elemen mengambang menempel di tepi layar dan tidak boleh menutupi nominal. Di HP
 | Centang satu pilihan | [Checkbox](src/components/ui/Checkbox.tsx), dibungkus `<label>` supaya seluruh barisnya bisa ditekan |
 | Pilih 1 dari 2–3 tampilan | [SegmentedControl](src/components/ui/SegmentedControl.tsx) |
 | Form atau pilihan tambahan | [BottomSheet](src/components/ui/BottomSheet.tsx) (menjadi modal mulai 1024px) |
-| Konfirmasi hapus | [ConfirmationModal](src/components/ui/ConfirmationModal.tsx) dengan `tone="danger"` |
+| Konfirmasi | [ConfirmationModal](src/components/ui/ConfirmationModal.tsx): judul berupa pertanyaan, satu kalimat akibatnya, dua tombol, tanpa ikon. Hapus memakai `tone="danger"` |
+| Penjelasan tanpa pilihan | [InfoModal](src/components/ui/InfoModal.tsx) |
 | Peringatan dengan satu aksi | [NoticeBanner](src/components/ui/NoticeBanner.tsx) |
 | Pilih orang di baris daftar | [PersonChip](src/components/splitbill/PersonChip.tsx): hijau untuk pembayar, biru untuk yang ikut split |
 | Pilih orang di form | [PersonSelector](src/components/splitbill/PersonSelector.tsx) |

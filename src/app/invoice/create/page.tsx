@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronRight, CreditCard, Eye, FileCheck, FileText, ShoppingCart, StickyNote, Users } from "lucide-react";
+import { ChevronRight, CreditCard, Eye, FileText, ShoppingCart, StickyNote, Users } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { StepperV2 } from "@/components/splitbill/StepperV2";
 import { Button } from "@/components/ui/Button";
@@ -167,8 +167,7 @@ function InvoiceCreateContent() {
         onClose={() => setIsConfirming(false)}
         onConfirm={handleSave}
         title="Simpan invoice ini?"
-        description="Setelah disimpan, isinya gak bisa diubah lagi. PDF-nya bisa kamu download di halaman berikutnya."
-        icon={FileCheck}
+        description="Setelah disimpan, isinya gak bisa diubah lagi."
         confirmText="Ya, simpan"
         cancelText="Cek lagi"
       />

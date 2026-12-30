@@ -886,12 +886,10 @@ export const GoalDetailView = ({
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
-        title="Hapus Goal?"
-        description="Data tabungan akan hilang permanen. Yakin mau hapus?"
-        icon={Trash2}
-        confirmText="Ya, Hapus"
-        cancelText="Batal"
-        confirmButtonClassName="bg-red-600 text-white shadow-red-200"
+        title="Hapus goal ini?"
+        description="Data tabungannya bakal hilang permanen."
+        confirmText="Ya, hapus"
+        tone="danger"
       />
     </>
   );

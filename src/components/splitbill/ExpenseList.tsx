@@ -241,10 +241,9 @@ export const ExpenseList = () => {
           }
         }}
         title="Hapus item ini?"
-        description="Item ini akan dihapus dari split bill. Gak bisa dibatalkan."
-        icon={Trash2}
-        confirmText="Ya, Hapus"
-        confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
+        description="Itemnya bakal hilang dari split bill ini."
+        confirmText="Ya, hapus"
+        tone="danger"
       />
     </div>
   );

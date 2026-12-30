@@ -38,7 +38,8 @@ import { haptic } from "@/lib/utils/haptics";
 import { extraCostIcon } from "./extraCostIcon";
 
 export interface BillSummaryHandle {
-  triggerShare: () => void;
+  /** Settles once the image is shared or downloaded. */
+  triggerShare: () => Promise<void> | undefined;
   triggerShareText: () => void;
   isSharing: boolean;
 }

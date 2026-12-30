@@ -6,7 +6,8 @@ import {
   BillBalances,
   SettlementInstruction,
 } from "@/hooks/useBillCalculations";
-import { Share2, Copy, Loader2 } from "lucide-react";
+import { Share2, Copy } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { PaymentMethod } from "@/store/useWalletStore";
 
 interface SocialReceiptPreviewBannerProps {
@@ -19,9 +20,9 @@ interface SocialReceiptPreviewBannerProps {
   selectedMethods?: PaymentMethod[];
   expenses?: any[];
   additionalExpenses?: any[];
-  onShareClick?: () => void;
+  /** Return the promise, so the button shows its spinner until it is done. */
+  onShareClick?: () => Promise<void> | void;
   onCopyLink?: () => void;
-  isSharing?: boolean;
 }
 
 export const SocialReceiptPreviewBanner = ({
@@ -36,7 +37,6 @@ export const SocialReceiptPreviewBanner = ({
   additionalExpenses = [],
   onShareClick,
   onCopyLink,
-  isSharing = false,
 }: SocialReceiptPreviewBannerProps) => {
   const RECEIPT_WIDTH = 1080;
   const PREVIEW_HEIGHT = 280;
@@ -110,23 +110,24 @@ export const SocialReceiptPreviewBanner = ({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <button
+        <Button
           type="button"
           onClick={onShareClick}
-          disabled={isSharing}
-          className="flex h-12 items-center justify-center gap-2 rounded-md bg-primary text-sm font-bold text-white transition-all active:scale-[0.98] disabled:opacity-70 cursor-pointer"
+          loadingText="Menyiapkan..."
+          className="h-12 gap-2 px-3 font-bold"
         >
-          {isSharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-          {isSharing ? "Menyiapkan..." : "Bagikan gambar"}
-        </button>
-        <button
+          <Share2 className="h-4 w-4" />
+          Bagikan gambar
+        </Button>
+        <Button
           type="button"
+          variant="outline"
           onClick={onCopyLink}
-          className="flex h-12 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white text-sm font-bold text-primary transition-all hover:bg-primary/5 active:scale-[0.98] cursor-pointer"
+          className="h-12 gap-2 border-slate-200 px-3 font-bold text-primary shadow-none"
         >
           <Copy className="h-4 w-4" />
           Salin link
-        </button>
+        </Button>
       </div>
     </div>
   );

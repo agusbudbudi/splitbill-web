@@ -184,7 +184,7 @@ function SplitBillDetailContent() {
             ) : (
               <Button
                 className="h-12 w-full font-bold"
-                onClick={() => router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")}
+                href={isAuthenticated ? "/member/history?tab=split-bill" : "/"}
               >
                 {isAuthenticated ? "Ke riwayat split bill" : "Ke beranda"}
               </Button>
@@ -192,11 +192,7 @@ function SplitBillDetailContent() {
             <Button
               variant="outline"
               className="h-12 w-full border-slate-200 font-bold shadow-none"
-              onClick={() =>
-                failed
-                  ? router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")
-                  : router.push("/split-bill")
-              }
+              href={failed ? (isAuthenticated ? "/member/history?tab=split-bill" : "/") : "/split-bill"}
             >
               {failed
                 ? isAuthenticated ? "Ke riwayat split bill" : "Ke beranda"
@@ -271,14 +267,8 @@ function SplitBillDetailView({
     (bill.selectedPaymentMethodIds || []).includes(m.id)
   );
 
-  const [isSharingFromPreview, setIsSharingFromPreview] = useState(false);
-
-  const handlePreviewShare = () => {
-    setIsSharingFromPreview(true);
-    billSummaryRef.current?.triggerShare();
-    // Reset after a short window
-    setTimeout(() => setIsSharingFromPreview(false), 4000);
-  };
+  // Returns the promise: the share button spins until the image is ready
+  const handlePreviewShare = () => billSummaryRef.current?.triggerShare();
 
   const handleCopyLink = () => {
     billSummaryRef.current?.triggerShareText();
@@ -333,7 +323,6 @@ function SplitBillDetailView({
                   additionalExpenses={bill.additionalExpenses}
                   onShareClick={handlePreviewShare}
                   onCopyLink={handleCopyLink}
-                  isSharing={isSharingFromPreview}
                 />
                 </SectionCard>
 

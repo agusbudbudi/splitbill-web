@@ -107,7 +107,8 @@ function LoginPageContent() {
 
         <LoginForm
           onSubmit={handleLogin}
-          isLoading={isLoading}
+          // Signed in: keeps spinning until the next page is there
+          isLoading={isLoading || isAuthenticated}
           emailFirst={isJustRegistered || searchParams.get("method") === "email"}
         />
       </div>

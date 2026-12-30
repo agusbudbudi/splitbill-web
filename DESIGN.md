@@ -294,7 +294,7 @@ Contoh: [HistoryTab.tsx](src/components/wallet/HistoryTab.tsx).
 
 ## 5. Form
 
-- Label selalu terlihat di atas input: `text-sm font-bold px-1`, terhubung lewat `htmlFor`. Placeholder berisi contoh ("Contoh: Makan siang tim"), bukan pengganti label.
+- Label, petunjuk, dan error satu kolom memakai [Field](src/components/ui/Field.tsx). Label selalu terlihat di atas input: `text-sm font-bold px-1`, terhubung lewat `htmlFor`. Placeholder berisi contoh ("Contoh: Makan siang tim"), bukan pengganti label.
 - Yang ditandai adalah field opsional: `(opsional)` dengan `text-xs font-normal text-muted-foreground`.
 - Input nominal: `inputMode="numeric"`, terformat saat diketik, `font-bold`.
 - Isi `enterKeyHint` dan `autoComplete="off"`. Enter pindah ke field berikutnya atau mengirim form.

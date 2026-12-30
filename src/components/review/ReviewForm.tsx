@@ -8,6 +8,7 @@ import { GiftMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { RatingSpot } from "@/components/illustrations/spot/RatingSpot";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { Field, fieldErrorProps } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider, SectionCard } from "@/components/ui/SectionCard";
 import { SectionNavRow } from "@/components/ui/SectionNavRow";
@@ -23,40 +24,6 @@ type FieldErrors = Partial<Record<"review" | "email" | "phone", string>>;
 
 /** "+62 812-3456-7890" -> "6281234567890" */
 const cleanPhone = (value: string) => value.replace(/[\s()+.-]/g, "");
-
-function Field({
-  id,
-  label,
-  optional,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  optional?: boolean;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="block px-1 text-sm font-bold text-foreground">
-        {label}
-        {optional && <span className="text-xs font-normal text-muted-foreground"> (opsional)</span>}
-      </label>
-      {children}
-      {error && (
-        <p id={`${id}-error`} role="alert" className="px-1 text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-const errorProps = (id: string, error?: string) => ({
-  "aria-invalid": error ? true : undefined,
-  "aria-describedby": error ? `${id}-error` : undefined,
-});
 
 export function ReviewForm() {
   const router = useRouter();
@@ -240,7 +207,7 @@ export function ReviewForm() {
                     clearError("review");
                   }}
                   placeholder="Contoh: Scan struknya cepat, tapi pengen bisa edit nama item"
-                  {...errorProps(FIELD_ID.review, errors.review)}
+                  {...fieldErrorProps(FIELD_ID.review, errors.review)}
                   className={cn(
                     "block min-h-[120px] w-full resize-none rounded-sm border border-primary/10 bg-white px-4 py-3 text-base font-medium transition-all placeholder:text-muted-foreground/60 focus-visible:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/10 sm:text-sm",
                     errors.review && "border-destructive",
@@ -287,7 +254,7 @@ export function ReviewForm() {
                       }}
                       placeholder="Contoh: nama@gmail.com"
                       autoComplete="email"
-                      {...errorProps(FIELD_ID.email, errors.email)}
+                      {...fieldErrorProps(FIELD_ID.email, errors.email)}
                       className={cn(errors.email && "border-destructive")}
                     />
                   </Field>
@@ -302,7 +269,7 @@ export function ReviewForm() {
                       }}
                       placeholder="Contoh: 081234567890"
                       autoComplete="tel"
-                      {...errorProps(FIELD_ID.phone, errors.phone)}
+                      {...fieldErrorProps(FIELD_ID.phone, errors.phone)}
                       className={cn(errors.phone && "border-destructive")}
                     />
                   </Field>

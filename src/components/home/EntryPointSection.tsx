@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { EntryPointCard } from "@/components/home/EntryPointCard";
 import { EntryPointCardData } from "@/lib/types/entryPoint";
 import { fetchEntryPoints } from "@/lib/api/entryPoints";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/utils";
+import { SectionCard } from "@/components/ui/SectionCard";
 
 interface EntryPointSectionProps {
   title?: string;
@@ -12,6 +13,7 @@ interface EntryPointSectionProps {
 }
 
 const SKELETON_COUNT = 4;
+const PULSE = "animate-pulse bg-slate-200/80 motion-reduce:animate-none";
 
 export const EntryPointSection = ({
   title,
@@ -27,6 +29,10 @@ export const EntryPointSection = ({
     fetchEntryPoints(placement)
       .then((data) => {
         if (active) setItems(data);
+      })
+      .catch((err) => {
+        // Optional content: without it the section just stays hidden
+        console.warn("Failed to load entry points:", err);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -46,20 +52,20 @@ export const EntryPointSection = ({
   const rightItems = items.filter((_, i) => i % 2 === 1);
 
   return (
-    <section className="space-y-3">
+    <SectionCard className="space-y-3 p-4" aria-busy={loading}>
       {title && (
-        <h2 className="px-1 text-md font-bold text-foreground">{title}</h2>
+        <h2 className="text-base font-bold text-foreground">{title}</h2>
       )}
 
       <div className="flex gap-3">
-        <div className="flex flex-1 flex-col gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
           {loading
             ? leftSkeletons.map((_, i) => <EntryPointCardSkeleton key={i} />)
             : leftItems.map((item) => (
               <EntryPointCard key={item.id} data={item} />
             ))}
         </div>
-        <div className="flex flex-1 flex-col gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
           {loading
             ? rightSkeletons.map((_, i) => <EntryPointCardSkeleton key={i} />)
             : rightItems.map((item) => (
@@ -67,14 +73,16 @@ export const EntryPointSection = ({
             ))}
         </div>
       </div>
-    </section>
+    </SectionCard>
   );
 };
 
 const EntryPointCardSkeleton = () => (
-  <div className="space-y-2 rounded-md border border-border bg-white p-2.5">
-    <Skeleton className="aspect-square w-full rounded-sm" />
-    <Skeleton className="h-3 w-full" />
-    <Skeleton className="h-3 w-2/3" />
+  <div className="overflow-hidden rounded-md border border-slate-200/80 bg-white">
+    <div className={cn("aspect-square w-full", PULSE)} />
+    <div className="space-y-2 p-3">
+      <div className={cn("h-3.5 w-full rounded-full", PULSE)} />
+      <div className={cn("h-3 w-2/3 rounded-full", PULSE)} />
+    </div>
   </div>
 );

@@ -1,207 +1,141 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { useSplitBillStore } from "@/store/useSplitBillStore";
-import { ChevronRight, ReceiptText, Users } from "lucide-react";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { cn } from "@/lib/utils";
+import { cn, formatToIDR, getFriendAvatarUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { DraftProgress } from "@/components/ui/DraftProgress";
+import { SectionCard } from "@/components/ui/SectionCard";
+import { isIncomplete } from "@/components/splitbill/IncompleteBadge";
 
+const MAX_AVATARS = 3;
+
+/**
+ * The unfinished split bill draft: what it is, how far along, and one button
+ * to the exact step that still needs something. A plain card, or a full-bleed
+ * section on mobile inside a FlatSectionsProvider.
+ */
 export const OngoingSplitBillCard = () => {
-  const router = useRouter();
   const expenses = useSplitBillStore((state) => state.expenses);
+  const additionalExpenses = useSplitBillStore((state) => state.additionalExpenses);
   const activityName = useSplitBillStore((state) => state.activityName);
   const people = useSplitBillStore((state) => state.people);
   const selectedPaymentMethodIds = useSplitBillStore(
     (state) => state.selectedPaymentMethodIds
   );
 
-  // Show card if activity has started (name present, expenses exist, or people added)
-  const isStarted =
-    (activityName && activityName.trim().length > 0) ||
-    expenses.length > 0 ||
-    people.length > 0;
-
-  if (!isStarted) return null;
-
-  const totalAmount = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const itemCount = expenses.length;
-
-  const hasActivity = activityName && activityName.trim().length > 0;
-  const hasPeople = people.length > 0;
+  const name = activityName?.trim() ?? "";
   const hasExpenses = expenses.length > 0;
-  const hasUnassignedItems =
-    hasExpenses && expenses.some((e) => !e.who || e.who.length === 0);
-  const hasPaymentMethod = selectedPaymentMethodIds.length > 0;
 
-  // All conditions met = ready to save
-  const isReadyToSave =
-    hasPeople &&
-    hasExpenses &&
-    !hasUnassignedItems &&
-    hasActivity &&
-    hasPaymentMethod;
+  // Show card if activity has started (name present, expenses exist, or people added)
+  if (!name && !hasExpenses && people.length === 0) return null;
 
-  // Progress bar calculation
-  let progress = 0;
-  if (hasPeople) progress = 20;
-  if (hasPeople && hasExpenses) progress = 40;
-  if (hasPeople && hasExpenses && !hasUnassignedItems) progress = 60;
-  if (hasPeople && hasExpenses && !hasUnassignedItems && hasActivity) progress = 80;
-  if (isReadyToSave) progress = 100;
+  const rows = [...expenses, ...additionalExpenses];
+  const total = rows.reduce((sum, row) => sum + row.amount, 0);
+  // Same rule as the wizard: a row needs a payer and people to split with
+  const incompleteCount = rows.filter(isIncomplete).length;
 
-  // Format friend names
-  const getFriendsList = () => {
-    if (people.length === 0) return "Belum ada teman";
-    if (people.length === 1) return people[0];
-    if (people.length === 2) return `${people[0]} dan ${people[1]}`;
-    if (people.length === 3)
-      return `${people[0]}, ${people[1]}, dan ${people[2]}`;
-    const remaining = people.length - 2;
-    return `${people[0]}, ${people[1]}, dan ${remaining} lainnya`;
-  };
+  const checks = [
+    people.length >= 2,
+    hasExpenses,
+    hasExpenses && incompleteCount === 0,
+    !!name,
+    selectedPaymentMethodIds.length > 0,
+  ];
+  const doneCount = checks.filter(Boolean).length;
+  const isReady = doneCount === checks.length;
 
-  // Contextual CTA config based on state
-  type CtaConfig = { label: string; cardHref: string; btnHref: string };
-  let cta: CtaConfig;
-
-  if (!hasExpenses) {
-    // State 1: people added but no items yet → go to scan step
-    cta = {
-      label: "Scan Bill Sekarang 📸",
-      cardHref: "/split-bill?step=2",
-      btnHref: "/split-bill?step=2",
-    };
-  } else if (hasUnassignedItems) {
-    // State 2: items exist but some not assigned to anyone
-    cta = {
-      label: "Item-nya belum dibagi nih, lanjut! 👀",
-      cardHref: "/split-bill?step=2",
-      btnHref: "/split-bill?step=2",
-    };
-  } else if (!hasActivity) {
-    // State 3: all items assigned but no activity name
-    cta = {
-      label: "Kemana nih jalannya? Spill! 🗺️",
-      cardHref: "/split-bill?step=3",
-      btnHref: "/split-bill?step=3",
-    };
-  } else if (!hasPaymentMethod) {
-    // State 4: activity name set but no payment method selected
-    cta = {
-      label: "Bayarnya kemana? Tambahin dulu 💳",
-      cardHref: "/split-bill?step=3",
-      btnHref: "/split-bill?step=3",
-    };
-  } else {
-    // State 5: everything filled, just needs to be saved
-    // Click card -> go to step 4 without auto-saving
-    // Click CTA -> go to step 4 with auto-saving (?finalize=true)
-    cta = {
-      label: "Udah komplit! Gas simpan sekarang 🔥",
-      cardHref: "/split-bill?step=4",
-      btnHref: "/split-bill?step=4&finalize=true",
-    };
-  }
-
-  const handleCardClick = () => {
-    router.push(cta.cardHref);
-  };
-
-  const handleButtonClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    router.push(cta.btnHref);
-  };
+  // The first thing still missing decides the hint, the button and the step.
+  // `href` opens that step; `ctaHref` only differs when the button also saves.
+  const next: { hint: string; cta: string; href: string; ctaHref?: string } =
+    people.length < 2
+      ? { hint: "Butuh minimal 2 orang", cta: "Tambah teman", href: "/split-bill?step=1" }
+      : !hasExpenses
+        ? { hint: "Belum ada item", cta: "Tambah item", href: "/split-bill?step=2" }
+        : incompleteCount > 0
+          ? {
+              hint: `${incompleteCount} item belum lengkap`,
+              cta: `Atur ${incompleteCount} item lagi`,
+              href: "/split-bill?step=2",
+            }
+          : !name
+            ? { hint: "Tinggal kasih nama", cta: "Kasih nama", href: "/split-bill?step=3" }
+            : !isReady
+              ? { hint: "Tinggal pilih dompet penerima", cta: "Pilih dompet penerima", href: "/split-bill?step=3" }
+              : {
+                  hint: "Semua udah lengkap",
+                  cta: "Simpan split bill",
+                  href: "/split-bill?step=4",
+                  ctaHref: "/split-bill?step=4&finalize=true",
+                };
 
   return (
-    <section className="animate-in fade-in slide-in-from-bottom-4 duration-500 h-full">
-      <div
-        onClick={handleCardClick}
-        className={cn(
-          "relative px-[1.5px] pt-[1.5px] pb-[4px] rounded-md bg-gradient-to-r from-violet-400 via-pink-400 to-primary/70 shadow-lg shadow-pink-500/5 transition-all duration-300 overflow-hidden cursor-pointer h-full group hover:scale-[1.01] active:scale-[0.99]"
-        )}
+    <SectionCard className="space-y-4 p-4">
+      <Link
+        href={next.href}
+        className="group flex items-start gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
-        <div className="relative overflow-hidden bg-white rounded-[calc(var(--radius-md)-1.5px)] z-10 p-4 space-y-3 h-full flex flex-col">
-          {/* Subtle background glow */}
-          <div className="absolute top-0 right-0 w-24 h-24 bg-pink-500/5 rounded-full blur-2xl -mr-6 -mt-6 pointer-events-none" />
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="inline-flex rounded-full bg-amber-200/80 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+            Belum selesai
+          </span>
+          <span className="block truncate text-xl font-bold text-foreground">
+            {name || "Split bill tanpa nama"}
+          </span>
+        </span>
+        <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
+      </Link>
 
-          {/* Header */}
-          <div className="relative z-10 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="shrink-0 w-10 h-10 flex items-center justify-center transition-transform duration-300 overflow-hidden">
-                <Image
-                  src="/img/icon-splitbill.png"
-                  alt="Bill Icon"
-                  width={40}
-                  height={40}
-                  className="w-9 h-9 object-contain"
-                  unoptimized
-                />
-              </div>
-
-              <div className="space-y-0.5">
-                <h3 className="text-foreground font-bold text-sm tracking-tight">
-                  {activityName || "Split Bill Berjalan"}
-                </h3>
-                <p className="text-muted-foreground text-[11px] font-medium">
-                  {itemCount} item • Rp {totalAmount.toLocaleString("id-ID")}
-                </p>
-              </div>
-            </div>
-
-            <div className="w-7 h-7 rounded-full bg-primary/5 text-primary flex items-center justify-center transition-transform duration-300 shrink-0 border border-primary/10">
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </div>
-
-          {/* Friends List */}
-          {people.length > 0 && (
-            <div className="relative z-10 flex items-center gap-2 pl-1">
-              <p className="text-[11px] text-muted-foreground">
-                <span className="font-semibold text-foreground">
-                  {getFriendsList()}
-                </span>{" "}
-                sedang menunggu dihitung...
-              </p>
-            </div>
-          )}
-
-          {/* Progress Bar */}
-          <div className="relative z-10 space-y-1.5 mt-auto">
-            <div className="flex items-center justify-between">
-              <span className="text-[9px] font-bold text-primary/60 uppercase tracking-wider">
-                Progress
-              </span>
-              <span className="text-[10px] font-bold text-primary">
-                {progress}%
-              </span>
-            </div>
-            <div className="h-1.5 bg-primary/10 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-primary to-violet-600 rounded-full transition-all duration-500"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Contextual CTA Button */}
-          <div className="relative z-10 pt-1">
-            <Button
-              onClick={handleButtonClick}
-              className={cn(
-                "w-full text-xs font-bold gap-2 rounded-sm shadow-lg shadow-primary/20 transition-all duration-300",
-                isReadyToSave
-                  ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-emerald-500/20"
-                  : "bg-gradient-to-r from-primary to-violet-600 text-white shadow-primary/20"
-              )}
-            >
-              {cta.label}
-              <ChevronRight className="w-3 h-3 group-hover/btn:translate-x-0.5 transition-transform" />
-            </Button>
-          </div>
+      {/* Wraps instead of overlapping when a long amount meets a narrow phone */}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 pt-4">
+        <div>
+          <p className="text-xs font-semibold text-muted-foreground">
+            Total sementara{hasExpenses && ` · ${rows.length} item`}
+          </p>
+          <p
+            className={cn(
+              "whitespace-nowrap font-bold tracking-tight text-primary tabular-nums",
+              total >= 100_000_000 ? "text-2xl" : "text-3xl",
+            )}
+          >
+            {formatToIDR(total)}
+          </p>
         </div>
+        {people.length > 0 && (
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <div className="flex -space-x-2">
+              {people.slice(0, MAX_AVATARS).map((person) => (
+                <img
+                  key={person}
+                  src={getFriendAvatarUrl(person, 64)}
+                  alt=""
+                  title={person}
+                  className="h-8 w-8 rounded-full border-2 border-white bg-white"
+                />
+              ))}
+              {people.length > MAX_AVATARS && (
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-[11px] font-bold text-slate-600">
+                  +{people.length - MAX_AVATARS}
+                </span>
+              )}
+            </div>
+            <p className="text-xs font-semibold text-muted-foreground">{people.length} orang</p>
+          </div>
+        )}
       </div>
-    </section>
+
+      <DraftProgress
+        label="Kelengkapan split bill"
+        hint={next.hint}
+        done={doneCount}
+        total={checks.length}
+      />
+
+      <Button asChild className="h-12 w-full font-bold">
+        <Link href={next.ctaHref ?? next.href}>{next.cta}</Link>
+      </Button>
+    </SectionCard>
   );
 };

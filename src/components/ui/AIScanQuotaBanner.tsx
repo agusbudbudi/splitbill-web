@@ -1,23 +1,23 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sparkles, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import Image from "next/image";
-import { ScanAiMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { ScanAiMiniIcon, VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { ScanLockedSpot } from "@/components/illustrations/spot/ScanLockedSpot";
+import { ScanReceiptSpot } from "@/components/illustrations/spot/ScanReceiptSpot";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { getGuestScanQuota, GUEST_LIMIT } from "@/lib/utils/guestQuota";
 import { Button } from "@/components/ui/Button";
+import { SectionCard } from "@/components/ui/SectionCard";
 import { trackSubscription } from "@/lib/gtag";
-import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface AIScanQuotaBannerProps {
   className?: string;
   showRedirect?: boolean;
   /**
-   * "card"   – standalone premium gradient card (default)
+   * "card"   – standalone "start a split bill" card (default)
    *            Self-contained; reads data from authStore + localStorage.
    * "strip"  – compact full-width strip; reads data from authStore + localStorage.
    */
@@ -25,7 +25,7 @@ interface AIScanQuotaBannerProps {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// "card" variant — self-contained premium gradient card.
+// "card" variant — self-contained: start a split bill, with the scan quota left.
 // ─────────────────────────────────────────────────────────────────────────────
 const CardVariant = ({
   className,
@@ -44,7 +44,6 @@ const CardVariant = ({
 
   const isSubscribed = user?.subscriptionStatus === "active";
   const freeScanCount = user?.freeScanCount ?? 0;
-  const maxScanCount = 5;
 
   // Only read localStorage after mount to prevent SSR/client mismatch
   const guestQuota = (!isAuthenticated && mounted) ? getGuestScanQuota() : null;
@@ -57,119 +56,66 @@ const CardVariant = ({
   // the login/register nudge, so stay hidden here.
   if (!isAuthenticated && isExhausted) return null;
 
-  // Authenticated, non-VIP, quota exhausted — nudge to upgrade instead of
-  // hiding, since this is otherwise the user's only prompt on the homepage.
-  if (isAuthenticated && isExhausted) {
+  // Out of quota still leaves two ways forward: upgrade, or type items by hand
+  if (isExhausted) {
     return (
-      <div
-        className={cn(
-          "relative px-[1.5px] pt-[1.5px] pb-[4px] bg-gradient-to-r from-violet-400 via-pink-400 to-primary/70 shadow-lg shadow-pink-500/5 transition-all duration-300 h-full w-full flex flex-col overflow-hidden rounded-sm",
-          className
-        )}
-      >
-        <div className="relative overflow-hidden bg-white z-10 flex-grow flex flex-col gap-3 py-3 px-3 rounded-[10.5px]">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-pink-500/5 rounded-full blur-2xl -mr-6 -mt-6 pointer-events-none" />
-
-          <div className="relative flex items-center gap-3">
-            <div className="shrink-0 rounded-full bg-primary/5 border border-primary/10 flex items-center justify-center w-10 h-10">
-              <Image
-                src="/img/ai-icon.png"
-                alt="Ikon AI"
-                width={40}
-                height={40}
-                className="w-6 h-6 object-contain"
-              />
-            </div>
-
-            <div>
-              <h4 className="font-bold text-slate-800 tracking-tight leading-tight text-sm">
-                Scan Habis! 🚀
-              </h4>
-              <p className="text-xs text-muted-foreground leading-relaxed font-medium">
-                Upgrade ke <span className="bg-gradient-to-r from-primary to-violet-500 bg-clip-text text-transparent font-black">VIP</span> buat scan tanpa batas
-              </p>
-            </div>
+      <SectionCard className={cn("space-y-4 p-4", className)}>
+        <div className="flex items-center gap-3">
+          <ScanLockedSpot className="h-16 w-16" />
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <h2 className="text-base font-bold text-foreground">Kuota scan kamu udah habis</h2>
+            <p className="text-xs text-muted-foreground">
+              Upgrade ke VIP buat scan tanpa batas, atau isi item-nya manual.
+            </p>
           </div>
-
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            asChild
+            variant="outline"
+            className="h-12 border-slate-200 px-3 font-bold text-foreground"
+          >
+            <Link href="/split-bill?step=1">Isi manual</Link>
+          </Button>
           <Button
             onClick={() => {
               trackSubscription.premiumFeatureClick("ai_scan_quota_barrier");
               router.push("/subscription");
             }}
-            className="w-full h-10 shadow-lg shadow-primary/10 hover:shadow-primary/20 cursor-pointer"
+            className="h-12 px-3 font-bold"
           >
             Upgrade ke VIP
           </Button>
         </div>
-      </div>
+      </SectionCard>
     );
   }
 
-  const badgeLabel = isSubscribed ? "PRO" : "Free";
-
   return (
-    <div
-      className={cn(
-        "relative px-[1.5px] pt-[1.5px] pb-[4px] bg-gradient-to-r from-violet-400 via-pink-400 to-primary/70 shadow-lg shadow-pink-500/5 transition-all duration-300 h-full w-full flex flex-col group/card overflow-hidden hover:scale-[1.01] active:scale-[0.99] rounded-sm",
-        className
-      )}
-    >
-      {/* Stick Badge */}
-      <div
-        className={cn(
-          "absolute top-0 right-0 flex items-center gap-1 font-black uppercase z-30 shadow-md transition-transform group-hover/card:scale-105 origin-top-right px-3 py-1.5 rounded-bl-sm text-[9px]",
-          isSubscribed
-            ? "bg-gradient-to-r from-amber-400 to-amber-500 text-white"
-            : "bg-gradient-to-r from-primary to-violet-500 text-white"
-        )}
-      >
-        <Sparkles className="w-3 h-3 fill-current" />
-        <span>{badgeLabel}</span>
-      </div>
-
-      <div className="relative overflow-hidden bg-white z-10 flex-grow flex flex-col justify-between py-2 px-3 rounded-[10.5px]">
-        {/* Subtle background glow */}
-        <div className="absolute top-0 right-0 w-24 h-24 bg-pink-500/5 rounded-full blur-2xl -mr-6 -mt-6 pointer-events-none" />
-
-        <div className="flex items-center gap-3">
-          <div className="shrink-0 rounded-full flex items-center justify-center transition-transform group-hover/card:scale-110 w-10 h-10">
-            <Image
-              src="/img/ai-icon.png"
-              alt="Ikon AI"
-              width={48}
-              height={48}
-              className="w-10 h-10 object-contain"
-            />
-          </div>
-
-          <div className="space-y-1 pr-10">
-            <h4 className="font-bold text-slate-800 tracking-tight leading-tight text-sm">
-              {isSubscribed ? (
-                "Scan struk tanpa batas sepuasnya! ⚡"
-              ) : effectiveCount >= maxScanCount ? (
-                `Ada ${effectiveCount}x scan gratis spesial buat kamu! 🔥`
-              ) : isExhausted ? (
-                "Scan habis, input manual dulu yuk! ✍️"
-              ) : (
-                `Tersisa ${effectiveCount}x scan gratis buat kamu! ✨`
-              )}
-            </h4>
-          </div>
+    <SectionCard className={cn("space-y-4 p-4", className)}>
+      <div className="flex items-center gap-3">
+        <ScanReceiptSpot className="h-16 w-16" />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <h2 className="text-base font-bold text-foreground">Mulai split bill baru</h2>
+          <p className="text-xs text-muted-foreground">
+            Foto struk, AI baca item dan harganya
+          </p>
+          <p className="flex items-center gap-1 pt-1 text-xs font-semibold text-foreground">
+            {isSubscribed ? (
+              <VipMiniIcon className="h-4 w-4" />
+            ) : (
+              <ScanAiMiniIcon className="h-4 w-4" hue="violet" />
+            )}
+            {isSubscribed ? "Scan tanpa batas" : `Sisa ${effectiveCount}x scan gratis`}
+          </p>
         </div>
-
-        {/* CTA Button */}
-        {showRedirect && (
-          <div className="pt-4 mt-auto">
-            <Link href="/split-bill?step=1" className="block w-full">
-              <Button className="w-full h-10 shadow-lg shadow-primary/10 hover:shadow-primary/20">
-                Bagi Tagihan Sekarang
-                <ChevronRight className="w-4 h-4 ml-1 group-hover/card:translate-x-0.5 transition-transform" />
-              </Button>
-            </Link>
-          </div>
-        )}
       </div>
-    </div>
+      {showRedirect && (
+        <Button asChild className="h-12 w-full font-bold">
+          <Link href="/split-bill?step=1">Mulai split bill</Link>
+        </Button>
+      )}
+    </SectionCard>
   );
 };
 

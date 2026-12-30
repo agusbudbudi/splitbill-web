@@ -10,7 +10,7 @@ export default function MemberV2HomePage() {
         imageSrc="/img/banner-merchandising.png"
         altText="Promo Spesial SplitBill Premium — Nikmati fitur eksklusif sekarang"
       />
-      <MemberHomeContent singleColumn />
+      <MemberHomeContent />
     </>
   );
 }

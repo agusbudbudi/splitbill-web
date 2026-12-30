@@ -79,9 +79,9 @@ export const PromoBanner = ({
     : `leading-[1.3] ${isCompact ? "text-[12px] lg:text-sm" : "text-[11px] lg:text-lg lg:leading-relaxed"}`;
   const ctaClass = landing
     ? "flex w-full sm:inline-flex sm:w-auto rounded-md font-black text-sm sm:text-base px-5 py-3.5 sm:px-7 sm:py-4 shadow-lg"
-    : `font-bold rounded-xl shadow-md ${isCompact
-      ? "text-[10px] px-4 py-2"
-      : "text-[12px] lg:text-base px-5 lg:px-8 py-2.5 lg:py-4 lg:rounded-md"}`;
+    : isCompact
+      ? "h-8 rounded-full px-3 text-xs font-bold whitespace-nowrap"
+      : "font-bold rounded-xl shadow-md text-[12px] lg:text-base px-5 lg:px-8 py-2.5 lg:py-4 lg:rounded-md";
 
   return (
     <Link

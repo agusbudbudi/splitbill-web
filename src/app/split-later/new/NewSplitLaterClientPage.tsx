@@ -5,10 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Briefcase, Camera, ChevronRight, PenLine, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
 import { BucketEmojiPicker } from "@/components/split-later/BucketEmojiPicker";
 import { BUCKET_TYPE_OPTIONS, MIN_PEOPLE } from "@/components/split-later/bucketOptions";
-import { SplitLaterSections } from "@/components/split-later/SplitLaterPanel";
 import { ParticipantsFormCard } from "@/components/splitbill/ParticipantsFormCard";
 import { ReceiptImagePicker } from "@/components/splitbill/ReceiptImagePicker";
 import { SavedBestiesSelection } from "@/components/splitbill/SavedBestiesSelection";
@@ -39,10 +37,11 @@ const STEP_TITLES: Record<number, string> = {
 const DEFAULT_CATEGORY = BUCKET_TYPE_OPTIONS[0];
 const TITLE_INPUT_ID = "new-split-later-title";
 
-export default function SplitLaterClientPage() {
+export default function NewSplitLaterClientPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const step = parseInt(searchParams.get("step") || "0");
+  const stepParam = Number(searchParams.get("step"));
+  const step = STEPS.some((s) => s.id === stepParam) ? stepParam : 1;
 
   const { createBucket, addReceipt } = useSplitLaterStore();
   const { friends, addFriend, trackFriendUsage, getFriendsInGroup } = useFriendStore();
@@ -56,28 +55,12 @@ export default function SplitLaterClientPage() {
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const goToStep = (next: number) => router.replace(`/split-later?step=${next}`);
-
-  // Back on the list: the next wizard starts empty
-  const [prevStep, setPrevStep] = useState(step);
-  if (step !== prevStep) {
-    setPrevStep(step);
-    if (step === 0) {
-      setCategory(DEFAULT_CATEGORY);
-      setTitle("");
-      setTitleError(false);
-      setEmoji(DEFAULT_CATEGORY.emoji);
-      setParticipants([]);
-      setReceiptFile(null);
-      setReceiptPreview(null);
-      setIsSaving(false);
-    }
-  }
+  const goToStep = (next: number) => router.replace(`/split-later/new?step=${next}`);
 
   // The answers live in memory, so a reload on a later step has lost them
-  const hasLostAnswers = step > 2 && step <= 4 && !title.trim();
+  const hasLostAnswers = step > 2 && !title.trim();
   useEffect(() => {
-    if (hasLostAnswers) router.replace("/split-later?step=1");
+    if (hasLostAnswers) router.replace("/split-later/new");
   }, [hasLostAnswers, router]);
 
   // Release the previous photo whenever it's replaced or the page unmounts
@@ -171,7 +154,7 @@ export default function SplitLaterClientPage() {
 
       // Stays in the saving state until the detail page takes over. Replace, so
       // going back from there doesn't land on a finished wizard.
-      router.replace(`/split-later/${bucketId}`);
+      router.replace(`/member/split-later/${bucketId}`);
     } catch (err) {
       console.error(err);
       haptic("error");
@@ -203,7 +186,7 @@ export default function SplitLaterClientPage() {
   const handleBack = () => {
     if (isSaving) return;
     if (step > 1) goToStep(step - 1);
-    else router.replace("/split-later");
+    else router.replace("/member/split-later");
   };
 
   const renderStep = () => {
@@ -346,58 +329,45 @@ export default function SplitLaterClientPage() {
     return receiptFile ? "Buat Split Later" : "Buat tanpa struk";
   };
 
-  if (step > 0 && step <= 4) {
-    return (
-      <div className="relative flex min-h-screen flex-col items-center bg-background">
-        <Header
-          title={STEP_TITLES[step]}
-          showBackButton
-          onBack={handleBack}
-          sticky
-          className="rounded-b-none shadow-none"
-        />
-
-        <div className={cn("relative flex w-full max-w-[600px] flex-1 flex-col", FLAT_BACKDROP)}>
-          <div className="relative z-20 max-sm:border-b max-sm:border-slate-200/70 max-sm:bg-white">
-            <StepperV2 steps={STEPS} currentStep={step} className="max-sm:bg-white" />
-          </div>
-
-          <main className="relative z-10 w-full px-4 pb-8 pt-4 max-sm:pt-0">
-            <FlatSectionsProvider>
-              <div key={step} className={cn("space-y-6", FLAT_GAP)}>
-                {renderStep()}
-              </div>
-            </FlatSectionsProvider>
-          </main>
-        </div>
-
-        <div className="sticky bottom-0 z-50 mt-auto flex w-full justify-center">
-          <div className="w-full max-w-[600px] bg-background px-4 pb-4 pb-safe max-sm:border-t max-sm:border-slate-200/70 max-sm:bg-white max-sm:pt-3">
-            <Button
-              type="button"
-              // Quieter while people are missing, or while the camera button is the main action
-              variant={(step === 3 && missingPeople > 0) || (step === 4 && !receiptFile) ? "secondary" : "default"}
-              onClick={handleNext}
-              loading={isSaving}
-              className="h-14 w-full text-base font-bold"
-            >
-              {nextLabel()}
-              {step < 4 && <ChevronRight className="ml-2 h-5 w-5" aria-hidden />}
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="relative flex min-h-screen flex-col items-center bg-background">
-      <Header title="Split Later" showBackButton />
-      <main className={cn("w-full max-w-[600px] flex-1 px-4 pb-8 pt-4 max-sm:pt-0", FLAT_BACKDROP)}>
-        <h1 className="sr-only">Split Later</h1>
-        <SplitLaterSections basePath="/split-later" />
-      </main>
-      <Footer />
+      <Header
+        title={STEP_TITLES[step]}
+        showBackButton
+        onBack={handleBack}
+        sticky
+        className="rounded-b-none shadow-none"
+      />
+
+      <div className={cn("relative flex w-full max-w-[600px] flex-1 flex-col", FLAT_BACKDROP)}>
+        <div className="relative z-20 max-sm:border-b max-sm:border-slate-200/70 max-sm:bg-white">
+          <StepperV2 steps={STEPS} currentStep={step} className="max-sm:bg-white" />
+        </div>
+
+        <main className="relative z-10 w-full px-4 pb-8 pt-4 max-sm:pt-0">
+          <FlatSectionsProvider>
+            <div key={step} className={cn("space-y-6", FLAT_GAP)}>
+              {renderStep()}
+            </div>
+          </FlatSectionsProvider>
+        </main>
+      </div>
+
+      <div className="sticky bottom-0 z-50 mt-auto flex w-full justify-center">
+        <div className="w-full max-w-[600px] bg-background px-4 pb-4 pb-safe max-sm:border-t max-sm:border-slate-200/70 max-sm:bg-white max-sm:pt-3">
+          <Button
+            type="button"
+            // Quieter while people are missing, or while the camera button is the main action
+            variant={(step === 3 && missingPeople > 0) || (step === 4 && !receiptFile) ? "secondary" : "default"}
+            onClick={handleNext}
+            loading={isSaving}
+            className="h-14 w-full text-base font-bold"
+          >
+            {nextLabel()}
+            {step < 4 && <ChevronRight className="ml-2 h-5 w-5" aria-hidden />}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

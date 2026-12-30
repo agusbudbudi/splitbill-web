@@ -17,7 +17,7 @@ interface LiburanCTAButtonProps {
 export function LiburanCTAButton({ position, children, className }: LiburanCTAButtonProps) {
   return (
     <Link
-      href="/split-later"
+      href="/member/split-later"
       onClick={() => trackLiburanLP.ctaClick(position)}
       className={cn(
         "group inline-flex items-center justify-center gap-2 px-7 py-4 rounded-md font-black text-base transition-all duration-200 hover:scale-105 active:scale-95",

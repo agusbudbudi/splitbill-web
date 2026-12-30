@@ -170,8 +170,7 @@ export default async function SplitLaterCaraPakaiPage() {
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
-      { "@type": "ListItem", position: 2, name: "Split Later", item: "https://www.splitbill.my.id/split-later" },
-      { "@type": "ListItem", position: 3, name: "Cara Pakai", item: PAGE_URL },
+      { "@type": "ListItem", position: 2, name: "Cara Pakai Split Later", item: PAGE_URL },
     ],
   };
 
@@ -199,7 +198,7 @@ export default async function SplitLaterCaraPakaiPage() {
     name: "Split Later",
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
-    url: "https://www.splitbill.my.id/split-later",
+    url: PAGE_URL,
     description:
       "Fitur kumpulkan struk selama liburan/acara, split & settlement belakangan pas udah santai, semua struk digabung jadi satu rangkuman.",
     offers: {
@@ -225,7 +224,7 @@ export default async function SplitLaterCaraPakaiPage() {
       />
 
       <div className="min-h-screen bg-white">
-        <HomepageNavbar ctaHref="/split-later" />
+        <HomepageNavbar ctaHref="/member/split-later" />
 
         <main>
           <section className="pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-[calc(4.5rem+env(safe-area-inset-top))] bg-white">
@@ -238,7 +237,7 @@ export default async function SplitLaterCaraPakaiPage() {
               titleHighlight="Split-nya Belakangan!"
               description="Lagi liburan atau acara rame-rame? Foto struknya aja dulu, itung & settlement-nya nyusul kapan aja pas udah santai."
               ctaText="Mulai Split Later"
-              ctaHref="/split-later"
+              ctaHref="/member/split-later"
             />
           </section>
 
@@ -257,7 +256,7 @@ export default async function SplitLaterCaraPakaiPage() {
             features={killerFeatures}
             columns={3}
             ctaText="Coba Fitur Ini Sekarang"
-            ctaHref="/split-later"
+            ctaHref="/member/split-later"
           />
 
           <CaraPakaiStepsSection

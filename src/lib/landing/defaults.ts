@@ -142,7 +142,7 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
         title: "Split Later",
         description: "Nongkrong sepuasnya, kumpulin struknya, bagi tagihannya nanti pas santai.",
         badge: "Baru",
-        href: "/split-later",
+        href: "/member/split-later",
         ctaLabel: "Coba Split Later",
         guideHref: "/split-later/cara-pakai",
         requiresLogin: true,
@@ -303,7 +303,7 @@ export const DEFAULT_LANDING_CONTENT: LandingContent = {
       {
         title: "Bayar Dulu, Bagi Kemudian dengan Split Later! 🕒",
         imageUrl: "/img/landing/promo-slide-1.webp",
-        href: "/split-later",
+        href: "/member/split-later",
         ctaLabel: "Coba Split Later",
         badge: "NEW",
         badgeIcon: "",

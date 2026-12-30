@@ -430,7 +430,7 @@ export const ICONS: IconEntry[] = [
     hue: "amber",
     description: "Struk pudar dengan badge jam di pojok kanan bawah: simpan struk sekarang, split nanti.",
     tags: ["split later", "nanti", "later", "simpan", "save", "tunda", "jam", "clock", "struk", "receipt", "draft"],
-    usedIn: ["Sheet Mau split gimana?: opsi Simpan, split nanti", "Split Later (/member/split-later, /split-later): kartu mulai"],
+    usedIn: ["Sheet Mau split gimana?: opsi Simpan, split nanti", "Split Later (/member/split-later): kartu mulai"],
     addedOn: "2026-12-28",
     render: (c) => <SplitLaterMiniIcon className={c} hue="amber" />,
   },

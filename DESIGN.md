@@ -257,7 +257,7 @@ Gradient `bg-gradient-to-br from-primary to-blue-600` dengan kotak putih di dala
 
 `h-8 shrink-0 rounded-full border px-3.5 text-xs font-semibold`. Terpilih: `border-primary bg-primary text-white`. Tidak terpilih: `border-slate-200 bg-white text-foreground`. Di HP, deretan chip digeser ke samping sampai tepi layar: `-mx-4 px-4 overflow-x-auto scrollbar-hide`, lalu `sm:flex-wrap`.
 
-Kalau pilihannya menjadi isi utama satu langkah wizard, pakai tile: `grid grid-cols-3 gap-2`, tiap tile `min-h-24 rounded-sm border` dengan emoji di atas label `text-xs font-semibold`. Terpilih: `border-primary bg-primary/10`. Tidak terpilih: `border-transparent bg-slate-50`. Contoh: langkah 1 [wizard Split Later](src/app/split-later/SplitLaterClientPage.tsx).
+Kalau pilihannya menjadi isi utama satu langkah wizard, pakai tile: `grid grid-cols-3 gap-2`, tiap tile `min-h-24 rounded-sm border` dengan emoji di atas label `text-xs font-semibold`. Terpilih: `border-primary bg-primary/10`. Tidak terpilih: `border-transparent bg-slate-50`. Contoh: langkah 1 [wizard Split Later](src/app/split-later/new/NewSplitLaterClientPage.tsx).
 
 ### Salin
 

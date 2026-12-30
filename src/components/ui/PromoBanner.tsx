@@ -48,7 +48,7 @@ interface PromoBannerProps {
 }
 
 export const PromoBanner = ({
-  href = "/split-later",
+  href = "/member/split-later",
   image = "/img/promoBanner-split-later.jpg",
   imageAlt = "SplitBill Promo Banner",
   titleText = "Fokus healing dulu,",

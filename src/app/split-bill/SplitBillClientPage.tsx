@@ -701,7 +701,7 @@ const SplitBillContent = () => {
       // 2. Navigate to detail page with new=true or back to bucket
       setTimeout(() => {
         if (bucketIdToRedirect) {
-          router.push(`/split-later/${bucketIdToRedirect}`);
+          router.push(`/member/split-later/${bucketIdToRedirect}`);
         } else {
           router.push(`/history/split-bill/${recordId}?new=true`);
         }
@@ -892,7 +892,7 @@ const SplitBillContent = () => {
       router.replace(`/split-bill?step=${step - 1}`);
     } else {
       if (sourceBucketId) {
-        router.push(`/split-later/${sourceBucketId}`);
+        router.push(`/member/split-later/${sourceBucketId}`);
       } else {
         router.back();
       }
@@ -935,7 +935,7 @@ const SplitBillContent = () => {
       router.replace(`/split-bill?step=${surveyTriggerStep - 1}`);
     } else {
       if (sourceBucketId) {
-        router.push(`/split-later/${sourceBucketId}`);
+        router.push(`/member/split-later/${sourceBucketId}`);
       } else {
         router.back();
       }

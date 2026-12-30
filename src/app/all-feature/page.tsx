@@ -76,7 +76,7 @@ const features: FeatureGridItem[] = [
     title: "Split Later",
     description: "Nongkrong sepuasnya, kumpulin struknya, bagi tagihannya nanti pas santai.",
     image: "/img/menu-split-later.png",
-    href: "/split-later",
+    href: "/member/split-later",
     ctaText: "Coba Split Later",
     caraPakaiHref: "/split-later/cara-pakai",
     badge: "Baru",

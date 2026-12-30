@@ -65,7 +65,7 @@ const BucketDetailSkeleton = () => (
 );
 
 /** Not found and failed to load look alike, but lead elsewhere. */
-export const BucketMissing = ({ failed, onRetry, basePath }: { failed: boolean; onRetry: () => void; basePath: string }) => (
+export const BucketMissing = ({ failed, onRetry }: { failed: boolean; onRetry: () => void }) => (
   <SectionCard className="flex flex-col items-center px-6 py-10 text-center">
     <BillNotFoundSpot className="mb-2 h-28 w-28" />
     <h1 className="text-lg font-bold text-foreground">
@@ -85,22 +85,14 @@ export const BucketMissing = ({ failed, onRetry, basePath }: { failed: boolean; 
         variant={failed ? "outline" : "default"}
         className={cn("h-12 w-full font-bold shadow-none", failed && "border-slate-200")}
       >
-        <Link href={basePath}>Ke daftar Split Later</Link>
+        <Link href="/member/split-later">Ke daftar Split Later</Link>
       </Button>
     </div>
   </SectionCard>
 );
 
-interface BucketDetailProps {
-  bucketId: string;
-  /** Where the list of Split Laters lives. */
-  basePath: string;
-  /** Base of the split bill detail route. */
-  billBasePath: string;
-}
-
 /** Everything about one Split Later: totals, its receipts, and who pays whom. */
-export function BucketDetail({ bucketId, basePath, billBasePath }: BucketDetailProps) {
+function BucketDetail({ bucketId }: { bucketId: string }) {
   const router = useRouter();
   const {
     buckets,
@@ -135,7 +127,7 @@ export function BucketDetail({ bucketId, basePath, billBasePath }: BucketDetailP
     return (
       <FlatSectionsProvider>
         {loadError || isLoaded ? (
-          <BucketMissing failed={loadError} onRetry={() => fetchBuckets()} basePath={basePath} />
+          <BucketMissing failed={loadError} onRetry={() => fetchBuckets()} />
         ) : (
           <BucketDetailSkeleton />
         )}
@@ -244,7 +236,7 @@ export function BucketDetail({ bucketId, basePath, billBasePath }: BucketDetailP
       await deleteStoredImages(bucketReceiptUrls);
       await deleteBucket(bucketId);
       toast.success(`${bucket.title} dihapus`);
-      router.push(basePath);
+      router.push("/member/split-later");
     } catch (err) {
       console.error(err);
       toast.error("Gagal menghapus Split Later, coba lagi");
@@ -367,7 +359,6 @@ export function BucketDetail({ bucketId, basePath, billBasePath }: BucketDetailP
             {activeTab === "receipts" ? (
               <ReceiptList
                 receipts={receipts}
-                billBasePath={billBasePath}
                 onProcess={handleProcess}
                 onDelete={setDeleteReceiptId}
                 onUpload={handleUpload}
@@ -422,11 +413,7 @@ export function BucketDetailPanel({ bucketId }: { bucketId: string }) {
   return (
     <div className={cn("mx-auto w-full max-w-[600px] space-y-3", MEMBER_PANEL_BLEED)}>
       <PanelBackButton fallbackHref="/member/split-later" />
-      <BucketDetail
-        bucketId={bucketId}
-        basePath="/member/split-later"
-        billBasePath="/member/history/split-bill"
-      />
+      <BucketDetail bucketId={bucketId} />
     </div>
   );
 }

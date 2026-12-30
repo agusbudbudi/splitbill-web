@@ -20,7 +20,7 @@ const publicRoutesUnderProtectedPrefix = [
   // protected.
   "/history/split-bill",
   // "Cara pakai" tutorial/SEO page — Server Component, no ProtectedRoute,
-  // has JSON-LD for search engines. /split-later itself stays protected.
+  // has JSON-LD for search engines. The other /split-later pages (new, quick) stay protected.
   "/split-later/cara-pakai",
 ];
 const isPublicRouteUnderProtectedPrefix = (pathname: string) =>

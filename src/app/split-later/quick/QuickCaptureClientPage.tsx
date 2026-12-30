@@ -146,14 +146,14 @@ export default function QuickCaptureClientPage() {
   };
 
   const handleBack = () => {
-    if (bucketId) router.push(`/split-later/${bucketId}`);
+    if (bucketId) router.push(`/member/split-later/${bucketId}`);
     // Opened straight from a link: there is nothing to go back to
     else if (canGoBackInApp()) router.back();
-    else router.replace("/split-later");
+    else router.replace("/member/split-later");
   };
 
   if (step === "success" && bucketId) {
-    const openBucket = () => router.push(`/split-later/${bucketId}`);
+    const openBucket = () => router.push(`/member/split-later/${bucketId}`);
 
     return (
       <QuickPageShell title="Foto struk" onBack={openBucket}>

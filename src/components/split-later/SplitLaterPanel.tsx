@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { BucketRow } from "./BucketRow";
 
 /** Start a new one, the ones already there, and how it works. */
-export function SplitLaterSections({ basePath }: { basePath: string }) {
+function SplitLaterSections() {
   const { buckets, isLoaded, loadError, getBucketStats, fetchBuckets, migrateLegacyBuckets } = useSplitLaterStore();
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function SplitLaterSections({ basePath }: { basePath: string }) {
               key={bucket.id}
               bucket={bucket}
               stats={getBucketStats(bucket.id)}
-              href={`${basePath}/${bucket.id}`}
+              href={`/member/split-later/${bucket.id}`}
             />
           ))}
         </div>
@@ -89,7 +89,7 @@ export function SplitLaterSections({ basePath }: { basePath: string }) {
             </div>
           </div>
           <Button asChild className="h-12 w-full font-bold shadow-none">
-            <Link href="/split-later?step=1">Buat Split Later</Link>
+            <Link href="/split-later/new">Buat Split Later</Link>
           </Button>
         </SectionCard>
 
@@ -118,7 +118,7 @@ export function SplitLaterPanel() {
   return (
     <div className={cn("mx-auto w-full max-w-[600px]", MEMBER_PANEL_BLEED, "max-sm:pt-0")}>
       <h1 className="sr-only">Split Later</h1>
-      <SplitLaterSections basePath="/member/split-later" />
+      <SplitLaterSections />
     </div>
   );
 }

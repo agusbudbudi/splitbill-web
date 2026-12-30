@@ -137,8 +137,8 @@ export default async function SplitBillLiburanPage() {
       </Suspense>
 
       <div className="min-h-screen bg-white">
-        {/* Header sama persis seperti LP utama (Fitur, Cara Pakai, Testimoni, Member), CTA di-override ke /split-later */}
-        <HomepageNavbar ctaHref="/split-later" scrollPath={PAGE_PATH} />
+        {/* Header sama persis seperti LP utama (Fitur, Cara Pakai, Testimoni, Member), CTA di-override ke /member/split-later */}
+        <HomepageNavbar ctaHref="/member/split-later" scrollPath={PAGE_PATH} />
 
         <main>
           {/* 6.1 Hero — dimensi container disamakan persis dengan HeroSection LP utama (max-w-7xl, min-h-screen, padding, gap) */}

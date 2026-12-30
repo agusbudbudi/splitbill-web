@@ -66,7 +66,7 @@ export function QuickCaptureSuccess({ bucketId, onOpenBucket, onCaptureMore }: Q
   const bucket = buckets.find((b) => b.id === bucketId);
   if (!bucket) {
     if (isLoading || (!isLoaded && !loadError)) return <SuccessSkeleton />;
-    return <BucketMissing failed={loadError} onRetry={fetchBuckets} basePath="/split-later" />;
+    return <BucketMissing failed={loadError} onRetry={fetchBuckets} />;
   }
 
   // By upload date: the list's own order isn't guaranteed to be newest first

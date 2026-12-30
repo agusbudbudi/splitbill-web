@@ -91,6 +91,15 @@ const nextConfig: NextConfig = {
       { source: "/wallet", destination: "/member/wallet", permanent: true },
       // Wallet detail page folded into the stacked cards on /member/wallet
       { source: "/member/wallet/:id", destination: "/member/wallet?open=:id", permanent: true },
+      // Split Later's list and detail live in the member area only. The create
+      // wizard used to be /split-later?step=N, so that rule has to come first.
+      { source: "/split-later", has: [{ type: "query", key: "step" }], destination: "/split-later/new", permanent: true },
+      { source: "/split-later", destination: "/member/split-later", permanent: true },
+      {
+        source: "/split-later/:bucketId((?!new|quick|cara-pakai)[^/]+)",
+        destination: "/member/split-later/:bucketId",
+        permanent: true,
+      },
       // Friend management moved into the split bill wizard (audit D5)
       { source: "/member/friends", destination: "/split-bill", permanent: true },
     ];

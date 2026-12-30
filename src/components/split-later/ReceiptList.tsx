@@ -15,8 +15,6 @@ const MAX_SIZE = 10 * 1024 * 1024;
 
 interface ReceiptListProps {
   receipts: BucketReceipt[];
-  /** Base of the split bill detail route, e.g. `/member/history/split-bill`. */
-  billBasePath: string;
   onProcess: (receipt: BucketReceipt) => void;
   onDelete: (receiptId: string) => void;
   /** Resolves to whether the photo was saved. */
@@ -25,7 +23,7 @@ interface ReceiptListProps {
 }
 
 /** The receipts of a bucket. Without any, the camera area takes their place. */
-export function ReceiptList({ receipts, billBasePath, onProcess, onDelete, onUpload, isUploading }: ReceiptListProps) {
+export function ReceiptList({ receipts, onProcess, onDelete, onUpload, isUploading }: ReceiptListProps) {
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [viewIndex, setViewIndex] = useState<number | null>(null);
@@ -110,7 +108,7 @@ export function ReceiptList({ receipts, billBasePath, onProcess, onDelete, onUpl
               receipt={receipt}
               billHref={
                 receipt.status === "completed" && receipt.splitBillId
-                  ? `${billBasePath}/${receipt.splitBillId}`
+                  ? `/member/history/split-bill/${receipt.splitBillId}`
                   : undefined
               }
               onProcess={() => onProcess(receipt)}

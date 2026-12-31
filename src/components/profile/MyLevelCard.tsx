@@ -41,7 +41,7 @@ function getNextLevelProgress({ nextLevel, stats }: UserLevelMeResponse) {
 const PULSE = "animate-pulse bg-slate-200/80 motion-reduce:animate-none";
 
 /** Same size and columns as the banner: mascot, then label + name, progress bar, hint. */
-const MyLevelCardSkeleton = ({ className }: { className?: string }) => (
+export const MyLevelCardSkeleton = ({ className }: { className?: string }) => (
   <div
     aria-busy="true"
     aria-label="Memuat level"

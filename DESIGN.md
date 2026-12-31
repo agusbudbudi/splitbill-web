@@ -325,7 +325,8 @@ Skeleton yang bentuknya sama dengan konten aslinya dan dibangun dari `SectionCar
 
 - Balok: `rounded-full bg-slate-200/80 animate-pulse motion-reduce:animate-none`.
 - Beri `aria-busy="true"` dan `aria-label`.
-- `LoadingIndicator` hanya untuk fallback singkat yang bentuk halamannya belum diketahui.
+- Satu halaman penuh (cek login, `Suspense`): pakai [PageSkeletons](src/components/ui/PageSkeletons.tsx). `ProtectedRoute` wajib diberi `fallback`. Halaman member baru didaftarkan di `MemberPageSkeleton`, dengan posisi awal yang sama seperti aslinya: menempel ke header di mobile, atau diawali `PanelBackButton`. Judul halaman yang sudah diketahui langsung ditulis, bukan dibuat balok.
+- `LoadingIndicator` tidak dipakai lagi di halaman aplikasi.
 
 ### Kosong
 

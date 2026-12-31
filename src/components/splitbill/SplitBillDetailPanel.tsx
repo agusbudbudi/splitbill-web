@@ -5,15 +5,13 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useWalletStore } from "@/store/useWalletStore";
 import { Button } from "@/components/ui/Button";
 import { BillSummary, BillSummaryHandle } from "@/components/splitbill/BillSummary";
-import { ArrowLeft } from "lucide-react";
-import { canGoBackInApp } from "@/lib/utils/navigationHistory";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { ReviewBanner } from "@/components/splitbill/ReviewBanner";
 import { AnimatePresence } from "framer-motion";
+import { SplitBillDetailSkeleton } from "@/components/ui/PageSkeletons";
+import { PanelBackButton } from "@/components/ui/PanelBackButton";
 import { SocialReceiptPreviewBanner } from "@/components/splitbill/SocialReceiptPreviewBanner";
 import { MonitorStatusButton } from "@/components/splitbill/MonitorStatusButton";
 import { SplitBillAgainBanner } from "@/components/splitbill/SplitBillAgainBanner";
-import { BillSummarySkeleton } from "@/components/splitbill/BillSummarySkeleton";
 import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
 import { cn } from "@/lib/utils";
 import { FLAT_GAP, FlatSectionsProvider, MEMBER_PANEL_BLEED, SectionCard } from "@/components/ui/SectionCard";
@@ -118,15 +116,7 @@ function SplitBillDetailContent() {
   }, [bill, isAuthenticated, id]);
 
   if (isLoading) {
-    return (
-      // Skeleton shaped like the summary that's about to land
-      <div className={cn("w-full max-w-[600px] mx-auto pt-3", MEMBER_PANEL_BLEED)}>
-        <p className="sr-only" role="status">Memuat detail split bill</p>
-        <FlatSectionsProvider>
-          <BillSummarySkeleton />
-        </FlatSectionsProvider>
-      </div>
-    );
+    return <SplitBillDetailSkeleton />;
   }
 
   if (error || !bill) {
@@ -200,19 +190,7 @@ function SplitBillDetailView({
 
   return (
     <div className={cn("w-full max-w-[600px] mx-auto space-y-4 max-sm:space-y-3", MEMBER_PANEL_BLEED)}>
-      <button
-        onClick={() =>
-          canGoBackInApp()
-            ? router.back()
-            : router.push("/member/history?tab=split-bill")
-        }
-        className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-primary transition-colors group cursor-pointer"
-      >
-        <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center group-hover:bg-primary/10 transition-colors shrink-0">
-          <ArrowLeft className="w-4 h-4" />
-        </span>
-        Kembali
-      </button>
+      <PanelBackButton fallbackHref="/member/history?tab=split-bill" />
 
       <div className="relative w-full flex-1 flex flex-col">
         {/* Content section — default background */}
@@ -271,11 +249,7 @@ function SplitBillDetailView({
 export function SplitBillDetailPanel() {
   return (
     <Suspense
-      fallback={
-        <div className="w-full max-w-[600px] mx-auto flex items-center justify-center py-20">
-          <LoadingIndicator />
-        </div>
-      }
+      fallback={<SplitBillDetailSkeleton />}
     >
       <SplitBillDetailContent />
     </Suspense>

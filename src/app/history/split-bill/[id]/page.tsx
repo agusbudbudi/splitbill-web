@@ -12,7 +12,6 @@ import { SplitBillAgainBanner } from "@/components/splitbill/SplitBillAgainBanne
 import { BillSummarySkeleton } from "@/components/splitbill/BillSummarySkeleton";
 import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
 import { cn } from "@/lib/utils";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { ReviewBanner } from "@/components/splitbill/ReviewBanner";
 import { AnimatePresence } from "framer-motion";
 import { SocialReceiptPreviewBanner } from "@/components/splitbill/SocialReceiptPreviewBanner";
@@ -23,6 +22,25 @@ import confetti from "canvas-confetti";
 
 import { useAuthStore } from "@/lib/stores/authStore";
 import { trackPublic } from "@/lib/gtag";
+
+/**
+ * Skeleton of the real page (header, gradient, floating summary card, flat
+ * sections), so the content lands in place instead of after a spinner.
+ */
+const DetailSkeleton = ({ onBack }: { onBack?: () => void }) => (
+  <div className="w-full max-w-[600px] min-h-screen flex flex-col relative bg-background">
+    <Header title="Detail Split Bill" showBackButton onBack={onBack} />
+    <div className={cn("relative w-full flex-1 flex flex-col", FLAT_BACKDROP)}>
+      <div className="absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary via-primary/50 to-transparent pointer-events-none z-0" />
+      <main className="relative z-10 px-3 pt-3 pb-8 max-sm:px-4">
+        <p className="sr-only" role="status">Memuat detail split bill</p>
+        <FlatSectionsProvider>
+          <BillSummarySkeleton floatingHeader />
+        </FlatSectionsProvider>
+      </main>
+    </div>
+  </div>
+);
 
 function SplitBillDetailContent() {
   const params = useParams();
@@ -135,26 +153,7 @@ function SplitBillDetailContent() {
   }, [bill, isInitialized, isAuthenticated, id]);
 
   if (isLoading) {
-    // Skeleton of the real page (header, gradient, floating summary card, flat
-    // sections), so the content lands in place instead of after a spinner
-    return (
-      <div className="w-full max-w-[600px] min-h-screen flex flex-col relative bg-background">
-        <Header
-          title="Detail Split Bill"
-          showBackButton
-          onBack={() => router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")}
-        />
-        <div className={cn("relative w-full flex-1 flex flex-col", FLAT_BACKDROP)}>
-          <div className="absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary via-primary/50 to-transparent pointer-events-none z-0" />
-          <main className="relative z-10 px-3 pt-3 pb-8 max-sm:px-4">
-            <p className="sr-only" role="status">Memuat detail split bill</p>
-            <FlatSectionsProvider>
-              <BillSummarySkeleton floatingHeader />
-            </FlatSectionsProvider>
-          </main>
-        </div>
-      </div>
-    );
+    return <DetailSkeleton onBack={() => router.push(isAuthenticated ? "/member/history?tab=split-bill" : "/")} />;
   }
 
   if (error || !bill) {
@@ -361,11 +360,7 @@ export default function SplitBillDetailPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col items-center relative">
       <Suspense
-        fallback={
-          <div className="min-h-screen bg-background flex items-center justify-center">
-            <LoadingIndicator />
-          </div>
-        }
+        fallback={<DetailSkeleton />}
       >
         <SplitBillDetailContent />
       </Suspense>

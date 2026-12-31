@@ -14,7 +14,6 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Field, fieldErrorProps } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { resendVerification, verifyEmail } from "@/lib/api/auth";
 import type { ApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -225,11 +224,7 @@ function VerifyPageContent() {
 export default function VerifyPage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center bg-white">
-          <LoadingIndicator />
-        </div>
-      }
+      fallback={<AuthLayout {...CONTENT.checking}>{null}</AuthLayout>}
     >
       <VerifyPageContent />
     </Suspense>

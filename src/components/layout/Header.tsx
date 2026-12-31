@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, LogIn, MessageCircle, Crown, Smartphone } from "lucide-react";
+import { ArrowLeft, LogIn, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn, getAvatarUrl, isNativeAppWebView } from "@/lib/utils";
 import { useAuthStore } from "@/lib/stores/authStore";
@@ -13,7 +13,6 @@ import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 
 interface HeaderProps {
   title?: string;
-  subtitle?: string;
   showBackButton?: boolean;
   onBack?: () => void;
   children?: React.ReactNode;
@@ -26,11 +25,12 @@ interface HeaderProps {
   wide?: boolean;
   containerClassName?: string;
   logoSrc?: string;
+  /** Where the logo goes. */
+  homeHref?: string;
 }
 
 export const Header = ({
   title,
-  subtitle,
   showBackButton,
   onBack,
   children,
@@ -43,12 +43,14 @@ export const Header = ({
   wide = false,
   containerClassName,
   logoSrc = "/img/split-bill-logo-basic.png",
+  homeHref = "/",
 }: HeaderProps) => {
   const router = useRouter();
-  const { user, isAuthenticated, initialize } = useAuthStore();
-  const { isPWABannerVisible, headerColor } = useUIStore();
-  const [scrolled, setScrolled] = React.useState(false);
+  const { user, isAuthenticated, isInitialized, initialize } = useAuthStore();
+  const { headerColor } = useUIStore();
   const [isNativeApp, setIsNativeApp] = React.useState(false);
+
+  const isVip = user?.subscriptionStatus === "active";
 
   useEffect(() => {
     // Initialize auth state on mount (only runs once)
@@ -84,7 +86,7 @@ export const Header = ({
     <header
       ref={sticky ? headerRef : undefined}
       className={cn(
-        "z-50 w-full flex flex-col items-center bg-primary pointer-events-auto transition-all duration-500 mx-auto",
+        "z-50 w-full flex flex-col items-center bg-primary pointer-events-auto transition-colors duration-300 mx-auto",
         sticky && "fixed inset-x-0 top-0",
         wide ? "max-w-full" : "max-w-[600px]",
         className,
@@ -108,29 +110,15 @@ export const Header = ({
             <div className="flex-1 flex items-center justify-between gap-2">
               <div className="w-10 flex items-center">
                 {showBackButton && (
-                  <>
-                    {onBack ? (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Kembali"
-                        className="rounded-full h-10 w-10 hover:bg-white/10 transition-colors cursor-pointer"
-                        onClick={onBack}
-                      >
-                        <ArrowLeft className="w-5 h-5 text-white" />
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Kembali"
-                        className="rounded-full h-10 w-10 hover:bg-white/10 transition-colors cursor-pointer"
-                        onClick={() => router.back()}
-                      >
-                        <ArrowLeft className="w-5 h-5 text-white" />
-                      </Button>
-                    )}
-                  </>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Kembali"
+                    className="relative rounded-full hover:bg-white/10 after:absolute after:-inset-0.5 after:content-['']"
+                    onClick={onBack ?? (() => router.back())}
+                  >
+                    <ArrowLeft className="w-5 h-5 text-white" />
+                  </Button>
                 )}
               </div>
 
@@ -145,14 +133,9 @@ export const Header = ({
                 {title && (
                   <span
                     key={title}
-                    className="max-w-full truncate font-bold text-lg lg:text-xl tracking-tight leading-tight animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
+                    className="max-w-full truncate font-bold text-lg lg:text-xl tracking-tight leading-tight"
                   >
                     {title}
-                  </span>
-                )}
-                {subtitle && (
-                  <span className="text-[10px] lg:text-[10px] font-bold text-white/100 uppercase tracking-[0.2em] -mt-0.5">
-                    {subtitle}
                   </span>
                 )}
               </div>
@@ -166,13 +149,13 @@ export const Header = ({
               <div className="flex items-center gap-1">
                 {leftContent}
                 <Link
-                  href="/"
-                  className="flex items-center gap-2 group"
-                  aria-label="SplitBill Home"
+                  href={homeHref}
+                  className="relative flex items-center rounded-[8px] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  aria-label="SplitBill, ke beranda"
                 >
                   <Image
                     src={logoSrc}
-                    alt="SplitBill Logo"
+                    alt=""
                     width={130}
                     height={36}
                     className="h-8 lg:h-9 w-auto"
@@ -181,43 +164,35 @@ export const Header = ({
                 </Link>
               </div>
 
-              <div className="flex items-center gap-3 lg:gap-5">
-
-                {isAuthenticated ? (
+              <div className="flex items-center">
+                {!isInitialized ? (
+                  // Not known yet: no "Masuk" that turns into an avatar
+                  <span className="h-9 w-9 animate-pulse rounded-full bg-white/30 motion-reduce:animate-none" />
+                ) : isAuthenticated ? (
                   <Link
                     href="/member/profile"
                     aria-label="Buka profil"
                     className={cn(
-                      "group relative after:absolute after:-inset-1.5 after:content-[''] flex items-center justify-center rounded-full transition-all duration-300",
-                      user?.subscriptionStatus === "active"
-                        ? "w-9 h-9 lg:w-10 lg:h-10 p-[2px] bg-gradient-gold shadow-[0_0_10px_rgba(246,226,122,0.4)] hover:scale-105"
-                        : "w-8 h-8 lg:w-9 lg:h-9 border-2 border-white/30 hover:border-white bg-white/10 backdrop-blur-sm",
+                      "relative h-9 w-9 rounded-full transition-transform after:absolute after:-inset-1 after:content-[''] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none",
+                      isVip ? "bg-gradient-gold p-0.5" : "border-2 border-white/60",
                     )}
                   >
-                    <div className="w-full h-full rounded-full overflow-hidden bg-white/20">
-                      <img
-                        src={getAvatarUrl(user)}
-                        alt=""
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    {user?.subscriptionStatus === "active" && (
-                      <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-white rounded-full flex items-center justify-center shadow-sm border border-slate-100 z-10 p-[1px]">
-                        <VipMiniIcon className="w-full h-full" title="VIP" />
-                      </div>
+                    <img
+                      src={getAvatarUrl(user)}
+                      alt=""
+                      className="h-full w-full rounded-full bg-slate-50 object-cover"
+                    />
+                    {isVip && (
+                      <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white p-px">
+                        <VipMiniIcon className="h-full w-full" title="VIP" />
+                      </span>
                     )}
                   </Link>
                 ) : (
-                  <Link href="/login">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-white hover:text-white hover:bg-white/10 h-8 lg:h-10 px-3 lg:px-5 rounded-sm lg:rounded-lg"
-                    >
-                      <LogIn className="w-4 h-4 lg:w-4.5 lg:h-4.5 mr-1.5" />
-                      <span className="text-xs lg:text-sm font-bold">Masuk</span>
-                    </Button>
-                  </Link>
+                  <Button href="/login" variant="ghost" className="px-3 text-white hover:bg-white/10 hover:text-white">
+                    <LogIn className="mr-1.5 h-4 w-4" aria-hidden />
+                    Masuk
+                  </Button>
                 )}
               </div>
             </div>

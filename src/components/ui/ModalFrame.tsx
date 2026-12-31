@@ -45,7 +45,7 @@ export function ModalFrame({ isOpen, onDismiss, role, title, description, childr
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         aria-describedby={description ? `${id}-description` : undefined}
-        className="max-h-full w-full max-w-[320px] animate-pop-in overflow-y-auto rounded-xl bg-white p-5 text-center motion-reduce:animate-none"
+        className="max-h-full w-full max-w-[320px] animate-pop-in overflow-y-auto rounded-sm bg-white p-5 text-center motion-reduce:animate-none"
       >
         <h2 id={`${id}-title`} className="text-balance break-words text-lg font-bold text-foreground">
           {title}

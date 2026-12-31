@@ -111,8 +111,8 @@ export const BottomSheet = ({
             className={cn(
               "relative w-full max-w-[600px] lg:max-w-lg bg-white shadow-2xl overflow-hidden flex flex-col",
               fullScreen
-                ? "h-[100dvh] lg:h-auto lg:max-h-[85vh] lg:rounded-md lg:my-8"
-                : "rounded-t-sm lg:rounded-md lg:my-8",
+                ? "h-[100dvh] lg:h-auto lg:max-h-[85vh] lg:rounded-sm lg:my-8"
+                : "rounded-t-sm lg:rounded-sm lg:my-8",
             )}
             style={fullScreen ? undefined : { maxHeight }}
           >

@@ -61,9 +61,8 @@ Skala radius **tidak sama dengan bawaan Tailwind**. `rounded-2xl` di sini 32px, 
 
 | Class | Ukuran | Untuk |
 |---|---|---|
-| `rounded-sm` | 12px | Kontrol: tombol, input, track segmented, tile pilihan, kartu panduan (onboarding), dan `Card` |
+| `rounded-sm` | 12px | Kontrol: tombol, input, track segmented, tile pilihan, kartu panduan (onboarding), `Card`, modal, dan sheet |
 | `rounded-md` | 14px | Kotak isi di dalam section: baris orang, metode bayar, kotak transfer |
-| `rounded-xl` | 24px | Modal konfirmasi |
 | `rounded-full` | | Pill, chip, avatar, tombol ikon bulat |
 | `rounded-[8px]` | 8px | Thumbnail kecil di baris daftar (48px), seperti preview struk |
 | `rounded-[6px]` | 6px | Hanya thumb di dalam segmented control |

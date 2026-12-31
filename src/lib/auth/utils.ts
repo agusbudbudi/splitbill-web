@@ -64,38 +64,6 @@ export function validatePassword(password: string): PasswordValidation {
   };
 }
 
-export function getPasswordStrength(
-  password: string,
-): "weak" | "medium" | "strong" {
-  const validation = validatePassword(password);
-
-  if (validation.strength === 1) return "weak";
-  if (validation.strength === 2) return "medium";
-  return "strong";
-}
-
-export function getPasswordStrengthLabel(
-  strength: "weak" | "medium" | "strong",
-): string {
-  const labels = {
-    weak: "Lemah",
-    medium: "Sedang",
-    strong: "Kuat",
-  };
-  return labels[strength];
-}
-
-export function getPasswordStrengthColor(
-  strength: "weak" | "medium" | "strong",
-): string {
-  const colors = {
-    weak: "#dc2626",
-    medium: "#f59e0b",
-    strong: "#16a34a",
-  };
-  return colors[strength];
-}
-
 export function validateName(name: string): boolean {
   return name.trim().length >= 2 && /^[a-zA-Z\s]+$/.test(name.trim());
 }

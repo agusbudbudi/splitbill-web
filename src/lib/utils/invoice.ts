@@ -2,7 +2,22 @@
  * Invoice Utility Functions
  */
 
+import type { PaymentMethod } from "@/lib/types/invoice";
+import type { PaymentMethod as WalletPaymentMethod } from "@/store/useWalletStore";
 import { getDicebearAvatarUrl } from "./index";
+
+/** DDMMYYYY plus three random digits: what follows the prefix in an invoice number. */
+export const INVOICE_NO_SUFFIX_LENGTH = 11;
+
+/** Invoices keep their own copy of a method, with the owner in `name`. */
+export const toWalletMethod = (method: PaymentMethod): WalletPaymentMethod => ({
+  id: method.id,
+  type: method.type,
+  providerName: method.bankName || method.name,
+  accountName: method.name,
+  accountNumber: method.accountNumber,
+  phoneNumber: method.phone,
+});
 
 /**
  * Generate invoice number with format: PREFIX + DDMMYYYY + RANDOM3DIGITS
@@ -90,9 +105,20 @@ export function numberToWords(n: number): string {
       return (
         toWords(Math.floor(num / 1000000)) + " juta " + toWords(num % 1000000)
       );
-    return "Jumlah terlalu besar";
+    if (num < 1000000000000)
+      return (
+        toWords(Math.floor(num / 1000000000)) +
+        " miliar " +
+        toWords(num % 1000000000)
+      );
+    return (
+      toWords(Math.floor(num / 1000000000000)) +
+      " triliun " +
+      toWords(num % 1000000000000)
+    );
   }
 
+  if (Math.floor(n) === 0) return "nol rupiah";
   return toWords(Math.floor(n)).replace(/\s+/g, " ").trim() + " rupiah";
 }
 

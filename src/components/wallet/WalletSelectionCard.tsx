@@ -13,7 +13,7 @@ interface WalletSelectionCardProps {
   onClick: () => void;
 }
 
-/** Selectable wallet in a horizontal picker. Same look as the add-form preview ("Begini teman kamu lihat"). */
+/** Selectable wallet in a horizontal picker. */
 export const WalletSelectionCard = ({
   method,
   isSelected,
@@ -45,7 +45,6 @@ export const WalletSelectionCard = ({
         number={isBank ? method.accountNumber : method.phoneNumber}
         accountName={method.accountName}
         className="flex-1"
-        compact
       />
 
       {/* Selected: a green disc with a white tick; unselected: an empty ring */}

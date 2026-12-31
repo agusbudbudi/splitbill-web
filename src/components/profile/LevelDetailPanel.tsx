@@ -1,48 +1,49 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { AnimatePresence, motion, type PanInfo } from "framer-motion";
-import {
-  ArrowLeft,
-  Award,
-  CheckCircle2,
-  ChevronRight,
-  Gift,
-  HelpCircle,
-  Lock,
-  Sparkles,
-  Star,
-  Wallet,
-} from "lucide-react";
+import { AnimatePresence, motion, MotionConfig, type PanInfo } from "framer-motion";
+import { Check, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
-import { cn, formatCompactIDR, formatToIDR } from "@/lib/utils";
+import { LockMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
+import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import { useUIStore } from "@/lib/stores/uiStore";
-import { useAuthStore } from "@/lib/stores/authStore";
+import { PanelBackButton } from "@/components/ui/PanelBackButton";
+import { FLAT_GAP, FlatSectionsProvider, MEMBER_PANEL_BLEED, SectionCard } from "@/components/ui/SectionCard";
+import { getCurrentUser } from "@/lib/api/auth";
 import { claimLevelReward, fetchLevels, fetchMyLevel } from "@/lib/api/levels";
+import { useAuthStore } from "@/lib/stores/authStore";
+import { useUIStore } from "@/lib/stores/uiStore";
+import type { LevelAchievement, LevelReward, UserLevel, UserLevelMeResponse } from "@/lib/types/level";
+import { cn, formatCompactIDR } from "@/lib/utils";
 import {
   computeAchievableProgress,
   formatRewardSentence,
   getLevelThemeIndex,
+  LEVEL_GLOW,
   LEVEL_ICONS,
-  LEVEL_METRIC_LABELS,
   LEVEL_THEMES,
+  mergeRewards,
   type RuleProgress,
 } from "@/lib/utils/level";
-import type { LevelAchievement, UserLevel, UserLevelMeResponse } from "@/lib/types/level";
 
 type LevelStatus = "current" | "achieved" | "next" | "locked";
 
-const BENEFIT_ICONS = [Award, Gift, Wallet, Star, Sparkles, CheckCircle2];
+const STATUS_LABELS: Record<LevelStatus, string> = {
+  current: "Sekarang",
+  achieved: "Udah dicapai",
+  next: "Berikutnya",
+  locked: "Belum terbuka",
+};
 
-const METRIC_IMAGES = {
-  splitCount: "/img/user-level/split-bill.png",
-  totalAmount: "/img/user-level/total-nominal.png",
-  friendCount: "/img/user-level/teman.png",
+const METRICS = {
+  splitCount: { label: "Split bill", image: "/img/user-level/split-bill.png", info: "Jumlah split bill yang kamu buat" },
+  totalAmount: { label: "Total nominal", image: "/img/user-level/total-nominal.png", info: "Total nominal semua split bill kamu" },
+  friendCount: { label: "Teman", image: "/img/user-level/teman.png", info: "Jumlah teman yang kamu simpan" },
 } as const;
+
+const METRIC_KEYS = ["splitCount", "totalAmount", "friendCount"] as const;
 
 const REWARD_ICONS = {
   free_scan_ai: "/img/cara-pakai/split-bill/ai-scan-struk.png",
@@ -51,9 +52,7 @@ const REWARD_ICONS = {
 
 const SWIPE_THRESHOLD = 60;
 
-// Desain hero lama — disembunyikan, kodenya sengaja dipertahankan (bukan
-// dihapus) buat referensi atau kalau mau dibalikin lagi.
-const SHOW_LEGACY_HERO = false;
+const PULSE = "animate-pulse bg-slate-200/80 motion-reduce:animate-none";
 
 const contentVariants = {
   enter: (direction: number) => ({ x: direction > 0 ? 36 : -36, opacity: 0 }),
@@ -61,142 +60,59 @@ const contentVariants = {
   exit: (direction: number) => ({ x: direction > 0 ? -36 : 36, opacity: 0 }),
 };
 
-function ProgressRow({ rule, remaining, percent }: RuleProgress) {
-  return (
-    <div className="flex items-center gap-3 p-3.5">
-      <div className="w-11 h-11 shrink-0 rounded-sm bg-primary/10 flex items-center justify-center p-1.5">
-        <img
-          src={METRIC_IMAGES[rule.metric]}
-          alt={LEVEL_METRIC_LABELS[rule.metric]}
-          className="w-full h-full object-contain"
-        />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <p className="text-xs font-bold text-foreground capitalize">
-            {LEVEL_METRIC_LABELS[rule.metric]}
-          </p>
-          <span className="text-xs font-bold text-muted-foreground">{percent}%</span>
-        </div>
-        <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-primary/50 to-primary transition-all"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
-          {remaining > 0
-            ? `Butuh ${rule.metric === "totalAmount" ? formatToIDR(remaining) : remaining} ${LEVEL_METRIC_LABELS[rule.metric]} lagi`
-            : `${LEVEL_METRIC_LABELS[rule.metric]} sudah cukup`}
-        </p>
-      </div>
-    </div>
-  );
-}
+const formatMetric = (metric: keyof typeof METRICS, value: number) =>
+  metric === "totalAmount" ? formatCompactIDR(value) : value.toLocaleString("id-ID");
 
-function getStatus(
-  level: UserLevel,
-  me: UserLevelMeResponse | null,
-): LevelStatus {
-  if (!me?.currentLevel) return "locked";
+function getStatus(level: UserLevel, me: UserLevelMeResponse): LevelStatus {
+  if (!me.currentLevel) return "locked";
   if (level.id === me.currentLevel.id) return "current";
-  if (me.nextLevel && level.id === me.nextLevel.id) return "next";
-  if (level.order <= me.currentLevel.order) return "achieved";
-  return "locked";
+  if (level.id === me.nextLevel?.id) return "next";
+  return level.order <= me.currentLevel.order ? "achieved" : "locked";
 }
 
-function LevelPageSkeleton() {
-  return (
-    <div className="animate-pulse relative">
-      {/* Hero */}
-      <div className="relative overflow-hidden bg-muted px-5 pt-4 pb-16 lg:rounded-t-lg">
-        <div className="flex items-center justify-between">
-          <div className="w-9 h-9 rounded-full bg-muted-foreground/15 shrink-0" />
-          <div className="w-9 h-9 rounded-full bg-muted-foreground/15 shrink-0" />
-        </div>
+const MetricImage = ({ src }: { src: string }) => (
+  <img src={src} alt="" className="h-9 w-9 shrink-0 object-contain" />
+);
 
-        <div className="grid grid-cols-[45%_55%] items-center">
-          <div className="h-32" />
-          <div className="min-w-0 space-y-2">
-            <div className="h-5 w-20 rounded-full bg-muted-foreground/15" />
-            <div className="h-6 w-32 rounded bg-muted-foreground/15" />
-            <div className="h-4 w-40 rounded bg-muted-foreground/15" />
-          </div>
-        </div>
+/** Back and help; on the hero they sit on its color, elsewhere on the gray backdrop. */
+const TopBar = ({ onInfo }: { onInfo: () => void }) => (
+  <div className="flex items-center justify-between">
+    <PanelBackButton fallbackHref="/member/profile" iconOnly />
+    <button
+      type="button"
+      onClick={onInfo}
+      aria-label="Tentang level"
+      className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-muted-foreground transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <HelpCircle className="h-4 w-4" aria-hidden />
+    </button>
+  </div>
+);
 
-        <div className="absolute inset-x-0 bottom-0 pt-3 pb-10 flex items-center justify-center gap-1.5">
-          <div className="h-1.5 w-6 rounded-full bg-muted-foreground/20" />
-          <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/20" />
-          <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/20" />
-          <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/20" />
-        </div>
-      </div>
+/** Reaches the header and the screen edges on mobile, a card from `sm` up. */
+const HERO_CLASS = "relative overflow-hidden px-4 pt-3 max-sm:-mx-4 sm:rounded-md sm:px-6 sm:pt-4";
 
-      {/* Character image placeholder — overlap hero/body sama kayak LevelStage */}
-      <div className="absolute top-8 w-[45%] h-50 flex items-center justify-center">
-        <div className="w-28 h-28 rounded-full bg-muted-foreground/15" />
-      </div>
 
-      {/* Body */}
-      <div className="relative -mt-6 rounded-t-xl bg-white border-x border-t border-border/60 px-5 pt-7 pb-5 lg:rounded-b-xl lg:border-b lg:shadow-soft space-y-6">
-        <div className="grid grid-cols-3 text-center rounded-sm border border-border/60 py-4">
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <div key={idx} className="px-2 space-y-1.5 flex flex-col items-center">
-              <div className="h-5 w-10 rounded bg-muted" />
-              <div className="h-2.5 w-14 rounded bg-muted" />
-            </div>
-          ))}
-        </div>
-
-        <div className="rounded-sm border border-border/60 p-3.5 space-y-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-muted shrink-0" />
-            <div className="h-3.5 w-24 rounded bg-muted" />
-          </div>
-          <div className="h-2 w-full rounded-full bg-muted" />
-        </div>
-
-        <div className="rounded-sm bg-muted/60 divide-y divide-border/50">
-          {Array.from({ length: 2 }).map((_, idx) => (
-            <div key={idx} className="flex items-center gap-3 px-3.5 py-3">
-              <div className="w-9 h-9 rounded-full bg-muted shrink-0" />
-              <div className="h-3 w-40 rounded bg-muted" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Hero — layout horizontal (icon kiri, teks kanan) dengan dot indicator
-// nempel di footer card. Frame diam, cuma dot yang update pas swipe.
-interface LevelHeroAltProps {
-  level: UserLevel;
-  levels: UserLevel[];
-  total: number;
-  activeIndex: number;
-  currentLevelOrder: number | null;
-  status: LevelStatus;
-  onDotClick: (index: number) => void;
-  onSwipe: (info: PanInfo) => void;
-}
-
-function LevelHeroAlt({
+/**
+ * Mascot, name and status. Same base color as the header, so both read as
+ * one piece. Swipe for other levels.
+ */
+const LevelHero = ({
   level,
-  levels,
-  total,
-  activeIndex,
-  currentLevelOrder,
   status,
-  onDotClick,
+  direction,
   onSwipe,
-}: LevelHeroAltProps) {
-  // Theme diturunkan dari level.order, bukan posisi array — biar konsisten
-  // sama MyLevelCard walau order-nya someday gak kontiguous 1..N.
-  const theme = LEVEL_THEMES[getLevelThemeIndex(level.order)];
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const router = useRouter();
+  onInfo,
+}: {
+  level: UserLevel;
+  status: LevelStatus;
+  direction: number;
+  onSwipe: (info: PanInfo) => void;
+  onInfo: () => void;
+}) => {
+  const themeIndex = getLevelThemeIndex(level.order);
+  const theme = LEVEL_THEMES[themeIndex];
+  const isLocked = status === "next" || status === "locked";
 
   return (
     <motion.div
@@ -204,629 +120,485 @@ function LevelHeroAlt({
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.15}
       onDragEnd={(_, info) => onSwipe(info)}
-      className={cn(
-        "relative overflow-hidden px-5 pt-4 pb-16 touch-pan-y lg:rounded-t-lg",
-        theme.accent,
-      )}
+      className={cn(HERO_CLASS, LEVEL_GLOW, "touch-pan-y", theme.accent, "text-white")}
     >
-      <div className="relative z-10 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white shrink-0 cursor-pointer"
-          aria-label="Kembali"
+      <TopBar onInfo={onInfo} />
+      <AnimatePresence mode="wait" custom={direction} initial={false}>
+        <motion.div
+          key={level.id}
+          custom={direction}
+          variants={contentVariants}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="flex min-h-40 items-center gap-1 sm:min-h-0 sm:gap-4"
         >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setIsInfoOpen(true)}
-          className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white shrink-0 cursor-pointer"
-          aria-label="Info sistem level"
-        >
-          <HelpCircle className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="relative z-10 grid grid-cols-[45%_55%] items-center">
-        {/* Spacer 45% — gambar asli dirender di luar (LevelStage) biar bisa overlap ke card bawah */}
-        <div className="h-32" />
-
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
+          {/* Pulled down, so the banner's edge just touches the feet. The other
+              negative margins eat the empty space around the artwork. */}
+          <div className="relative -mb-5 -ml-3 shrink-0 self-end sm:-mb-6 sm:-mt-5">
+            <img
+              src={level.icon || LEVEL_ICONS[themeIndex]}
+              alt=""
+              draggable={false}
               className={cn(
-                "inline-flex items-center rounded-full px-3 py-1 text-xs font-bold text-white",
-                theme.badge,
+                "h-42 w-42 object-contain object-bottom max-[359px]:h-32 max-[359px]:w-32 sm:h-50 sm:w-50",
+                isLocked && "opacity-60 grayscale",
               )}
-            >
-              Level {level.order}
-            </span>
-            {status === "next" && (
-              <span className="inline-flex items-center rounded-full bg-black/20 px-2.5 py-1 text-xs font-bold text-white">
-                Level berikutnya
-              </span>
-            )}
-            {status === "locked" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-1 text-xs font-bold text-white">
-                <Lock className="w-2.5 h-2.5" /> Belum terbuka
-              </span>
-            )}
+            />
+            {isLocked && <LockMiniIcon className="absolute bottom-7 right-2 h-11 w-11 sm:bottom-9 sm:h-12 sm:w-12" />}
           </div>
-          <h2 className="mt-2 text-xl font-bold tracking-tight text-white">{level.name}</h2>
-          {level.description && (
-            <p className="mt-1 text-sm text-white/85">{level.description}</p>
-          )}
-        </div>
-      </div>
-
-      {total > 1 && (
-        <div className="absolute inset-x-0 bottom-0 z-10 pt-3 pb-10 flex items-center justify-center gap-1.5">
-          {levels.map((dotLevel, dotIndex) => {
-            const isAchieved =
-              currentLevelOrder != null && dotLevel.order <= currentLevelOrder;
-            const isActive = dotIndex === activeIndex;
-            return (
-              <button
-                key={dotLevel.id}
-                type="button"
-                aria-label={`Lihat ${dotLevel.name}`}
-                onClick={() => onDotClick(dotIndex)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all cursor-pointer",
-                  isActive
-                    ? "w-6 bg-white"
-                    : isAchieved
-                      ? "w-1.5 bg-white/80"
-                      : "w-1.5 bg-white/30",
-                )}
-              />
-            );
-          })}
-        </div>
-      )}
-
-      <BottomSheet
-        isOpen={isInfoOpen}
-        onClose={() => setIsInfoOpen(false)}
-        title="Tentang Level"
-      >
-        <div className="space-y-4 text-sm text-foreground/90">
-          <p>
-            Level naik otomatis berdasarkan aktivitasmu di Split Bill. Makin
-            aktif, makin tinggi levelnya.
-          </p>
-          <div className="rounded-sm bg-muted/60 divide-y divide-border/50">
-            <div className="flex items-center gap-3 px-3.5 py-3">
-              <span className="w-9 h-9 rounded-xs bg-primary/10 flex items-center justify-center shrink-0 p-1.5">
-                <img src={METRIC_IMAGES.splitCount} alt="" className="w-full h-full object-contain" />
-              </span>
-              <p className="text-sm font-semibold text-foreground/90 leading-snug">
-                Jumlah split bill yang sudah dibuat
-              </p>
-            </div>
-            <div className="flex items-center gap-3 px-3.5 py-3">
-              <span className="w-9 h-9 rounded-xs bg-primary/10 flex items-center justify-center shrink-0 p-1.5">
-                <img src={METRIC_IMAGES.totalAmount} alt="" className="w-full h-full object-contain" />
-              </span>
-              <p className="text-sm font-semibold text-foreground/90 leading-snug">
-                Total nominal transaksi split bill
-              </p>
-            </div>
-            <div className="flex items-center gap-3 px-3.5 py-3">
-              <span className="w-9 h-9 rounded-xs bg-primary/10 flex items-center justify-center shrink-0 p-1.5">
-                <img src={METRIC_IMAGES.friendCount} alt="" className="w-full h-full object-contain" />
-              </span>
-              <p className="text-sm font-semibold text-foreground/90 leading-snug">
-                Jumlah teman yang tersimpan
-              </p>
-            </div>
+          <div className="min-w-0 flex-1 py-5 sm:pb-6 sm:pt-0">
+            <p className="text-xs font-semibold sm:text-sm">
+              Level {level.order} · {STATUS_LABELS[status]}
+            </p>
+            <h1 className="mt-0.5 break-words text-xl font-bold sm:text-2xl">{level.name}</h1>
+            {level.description && <p className="mt-1 text-sm font-medium sm:text-base">{level.description}</p>}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Tiap level punya syarat sendiri dan bisa unlock benefit tambahan.
-            Geser kartu atau tap titik indikator buat lihat level lain.
-          </p>
-        </div>
-      </BottomSheet>
+        </motion.div>
+      </AnimatePresence>
     </motion.div>
   );
-}
+};
 
-interface LevelStageProps {
-  level: UserLevel;
-  levels: UserLevel[];
-  direction: number;
-  total: number;
-  activeIndex: number;
-  currentLevelOrder: number | null;
-  onDotClick: (index: number) => void;
-  onSwipe: (info: PanInfo) => void;
-  status: LevelStatus;
-  stats: UserLevelMeResponse["stats"] | null;
-  achievement: LevelAchievement | null;
-  isClaiming: boolean;
-  onClaim: (levelId: string) => void;
-}
-
-function LevelStage({
-  level,
+/** Every level side by side, to jump between them; also shows how far the user is. */
+const LevelPicker = ({
   levels,
-  direction,
-  total,
   activeIndex,
-  currentLevelOrder,
-  onDotClick,
-  onSwipe,
-  status,
-  stats,
+  me,
+  onSelect,
+}: {
+  levels: UserLevel[];
+  activeIndex: number;
+  me: UserLevelMeResponse;
+  onSelect: (index: number) => void;
+}) => (
+  <SectionCard className="overflow-x-auto p-3 scrollbar-hide">
+    <ul className="flex gap-1">
+      {levels.map((level, i) => {
+        const status = getStatus(level, me);
+        const isDone = status === "current" || status === "achieved";
+        const isActive = i === activeIndex;
+        const themeIndex = getLevelThemeIndex(level.order);
+        return (
+          <li key={level.id} className="min-w-[68px] flex-1">
+            <button
+              type="button"
+              onClick={() => onSelect(i)}
+              aria-current={isActive ? "true" : undefined}
+              aria-label={`Level ${level.order}, ${level.name}, ${STATUS_LABELS[status].toLowerCase()}`}
+              className={cn(
+                "flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-sm border px-1 pb-2 pt-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+                isActive ? "border-primary bg-primary/5" : "border-transparent hover:bg-slate-50",
+              )}
+            >
+              <span className="relative">
+                <span
+                  className={cn(
+                    "flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br p-1.5",
+                    isDone ? LEVEL_THEMES[themeIndex].bg : "from-slate-100 to-slate-200",
+                  )}
+                >
+                  <img
+                    src={level.icon || LEVEL_ICONS[themeIndex]}
+                    alt=""
+                    className={cn("h-full w-full object-contain", !isDone && "opacity-60 grayscale")}
+                  />
+                </span>
+                {isDone ? (
+                  <span className="absolute -bottom-0.5 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-white">
+                    <Check className="h-2.5 w-2.5" strokeWidth={4} aria-hidden />
+                  </span>
+                ) : (
+                  <LockMiniIcon className="absolute -bottom-0.5 -right-1 h-5 w-5" />
+                )}
+              </span>
+              <span className={cn("text-xs", isActive ? "font-bold text-primary" : "font-medium text-muted-foreground")}>
+                Level {level.order}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  </SectionCard>
+);
+
+const RewardList = ({ rewards }: { rewards: LevelReward[] }) => (
+  <ul className="space-y-2">
+    {mergeRewards(rewards).map((reward) => (
+      <li key={reward.benefitType} className="flex items-center gap-3">
+        <MetricImage src={REWARD_ICONS[reward.benefitType] ?? "/img/user-level/rewards-icon.png"} />
+        <span className="min-w-0 text-sm font-semibold text-foreground">{formatRewardSentence(reward)}</span>
+      </li>
+    ))}
+  </ul>
+);
+
+const RewardSection = ({
   achievement,
   isClaiming,
   onClaim,
-}: LevelStageProps) {
-  const isDone = status === "current" || status === "achieved";
-  const isLocked = !isDone;
-  // Theme/icon diturunkan dari level.order (bukan posisi array) biar konsisten
-  // sama MyLevelCard walau order-nya someday gak kontiguous 1..N.
-  const themeIndex = getLevelThemeIndex(level.order);
-  const theme = LEVEL_THEMES[themeIndex];
-  const iconSrc = level.icon || LEVEL_ICONS[themeIndex];
-  const progress = stats ? computeAchievableProgress(level.rules, stats) : [];
+}: {
+  achievement: LevelAchievement;
+  isClaiming: boolean;
+  onClaim: () => void;
+}) => (
+  <SectionCard className="space-y-3 p-4">
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="text-base font-bold text-foreground">
+        {achievement.claimed ? "Hadiah level ini" : "Ada hadiah buat kamu"}
+      </h2>
+      {achievement.claimed && (
+        <span
+          role="status"
+          className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-600"
+        >
+          <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
+          Udah diklaim
+        </span>
+      )}
+    </div>
+    <RewardList rewards={achievement.rewardsSnapshot} />
+    {!achievement.claimed && (
+      <Button onClick={onClaim} loading={isClaiming} className="h-12 w-full font-bold">
+        {isClaiming ? "Mengklaim..." : "Klaim hadiah"}
+      </Button>
+    )}
+  </SectionCard>
+);
 
-  // Benefit yang sudah dimiliki dari level sebelumnya (carried over) dipisah
-  // dari benefit baru, biar progression-nya kerasa (bukan daftar berulang).
-  const prevLevel = levels[activeIndex - 1] ?? null;
-  const prevBenefitSet = new Set(prevLevel?.benefits ?? []);
-  const newBenefits = level.benefits.filter((b) => !prevBenefitSet.has(b));
-  const carriedBenefits = level.benefits.filter((b) => prevBenefitSet.has(b));
+const ProgressRow = ({ rule, remaining, percent, actual }: RuleProgress & { actual: number }) => {
+  const { label, image } = METRICS[rule.metric];
+  const isDone = remaining === 0;
+  const needed = rule.operator === ">" ? rule.value + 1 : rule.value;
 
   return (
-    <div className="relative">
-      <LevelHeroAlt
-        level={level}
-        levels={levels}
-        total={total}
-        activeIndex={activeIndex}
-        currentLevelOrder={currentLevelOrder}
-        status={status}
-        onDotClick={onDotClick}
-        onSwipe={onSwipe}
-      />
-
-      {/* Gambar karakter — sibling di antara Hero & Body (urutan DOM biasa,
-          gak pakai z-index) biar nempel di atas Hero tapi ketiban Body pas overlap. */}
-      <div className="absolute top-8 w-[45%] h-50 pointer-events-none">
-        <AnimatePresence mode="wait" custom={direction} initial={false}>
-          <motion.div
-            key={level.id}
-            custom={direction}
-            variants={contentVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="relative w-full h-full"
-          >
-            <img
-              src={iconSrc}
-              alt={level.name}
-              className={cn("w-full h-full object-contain", isLocked && "grayscale opacity-60")}
-            />
-            {isLocked && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Lock className="w-8 h-8 text-white drop-shadow" />
-              </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      {/* Desain hero lama — disembunyikan (SHOW_LEGACY_HERO), kodenya sengaja
-          dipertahankan buat referensi/dibalikin lagi kalau perlu. */}
-      {SHOW_LEGACY_HERO && (
-        <motion.div
-          drag="x"
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.15}
-          onDragEnd={(_, info) => onSwipe(info)}
-          className={cn(
-            "relative overflow-hidden px-5 pt-4 pb-12 touch-pan-y lg:rounded-t-lg",
-            theme.accent,
-          )}
+    <li className="flex items-center gap-3">
+      <MetricImage src={image} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2 text-sm">
+          <span className="font-semibold text-foreground">{label}</span>
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+            {formatMetric(rule.metric, actual)} dari {formatMetric(rule.metric, needed)}
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"
         >
-          <div className="relative z-10 flex items-center justify-between">
-            <Link
-              href="/member/profile"
-              className="w-9 h-9 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white shrink-0"
-              aria-label="Kembali ke profil"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <span className="text-lg font-black text-white">Level</span>
-            <span className="w-9 h-9 shrink-0" />
-          </div>
-
-          <AnimatePresence mode="wait" custom={direction} initial={false}>
-            <motion.div
-              key={level.id}
-              custom={direction}
-              variants={contentVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="relative z-10"
-            >
-
-              <div className="flex flex-col items-center text-center mt-4">
-                <div className="relative w-36 h-36 flex items-center justify-center">
-                  <img
-                    src={iconSrc}
-                    alt={level.name}
-                    className={cn(
-                      "w-full h-full object-contain",
-                      isLocked && "grayscale opacity-60",
-                    )}
-                  />
-                  {isLocked && (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <Lock className="w-8 h-8 text-white drop-shadow" />
-                    </div>
-                  )}
-                </div>
-
-                <h2 className="mt-4 text-2xl font-black tracking-tight text-white">
-                  {level.name}
-                </h2>
-                {level.description && (
-                  <p className="mt-1 text-base text-white/85 max-w-[280px]">
-                    {level.description}
-                  </p>
-                )}
-
-                <span
-                  className={cn(
-                    "mt-4 inline-flex items-center rounded-full px-3 py-1 text-xs font-bold text-white",
-                    theme.badge,
-                  )}
-                >
-                  Level {level.order}
-                </span>
-              </div>
-            </motion.div>
-          </AnimatePresence>
-
-          {total > 1 && (
-            <div className="relative z-10 mt-4 flex items-center justify-center gap-1.5">
-              {Array.from({ length: total }).map((_, dotIndex) => (
-                <button
-                  key={dotIndex}
-                  type="button"
-                  aria-label={`Lihat level ke-${dotIndex + 1}`}
-                  onClick={() => onDotClick(dotIndex)}
-                  className={cn(
-                    "h-1.5 rounded-full transition-all cursor-pointer",
-                    dotIndex === activeIndex ? "w-6 bg-white" : "w-1.5 bg-white/40",
-                  )}
-                />
-              ))}
-            </div>
-          )}
-        </motion.div>
-      )}
-
-      {/* Body — frame diam, isinya slide bareng hero pas ganti level */}
-      <motion.div
-        layout
-        className="relative -mt-6 rounded-t-xl bg-white border-x border-t border-border/60 px-5 pt-7 pb-5 overflow-hidden lg:rounded-b-xl lg:border-b lg:shadow-soft"
-      >
-        <AnimatePresence mode="wait" custom={direction} initial={false}>
-          <motion.div
-            key={level.id}
-            custom={direction}
-            variants={contentVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="space-y-6"
-          >
-            {isDone && (
-              <div className="-mt-7 -mx-5 rounded-t-xl bg-green-50 border-b border-green-100 px-5 py-3 flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
-                <p className="text-xs font-bold text-green-700">
-                  Level ini sudah kamu capai. Kerja bagus! 🎉
-                </p>
-              </div>
-            )}
-
-            {stats && (
-              <div className="grid grid-cols-3 text-center rounded-sm border border-border/60 py-4">
-                <div className="px-2">
-                  <p className="text-lg font-black text-primary">{stats.splitCount}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground uppercase tracking-wide">
-                    Split Bill
-                  </p>
-                </div>
-                <div className="px-2">
-                  <p className="text-lg font-black text-primary">
-                    {formatCompactIDR(stats.totalAmount)}
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground uppercase tracking-wide">
-                    Total Nominal
-                  </p>
-                </div>
-                <div className="px-2">
-                  <p className="text-lg font-black text-primary">{stats.friendCount}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground uppercase tracking-wide">
-                    Teman
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {!isDone && progress.length > 0 ? (
-              <div>
-                <h3 className="text-sm font-bold text-foreground mb-1">
-                  Menuju {level.name}
-                </h3>
-                {progress.length > 1 && (
-                  <p className="text-xs text-muted-foreground mb-3">
-                    Capai salah satu target berikut buat naik level:
-                  </p>
-                )}
-                <div className={cn("rounded-sm border border-border/60 divide-y divide-border/50", progress.length === 1 && "mt-3")}>
-                  {progress.map((item, idx) => (
-                    <ProgressRow key={idx} {...item} />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {(level.benefits.length > 0 ||
-              (achievement && achievement.rewardsSnapshot.length > 0)) && (
-                <div className="space-y-4">
-                  {newBenefits.length > 0 && (
-                    <div>
-                      <h3 className="text-sm font-bold text-foreground mb-3">
-                        {isDone ? "Yang Kamu Dapat" : "Benefit yang Kebuka"}
-                      </h3>
-                      <div className="rounded-sm bg-muted/60 divide-y divide-border/50">
-                        {newBenefits.map((benefit, idx) => {
-                          const Icon = BENEFIT_ICONS[idx % BENEFIT_ICONS.length];
-                          return (
-                            <div key={idx} className="flex items-center gap-3 px-3.5 py-3">
-                              <span className="w-9 h-9 rounded-xs bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                <Icon className="w-4 h-4" />
-                              </span>
-                              <p className="text-sm font-semibold text-foreground/90 leading-snug">
-                                {benefit}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {achievement && achievement.rewardsSnapshot.length > 0 ? (
-                    achievement.claimed ? (
-                      <div className="flex items-start gap-2.5 rounded-sm bg-green-50 border border-green-100 px-3.5 py-3">
-                        <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0 mt-0.5" />
-                        <p className="text-xs text-green-800 leading-relaxed">
-                          Reward level ini udah kamu klaim:{" "}
-                          {achievement.rewardsSnapshot.map(formatRewardSentence).join(", ")}.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className={cn("relative overflow-hidden rounded-sm p-4 space-y-3", theme.accent)}>
-                        <div className="relative flex items-center gap-2.5">
-                          <span className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shrink-0 p-1.5">
-                            <img
-                              src="/img/user-level/rewards-icon.png"
-                              alt=""
-                              className="w-full h-full object-contain"
-                            />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-white">Reward menanti!</p>
-                            <p className="text-[11px] text-white/80">Klaim sekarang, langsung aktif</p>
-                          </div>
-                        </div>
-                        <div className="relative grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2">
-                          {achievement.rewardsSnapshot.map((reward, idx) => (
-                            <div
-                              key={idx}
-                              className="flex items-center gap-1.5 rounded-xs bg-white/15 px-2.5 py-2"
-                            >
-                              <img
-                                src={REWARD_ICONS[reward.benefitType]}
-                                alt=""
-                                className="w-8 h-8 shrink-0 object-contain"
-                              />
-                              <p className="text-xs font-bold text-white">
-                                {formatRewardSentence(reward)}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="relative w-full bg-white hover:bg-white/90"
-                          style={{ color: theme.heroColor }}
-                          loading={isClaiming}
-                          onClick={() => onClaim(level.id)}
-                        >
-                          Klaim Reward
-                        </Button>
-                      </div>
-                    )
-                  ) : null}
-
-                  {carriedBenefits.length > 0 && (
-                    <div>
-                      <h3 className="text-sm font-bold text-muted-foreground mb-2">
-                        Sudah aktif sejak level sebelumnya
-                      </h3>
-                      <div className="rounded-sm divide-y divide-border/50">
-                        {carriedBenefits.map((benefit, idx) => (
-                          <div key={idx} className="flex items-center gap-3 px-3.5 py-3.5">
-                            <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
-                            <p className="text-sm font-medium text-muted-foreground leading-snug">
-                              {benefit}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-            {activeIndex + 1 < total && (
-              <button
-                type="button"
-                onClick={() => onDotClick(activeIndex + 1)}
-                className="w-full flex items-center justify-center gap-1 rounded-sm border border-border/60 py-3 text-sm font-bold text-primary cursor-pointer hover:bg-primary/5 transition-colors"
-              >
-                Lihat level berikutnya
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </motion.div>
-    </div>
+          <div
+            className={cn("h-full rounded-full", isDone ? "bg-emerald-500" : "bg-primary")}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <p className={cn("mt-1 text-xs", isDone ? "font-semibold text-emerald-600" : "text-muted-foreground")}>
+          {isDone ? "Udah terpenuhi" : `${formatMetric(rule.metric, remaining)} lagi`}
+        </p>
+      </div>
+    </li>
   );
-}
+};
+
+/** What the user still has to do to reach `level`. */
+const ProgressSection = ({ level, stats }: { level: UserLevel; stats: UserLevelMeResponse["stats"] }) => {
+  const progress = computeAchievableProgress(level.rules, stats);
+  if (progress.length === 0) return null;
+
+  return (
+    <SectionCard className="space-y-4 p-4">
+      <h2 className="text-base font-bold text-foreground">Menuju {level.name}</h2>
+      <ul className="space-y-4">
+        {progress.map((item) => (
+          <ProgressRow key={`${item.rule.metric}-${item.rule.value}`} {...item} actual={stats[item.rule.metric]} />
+        ))}
+      </ul>
+    </SectionCard>
+  );
+};
+
+const StatsSection = ({ stats }: { stats: UserLevelMeResponse["stats"] }) => (
+  <SectionCard className="space-y-3 p-4">
+    <h2 className="text-base font-bold text-foreground">Aktivitas kamu</h2>
+    <dl className="grid grid-cols-3 divide-x divide-slate-100 text-center">
+      {METRIC_KEYS.map((metric) => (
+        <div key={metric} className="flex min-w-0 flex-col-reverse px-2">
+          <dt className="truncate text-xs text-muted-foreground">{METRICS[metric].label}</dt>
+          <dd className="truncate text-base font-bold text-foreground tabular-nums">{formatMetric(metric, stats[metric])}</dd>
+        </div>
+      ))}
+    </dl>
+  </SectionCard>
+);
+
+/** New benefits first; the ones already in the previous level come after, so the step up is clear. */
+const BenefitsSection = ({
+  level,
+  previousLevel,
+  isUnlocked,
+  ownedBenefits,
+}: {
+  level: UserLevel;
+  previousLevel?: UserLevel;
+  isUnlocked: boolean;
+  /** Benefits of the user's own level: theirs already, also when a higher level lists them. */
+  ownedBenefits: string[];
+}) => {
+  if (level.benefits.length === 0) return null;
+  const previous = new Set(previousLevel?.benefits);
+  const fresh = level.benefits.filter((benefit) => !previous.has(benefit));
+  const carried = level.benefits.filter((benefit) => previous.has(benefit));
+
+  const renderList = (benefits: string[]) => (
+    <ul className="space-y-2">
+      {benefits.map((benefit) => (
+        <li key={benefit} className="flex items-start gap-2 text-sm text-foreground">
+          {isUnlocked || ownedBenefits.includes(benefit) ? (
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" strokeWidth={3} aria-hidden />
+          ) : (
+            <LockMiniIcon className="mt-px h-[18px] w-[18px] -ml-px" />
+          )}
+          <span className="min-w-0 break-words">{benefit}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <SectionCard className="space-y-3 p-4">
+      <h2 className="text-base font-bold text-foreground">
+        {isUnlocked ? "Yang kamu dapat" : "Yang bakal kamu dapat"}
+      </h2>
+      {fresh.length > 0 && renderList(fresh)}
+      {carried.length > 0 && (
+        <div className={cn("space-y-2", fresh.length > 0 && "border-t border-slate-100 pt-3")}>
+          <p className="text-xs text-muted-foreground">Dari level sebelumnya</p>
+          {renderList(carried)}
+        </div>
+      )}
+    </SectionCard>
+  );
+};
+
+const LevelInfoSheet = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => (
+  <BottomSheet isOpen={isOpen} onClose={onClose} title="Tentang level">
+    <div className="space-y-4">
+      <p className="text-sm text-foreground">Level kamu naik otomatis dari aktivitas di Split Bill. Yang dihitung:</p>
+      <ul className="space-y-3">
+        {METRIC_KEYS.map((metric) => (
+          <li key={metric} className="flex items-center gap-3">
+            <MetricImage src={METRICS[metric].image} />
+            <span className="min-w-0 text-sm font-semibold text-foreground">{METRICS[metric].info}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Tiap level punya syarat dan keuntungan sendiri. Pilih levelnya, atau geser gambarnya, buat lihat level lain.
+      </p>
+    </div>
+  </BottomSheet>
+);
+
+const LevelSkeleton = ({ onInfo }: { onInfo: () => void }) => (
+  <div className={cn("space-y-4", FLAT_GAP)} aria-busy="true" aria-label="Memuat level">
+    <div className={cn(HERO_CLASS, LEVEL_GLOW, "bg-primary")}>
+      <TopBar onInfo={onInfo} />
+      <div className="flex min-h-40 items-center gap-6 pl-3 sm:min-h-36">
+        <div className="h-28 w-28 shrink-0 animate-pulse rounded-full bg-white/50 motion-reduce:animate-none" />
+        <div className="flex-1 animate-pulse space-y-2.5 motion-reduce:animate-none">
+          <div className="h-3 w-24 rounded-full bg-white/50" />
+          <div className="h-5 w-36 max-w-full rounded-full bg-white/50" />
+          <div className="h-3 w-full rounded-full bg-white/50" />
+        </div>
+      </div>
+    </div>
+    <SectionCard className="flex justify-around p-3">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="flex flex-col items-center gap-2 pb-2.5 pt-2.5">
+          <div className={cn("h-12 w-12 rounded-full", PULSE)} />
+          <div className={cn("h-3 w-12 rounded-full", PULSE)} />
+        </div>
+      ))}
+    </SectionCard>
+    <SectionCard className="space-y-5 p-4">
+      <div className={cn("h-4 w-36 rounded-full", PULSE)} />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex items-center gap-3">
+          <div className={cn("h-9 w-9 shrink-0 rounded-[8px]", PULSE)} />
+          <div className="flex-1 space-y-2">
+            <div className={cn("h-3 w-24 rounded-full", PULSE)} />
+            <div className={cn("h-1.5 w-full rounded-full", PULSE)} />
+          </div>
+        </div>
+      ))}
+    </SectionCard>
+  </div>
+);
+
+const LevelMessage = ({ isError, onRetry }: { isError: boolean; onRetry: () => void }) => (
+  <SectionCard className="flex flex-col items-center px-6 py-10 text-center">
+    {isError ? <BillNotFoundSpot className="h-28 w-28" /> : <EmptyReceiptSpot className="h-28 w-28" />}
+    <h1 className="mt-2 text-lg font-bold text-foreground">{isError ? "Gagal memuat level" : "Belum ada level"}</h1>
+    <p className="mt-1 max-w-[300px] text-sm text-muted-foreground">
+      {isError ? "Cek koneksi internet kamu, lalu coba lagi." : "Level lagi disiapkan. Coba cek lagi nanti."}
+    </p>
+    {isError && (
+      <Button onClick={onRetry} className="mt-5 h-12 w-full max-w-[300px] font-bold">
+        Coba lagi
+      </Button>
+    )}
+  </SectionCard>
+);
 
 export function LevelDetailPanel() {
-  const [levels, setLevels] = useState<UserLevel[]>([]);
-  const [me, setMe] = useState<UserLevelMeResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  /** null while loading */
+  const [data, setData] = useState<{ levels: UserLevel[]; me: UserLevelMeResponse } | null>(null);
+  const [hasError, setHasError] = useState(false);
+  /** Bumped by "Coba lagi" to load again. */
+  const [attempt, setAttempt] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(0);
-  const [claimingLevelId, setClaimingLevelId] = useState<string | null>(null);
+  const [isClaiming, setIsClaiming] = useState(false);
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
   const setHeaderColor = useUIStore((state) => state.setHeaderColor);
-  const getCurrentUser = useAuthStore((state) => state.getCurrentUser);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([fetchLevels(), fetchMyLevel()])
-      .then(([levelsRes, meRes]) => {
+      .then(([levelsRes, me]) => {
         if (cancelled) return;
-        const sorted = [...levelsRes].sort((a, b) => a.order - b.order);
-        setLevels(sorted);
-        setMe(meRes);
-        const idx = meRes.currentLevel
-          ? sorted.findIndex((l) => l.id === meRes.currentLevel!.id)
-          : -1;
-        setActiveIndex(idx >= 0 ? idx : 0);
+        const levels = [...levelsRes].sort((a, b) => a.order - b.order);
+        setData({ levels, me });
+        setActiveIndex(Math.max(0, levels.findIndex((level) => level.id === me.currentLevel?.id)));
       })
       .catch((err) => {
         console.warn("Failed to load level data:", err);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setHasError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
-  // Restore browser chrome color ke default pas keluar dari halaman ini —
-  // cuma di-capture sekali biar gak ketiban warna level terakhir yang aktif.
-  useEffect(() => {
-    if (!window.matchMedia("(max-width: 1023px)").matches) return;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    const original = meta?.getAttribute("content") ?? null;
-    return () => {
-      if (meta && original) meta.setAttribute("content", original);
-    };
-  }, []);
+  const level = data?.levels[activeIndex];
+  const heroColor = level && LEVEL_THEMES[getLevelThemeIndex(level.order)].heroColor;
 
-  // Samain warna browser chrome (address bar/status bar) sama hero level
-  // yang lagi aktif — cuma di mobile web, desktop gak kepengaruh theme-color.
+  // The app header takes the color of the level on screen
   useEffect(() => {
-    if (levels.length === 0) return;
-    if (!window.matchMedia("(max-width: 1023px)").matches) return;
-    const theme = LEVEL_THEMES[activeIndex % LEVEL_THEMES.length];
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme.heroColor);
-  }, [activeIndex, levels.length]);
-
-  // Samain warna Header app (logo+avatar) sama hero level yang lagi aktif —
-  // berlaku di semua viewport, beda dari meta theme-color yang cuma mobile.
-  useEffect(() => {
-    if (levels.length === 0) return;
-    const theme = LEVEL_THEMES[activeIndex % LEVEL_THEMES.length];
-    setHeaderColor(theme.heroColor);
-  }, [activeIndex, levels.length, setHeaderColor]);
-
-  useEffect(() => {
+    if (!heroColor) return;
+    setHeaderColor(heroColor);
     return () => setHeaderColor(null);
-  }, [setHeaderColor]);
+  }, [heroColor, setHeaderColor]);
+
+  // So does the browser chrome (address/status bar), on mobile web only
+  useEffect(() => {
+    if (!heroColor || !window.matchMedia("(max-width: 1023px)").matches) return;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const original = meta?.getAttribute("content");
+    meta?.setAttribute("content", heroColor);
+    return () => {
+      if (original) meta?.setAttribute("content", original);
+    };
+  }, [heroColor]);
 
   const goToIndex = (index: number) => {
-    const clamped = Math.max(0, Math.min(levels.length - 1, index));
+    const clamped = Math.max(0, Math.min((data?.levels.length ?? 1) - 1, index));
     if (clamped === activeIndex) return;
     setDirection(clamped > activeIndex ? 1 : -1);
     setActiveIndex(clamped);
   };
 
-  const handleSwipe = (info: PanInfo) => {
-    if (info.offset.x <= -SWIPE_THRESHOLD) {
-      goToIndex(activeIndex + 1);
-    } else if (info.offset.x >= SWIPE_THRESHOLD) {
-      goToIndex(activeIndex - 1);
-    }
+  const handleSwipe = ({ offset }: PanInfo) => {
+    if (Math.abs(offset.x) >= SWIPE_THRESHOLD) goToIndex(activeIndex + (offset.x < 0 ? 1 : -1));
   };
 
   const handleClaim = async (levelId: string) => {
-    setClaimingLevelId(levelId);
+    setIsClaiming(true);
     try {
       await claimLevelReward(levelId);
-      toast.success("Reward berhasil diklaim! 🎉");
-      const freshMe = await fetchMyLevel();
-      setMe(freshMe);
-      // Reward bisa nambah kuota (freeScanCount dll) yang ditampilkan di
-      // tempat lain (mis. home) lewat authStore — sinkronkan sekalian.
-      await getCurrentUser();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal klaim reward");
-    } finally {
-      setClaimingLevelId(null);
+      toast.error((err instanceof Error && err.message) || "Gagal klaim hadiah. Coba lagi.");
+      setIsClaiming(false);
+      return;
     }
+    setData(
+      (prev) =>
+        prev && {
+          ...prev,
+          me: {
+            ...prev.me,
+            achievements: prev.me.achievements.map((a) => (a.levelId === levelId ? { ...a, claimed: true } : a)),
+          },
+        },
+    );
+    setIsClaiming(false);
+    // A reward can add quota (freeScanCount) that other pages read from the auth
+    // store. Not the store's own getCurrentUser: its loading state makes
+    // ProtectedRoute swap the whole page for a loader, and a failure signs out.
+    getCurrentUser()
+      .then((user) => {
+        useAuthStore.setState({ user });
+        localStorage.setItem("currentUser", JSON.stringify(user));
+      })
+      .catch((err) => console.warn("Failed to refresh user after claim:", err));
+  };
+
+  const retry = () => {
+    setHasError(false);
+    setAttempt((n) => n + 1);
+  };
+
+  const openInfo = () => setIsInfoOpen(true);
+  const hasMessage = hasError || (data !== null && !level);
+
+  const renderContent = () => {
+    if (hasError) return <LevelMessage isError onRetry={retry} />;
+    if (!data) return <LevelSkeleton onInfo={openInfo} />;
+    if (!level) return <LevelMessage isError={false} onRetry={retry} />;
+
+    const { levels, me } = data;
+    const status = getStatus(level, me);
+    const isUnlocked = status === "current" || status === "achieved";
+    const achievement = me.achievements.find((a) => a.levelId === level.id);
+    // On their own level, people want to know what the next one takes
+    const target = status === "current" ? me.nextLevel : isUnlocked ? null : level;
+
+    return (
+      <div className={cn("space-y-4", FLAT_GAP)}>
+        <LevelHero
+          level={level}
+          status={status}
+          direction={direction}
+          onSwipe={handleSwipe}
+          onInfo={openInfo}
+        />
+        {levels.length > 1 && <LevelPicker levels={levels} activeIndex={activeIndex} me={me} onSelect={goToIndex} />}
+        {achievement && achievement.rewardsSnapshot.length > 0 && (
+          <RewardSection achievement={achievement} isClaiming={isClaiming} onClaim={() => handleClaim(level.id)} />
+        )}
+        {target ? <ProgressSection level={target} stats={me.stats} /> : <StatsSection stats={me.stats} />}
+        <BenefitsSection
+          level={level}
+          previousLevel={levels[activeIndex - 1]}
+          isUnlocked={isUnlocked}
+          ownedBenefits={me.currentLevel?.benefits ?? []}
+        />
+      </div>
+    );
   };
 
   return (
-    <div className="relative left-1/2 -mt-4 w-screen -translate-x-1/2 space-y-3 lg:left-0 lg:mt-0 lg:w-full lg:translate-x-0">
-      {loading ? (
-        <LevelPageSkeleton />
-      ) : levels.length === 0 ? (
-        <div className="rounded-xl border border-border/60 p-6 text-center text-sm text-muted-foreground">
-          Belum ada level yang tersedia.
-        </div>
-      ) : (
-        <LevelStage
-          level={levels[activeIndex]}
-          levels={levels}
-          direction={direction}
-          total={levels.length}
-          activeIndex={activeIndex}
-          currentLevelOrder={me?.currentLevel?.order ?? null}
-          onDotClick={goToIndex}
-          onSwipe={handleSwipe}
-          status={getStatus(levels[activeIndex], me)}
-          stats={me?.stats ?? null}
-          achievement={
-            me?.achievements.find((a) => a.levelId === levels[activeIndex].id) ?? null
-          }
-          isClaiming={claimingLevelId === levels[activeIndex].id}
-          onClaim={handleClaim}
-        />
-      )}
-    </div>
+    <MotionConfig reducedMotion="user">
+      {/* A hero, loading or not, brings its own top bar and touches the header */}
+      <div className={cn("space-y-3", MEMBER_PANEL_BLEED, !hasMessage && "max-sm:pt-0")}>
+        {hasMessage && <TopBar onInfo={openInfo} />}
+        <FlatSectionsProvider>{renderContent()}</FlatSectionsProvider>
+      </div>
+      <LevelInfoSheet isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} />
+    </MotionConfig>
   );
 }

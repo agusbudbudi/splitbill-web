@@ -57,7 +57,7 @@ export const ExpenseList = () => {
           <div className="absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary via-primary/50 to-transparent pointer-events-none z-0" />
           <div className="relative z-10 space-y-3">
             <div className="space-y-0.5 px-1">
-              <h3 className="text-lg font-black text-white">Atur Cepat ⚡</h3>
+              <h3 className="text-lg font-bold text-white">Atur Cepat ⚡</h3>
               <p className="text-xs text-white/80 font-medium">
                 Biar gak input satu-satu, atur semua item sekaligus di sini.
               </p>
@@ -116,7 +116,7 @@ export const ExpenseList = () => {
                       {expense.item}
                     </h4>
                     {isIncomplete(expense) && <IncompleteBadge row={expense} className="mt-1" />}
-                    <p className="text-primary font-black text-sm sm:text-base mt-0.5">
+                    <p className="text-primary font-bold text-sm sm:text-base mt-0.5">
                       {formatToIDR(expense.amount)}
                     </p>
                   </div>
@@ -241,10 +241,9 @@ export const ExpenseList = () => {
           }
         }}
         title="Hapus item ini?"
-        description="Item ini akan dihapus dari split bill. Gak bisa dibatalkan."
-        icon={Trash2}
-        confirmText="Ya, Hapus"
-        confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
+        description="Itemnya bakal hilang dari split bill ini."
+        confirmText="Ya, hapus"
+        tone="danger"
       />
     </div>
   );

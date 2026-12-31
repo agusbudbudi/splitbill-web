@@ -1,93 +1,92 @@
 "use client";
 
 import React from "react";
-import { useInvoiceStore } from "@/lib/stores/invoiceStore";
 import { useRouter } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/Card";
-import { Plus, Users, ArrowRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Plus } from "lucide-react";
+import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+import { SectionCard } from "@/components/ui/SectionCard";
+import { useInvoiceStore } from "@/lib/stores/invoiceStore";
+import { generateAvatarUrl } from "@/lib/utils/invoice";
 
+const ITEM_CLASS =
+  "flex w-[72px] shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-sm py-1 transition-transform active:scale-95 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none";
+const NAME_CLASS = "w-full truncate text-center text-[11px] font-semibold text-foreground";
+
+/** Start an invoice for someone billed before, or for someone new. */
 export const BilledToShortcut = () => {
   const router = useRouter();
-  const { billedToList, selectBilledTo, resetInvoice, setCurrentStep } =
-    useInvoiceStore();
+  const billedToList = useInvoiceStore((state) => state.billedToList);
+  const hasDraft = useInvoiceStore((state) => (state.currentInvoice.items?.length ?? 0) > 0);
+  const selectBilledTo = useInvoiceStore((state) => state.selectBilledTo);
+  const resetInvoice = useInvoiceStore((state) => state.resetInvoice);
+  const generateInvoiceNo = useInvoiceStore((state) => state.generateInvoiceNo);
+  // Waiting for a go-ahead to drop the draft; index null = someone new
+  const [pending, setPending] = React.useState<{ index: number | null } | null>(null);
 
-  const handleBilledToClick = (index: number) => {
-    // 1. Reset invoice to start fresh
+  const start = (index: number | null) => {
     resetInvoice();
-    // 2. Select the Billed To recipient
-    selectBilledTo(index);
-    // 3. Set step to 2 (Billed)
-    setCurrentStep(2);
-    // 4. Navigate to create invoice page
+    // This skips step 1, which is where the number is normally generated
+    generateInvoiceNo("INV-");
+    if (index !== null) selectBilledTo(index);
     router.push("/invoice/create?step=2");
   };
 
-  if (!billedToList || billedToList.length === 0) {
-    return null;
-  }
+  const handleSelect = (index: number | null) => {
+    if (hasDraft) setPending({ index });
+    else start(index);
+  };
+
+  if (!billedToList || billedToList.length === 0) return null;
 
   return (
-    <section className="space-y-4">
-      <Card className="border-none shadow-soft bg-white backdrop-blur-sm">
-        <CardContent className="p-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-foreground/70 flex items-center gap-2">
-              <Users className="w-4 h-4" /> Tagih Siapa? 🤔
-            </h2>
-          </div>
+    <SectionCard className="space-y-3 overflow-hidden p-4">
+      <div className="space-y-0.5">
+        <h2 className="text-base font-bold text-foreground">Tagih siapa?</h2>
+        <p className="text-xs text-muted-foreground">Pilih penerima buat langsung bikin invoice baru.</p>
+      </div>
 
-          <div className="flex overflow-x-auto gap-3 pb-2 snap-x snap-mandatory scrollbar-hide">
-            {/* Create New Shortcut */}
-            <div className="snap-center shrink-0">
-              <button
-                onClick={() => {
-                  resetInvoice();
-                  setCurrentStep(2);
-                  router.push("/invoice/create?step=2");
-                }}
-                className="w-[100px] h-[100px] rounded-md border-2 border-dashed border-primary/20 bg-white/50 hover:bg-primary/5 flex flex-col items-center justify-center gap-2 transition-all active:scale-95 group"
-              >
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
-                  <Plus className="w-5 h-5 text-primary group-hover:text-white" />
-                </div>
-                <span className="text-[10px] font-bold text-primary">Baru</span>
-              </button>
-            </div>
+      <div className="-mx-4 flex gap-1 overflow-x-auto px-3 scrollbar-hide">
+        <button
+          type="button"
+          onClick={() => handleSelect(null)}
+          aria-label="Bikin invoice buat penerima baru"
+          className={ITEM_CLASS}
+        >
+          <span className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50 text-primary">
+            <Plus className="h-5 w-5" aria-hidden />
+          </span>
+          <span className={NAME_CLASS}>Baru</span>
+        </button>
 
-            {/* Saved Billed To Shortcuts */}
-            {billedToList.map((billedTo, index) => (
-              <div key={billedTo.id} className="snap-center shrink-0">
-                <Card
-                  className="w-[140px] h-[100px] border border-primary/10 shadow-sm hover:shadow-md hover:border-primary/30 transition-all cursor-pointer group active:scale-95 relative overflow-hidden bg-white"
-                  onClick={() => handleBilledToClick(index)}
-                >
-                  <CardContent className="p-3 flex flex-col justify-between h-full relative z-10">
-                    <div className="flex justify-between items-start">
-                      <div className="w-8 h-8 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold text-xs ring-2 ring-white">
-                        {billedTo.name.charAt(0).toUpperCase()}
-                      </div>
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-xs text-foreground line-clamp-1">
-                        {billedTo.name}
-                      </h4>
-                      <p className="text-[9px] text-muted-foreground line-clamp-1">
-                        {billedTo.address ||
-                          billedTo.email ||
-                          billedTo.phone ||
-                          "No details"}
-                      </p>
-                    </div>
-                  </CardContent>
-                  {/* Hover Effect Background */}
-                  <div className="absolute inset-0 bg-primary/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </Card>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </section>
+        {billedToList.map((billedTo, index) => (
+          <button
+            key={billedTo.id}
+            type="button"
+            onClick={() => handleSelect(index)}
+            aria-label={`Bikin invoice buat ${billedTo.name}`}
+            className={ITEM_CLASS}
+          >
+            <img
+              src={billedTo.avatar || generateAvatarUrl(billedTo.name)}
+              alt=""
+              className="h-12 w-12 rounded-full border border-slate-200/80 bg-slate-50 object-cover"
+            />
+            <span className={NAME_CLASS}>{billedTo.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <ConfirmationModal
+        isOpen={pending !== null}
+        onClose={() => setPending(null)}
+        onConfirm={() => {
+          if (pending) start(pending.index);
+        }}
+        title="Ganti invoice yang belum selesai?"
+        description="Item yang udah kamu isi di invoice itu bakal hilang."
+        confirmText="Ya, ganti"
+        tone="danger"
+      />
+    </SectionCard>
   );
 };

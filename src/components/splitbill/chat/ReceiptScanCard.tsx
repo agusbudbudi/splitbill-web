@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { scanReceipt, type ReceiptScanResult, type ReceiptItem } from "@/lib/AIService";
 import { formatToIDR } from "@/lib/utils";
+import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -354,7 +355,7 @@ export function ReceiptScanCard({
             >
               {isScanning ? (
                 <>
-                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <Spinner />
                   Scanning...
                 </>
               ) : (

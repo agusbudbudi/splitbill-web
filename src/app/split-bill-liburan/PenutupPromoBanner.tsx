@@ -6,7 +6,7 @@ import { trackLiburanLP } from "@/lib/gtag";
 export function PenutupPromoBanner() {
   return (
     <PromoBanner
-      href="/split-later"
+      href="/member/split-later"
       image="/img/promoBanner-split-later-new.jpg"
       imageAlt="Squad liburan di bandara, siap split struk yang udah dikumpulin"
       titleText="Liburan Beres."

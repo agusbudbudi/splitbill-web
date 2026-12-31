@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { PaymentStatusMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { toast } from "sonner";
+import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/utils";
 import { useCollectMoneyStore } from "@/store/useCollectMoneyStore";
 import { useWalletStore } from "@/store/useWalletStore";
@@ -29,6 +30,9 @@ export const MonitorStatusButton: React.FC<MonitorStatusButtonProps> = ({
   className,
 }) => {
   const router = useRouter();
+  // Pending until the collection page has opened
+  const [isOpening, startOpening] = useTransition();
+  const openCollection = () => startOpening(() => router.push("/collect-money?autoOpen=true"));
   const { paymentMethods: storePaymentMethods } = useWalletStore();
 
   const handleClick = () => {
@@ -41,7 +45,7 @@ export const MonitorStatusButton: React.FC<MonitorStatusButtonProps> = ({
       const existingCollection = collections.find((c) => c.sourceId === billId);
       if (existingCollection) {
         useCollectMoneyStore.getState().setActiveCollection(existingCollection.id);
-        router.push("/collect-money?autoOpen=true");
+        openCollection();
         toast.success("Membuka status bayar");
         return;
       }
@@ -68,7 +72,7 @@ export const MonitorStatusButton: React.FC<MonitorStatusButtonProps> = ({
       .getState()
       .createCollection(activityName || "Split Bill", payers, finalPaymentMethodIds, billId);
 
-    router.push("/collect-money?autoOpen=true");
+    openCollection();
     toast.success("Pantauan status bayar dibuat");
   };
 
@@ -78,7 +82,7 @@ export const MonitorStatusButton: React.FC<MonitorStatusButtonProps> = ({
     <button
       type="button"
       onClick={handleClick}
-      disabled={disabled}
+      disabled={disabled || isOpening}
       className={cn(
         "flex w-full items-center gap-3 p-4 text-left transition-colors hover:bg-slate-50 active:bg-slate-100 cursor-pointer",
         disabled && "opacity-50 pointer-events-none",
@@ -92,7 +96,11 @@ export const MonitorStatusButton: React.FC<MonitorStatusButtonProps> = ({
           Tandai siapa aja yang udah transfer
         </span>
       </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+      {isOpening ? (
+        <Spinner className="h-5 w-5 text-muted-foreground" />
+      ) : (
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+      )}
     </button>
   );
 };

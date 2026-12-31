@@ -1,201 +1,232 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
-import { verifyEmail, resendVerification } from "@/lib/api/auth";
-import { getErrorMessage } from "@/lib/auth/utils";
-import { CheckCircle2, XCircle, Loader2, Mail } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { AuthNotice } from "@/components/auth/AuthNotice";
+import {
+  EmailInvalidSpot,
+  EmailOfflineSpot,
+  EmailPendingSpot,
+  EmailVerifiedSpot,
+} from "@/components/illustrations/spot/EmailStatusSpots";
 import { Button } from "@/components/ui/Button";
+import { Field, fieldErrorProps } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { resendVerification, verifyEmail } from "@/lib/api/auth";
+import type { ApiError } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
 
-function VerifyContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const token = searchParams.get("token");
+/**
+ * "invalid": the server turned the link down, so only a new one helps.
+ * "failed": we never got an answer, so the same link may still work.
+ */
+type Status = "checking" | "verified" | "invalid" | "failed" | "resend" | "sent";
 
-  const [status, setStatus] = useState<"loading" | "success" | "error">(
-    "loading",
-  );
-  const [message, setMessage] = useState("");
-  const [showResendForm, setShowResendForm] = useState(false);
-  const [email, setEmail] = useState("");
-  const [resendStatus, setResendStatus] = useState<
-    "idle" | "loading" | "success" | "error"
-  >("idle");
-  const [resendMessage, setResendMessage] = useState("");
+const SPOT_CLASS = "h-28 w-28";
 
-  useEffect(() => {
-    if (!token) {
-      setStatus("error");
-      setMessage("Token verifikasi tidak ditemukan.");
+const CONTENT: Record<Status, { art: React.ReactNode; title: string; description: string }> = {
+  checking: {
+    art: <EmailPendingSpot className={cn(SPOT_CLASS, "animate-pulse motion-reduce:animate-none")} />,
+    title: "Memeriksa link kamu",
+    description: "Tunggu sebentar, biasanya cuma beberapa detik.",
+  },
+  verified: {
+    art: <EmailVerifiedSpot className={SPOT_CLASS} />,
+    title: "Email kamu udah terverifikasi",
+    description: "Akun kamu udah aktif. Masuk buat mulai split bill.",
+  },
+  invalid: {
+    art: <EmailInvalidSpot className={SPOT_CLASS} />,
+    title: "Link ini gak bisa dipakai",
+    description: "Mungkin udah kedaluwarsa, udah pernah dipakai, atau kepotong. Isi email kamu buat minta link baru.",
+  },
+  failed: {
+    art: <EmailOfflineSpot className={SPOT_CLASS} />,
+    title: "Gagal memeriksa link",
+    description: "Cek koneksi internet kamu, lalu coba lagi.",
+  },
+  resend: {
+    art: <EmailPendingSpot className={SPOT_CLASS} />,
+    title: "Minta link baru",
+    description: "Isi email yang kamu pakai waktu daftar.",
+  },
+  sent: {
+    art: <EmailPendingSpot className={SPOT_CLASS} />,
+    title: "Cek email kamu",
+    description: "Buka link di email dari SplitBill buat mengaktifkan akun.",
+  },
+};
+
+/** The server answered and said no, as opposed to being down or unreachable. */
+function isRejected(error: unknown) {
+  const status = (error as Partial<ApiError>)?.status;
+  return !!status && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+async function checkLink(token: string): Promise<Status> {
+  try {
+    await verifyEmail(token);
+    return "verified";
+  } catch (err) {
+    return isRejected(err) ? "invalid" : "failed";
+  }
+}
+
+function getResendError(error: unknown) {
+  if ((error as Partial<ApiError>)?.status === 429) return "Terlalu sering minta link. Tunggu beberapa menit, lalu coba lagi.";
+  if (isRejected(error)) return (error as Error).message;
+  return "Link baru gagal dikirim. Cek koneksi internet kamu, lalu coba lagi.";
+}
+
+interface ResendFormProps {
+  email: string;
+  onEmailChange: (email: string) => void;
+  onSent: () => void;
+}
+
+function ResendForm({ email, onEmailChange, onSent }: ResendFormProps) {
+  const [isSending, setIsSending] = useState(false);
+  const [fieldError, setFieldError] = useState<string>();
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSending) return;
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setFieldError("Emailnya belum lengkap. Contoh: nama@gmail.com");
+      document.getElementById("email")?.focus();
       return;
     }
 
-    const verify = async () => {
-      try {
-        const response = await verifyEmail(token);
-        setStatus("success");
-        setMessage(response.message || "Email kamu berhasil diverifikasi!");
-      } catch (error) {
-        setStatus("error");
-        setMessage(getErrorMessage(error));
-      }
-    };
-
-    verify();
-  }, [token]);
-
-  const handleResend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email) return;
-
-    setResendStatus("loading");
+    setIsSending(true);
+    setSendError(null);
     try {
-      const response = await resendVerification(email);
-      setResendStatus("success");
-      setResendMessage(response.message);
-    } catch (error) {
-      setResendStatus("error");
-      setResendMessage(getErrorMessage(error));
+      await resendVerification(email.trim());
+      onSent();
+    } catch (err) {
+      setSendError(getResendError(err));
+      setIsSending(false);
     }
   };
 
   return (
-    <Card className="border-border/50 shadow-soft w-full max-w-md">
-      <CardHeader className="text-center space-y-1 pb-2">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Verifikasi Email Kode
-        </h1>
-      </CardHeader>
-
-      <CardContent className="flex flex-col items-center justify-center p-8 space-y-6">
-        {status === "loading" && (
-          <LoadingIndicator size={48} text="Sedang memverifikasi email kamu..." />
-        )}
-
-        {status === "success" && (
-          <>
-            <CheckCircle2 className="h-16 w-16 text-green-500" />
-            <div className="space-y-2 text-center">
-              <p className="text-foreground font-medium">{message}</p>
-              <p className="text-muted-foreground text-sm">
-                Kamu sekarang bisa masuk ke akun kamu.
-              </p>
-            </div>
-            <Button className="w-full" asChild>
-              <Link href="/login">Masuk Sekarang</Link>
-            </Button>
-          </>
-        )}
-
-        {status === "error" && (
-          <>
-            <XCircle className="h-16 w-16 text-destructive" />
-            <div className="space-y-2 text-center">
-              <p className="text-foreground font-medium">{message}</p>
-              <p className="text-muted-foreground text-sm">
-                Terjadi kesalahan saat memverifikasi email. Silakan coba lagi
-                atau minta link baru.
-              </p>
-            </div>
-
-            {!showResendForm ? (
-              <div className="w-full space-y-3">
-                <Button
-                  className="w-full"
-                  onClick={() => setShowResendForm(true)}
-                >
-                  Kirim Ulang Email Verifikasi
-                </Button>
-                <Button variant="outline" className="w-full" asChild>
-                  <Link href="/login">Kembali ke Login</Link>
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={handleResend} className="w-full space-y-4">
-                {resendStatus === "success" ? (
-                  <div className="bg-green-500/10 text-green-600 p-4 rounded-sm text-sm border border-green-500/20 flex items-start gap-3">
-                    <Mail className="h-5 w-5 shrink-0 mt-0.5" />
-                    <p>{resendMessage}</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium px-1">
-                        Masukkan Email Anda
-                      </label>
-                      <Input
-                        type="email"
-                        placeholder="nama@email.com"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                        disabled={resendStatus === "loading"}
-                      />
-                    </div>
-                    {resendStatus === "error" && (
-                      <p className="text-destructive text-sm px-1">
-                        {resendMessage}
-                      </p>
-                    )}
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={resendStatus === "loading"}
-                    >
-                      {resendStatus === "loading" ? (
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      ) : null}
-                      Kirim Link Baru
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="w-full"
-                      onClick={() => setShowResendForm(false)}
-                      disabled={resendStatus === "loading"}
-                    >
-                      Batal
-                    </Button>
-                  </>
-                )}
-              </form>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      {sendError && <AuthNotice tone="error">{sendError}</AuthNotice>}
+      <Field id="email" label="Email" error={fieldError}>
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          value={email}
+          onChange={(e) => {
+            onEmailChange(e.target.value);
+            setFieldError(undefined);
+          }}
+          placeholder="Contoh: nama@gmail.com"
+          autoComplete="email"
+          enterKeyHint="send"
+          {...fieldErrorProps("email", fieldError)}
+          className={cn(fieldError && "border-destructive")}
+        />
+      </Field>
+      <Button type="submit" loading={isSending} className="h-12 w-full font-bold">
+        {isSending ? "Mengirim..." : "Kirim link baru"}
+      </Button>
+    </form>
   );
+}
+
+function VerifyContent({ token }: { token: string | null }) {
+  const [status, setStatus] = useState<Status>(token ? "checking" : "invalid");
+  const [email, setEmail] = useState("");
+  const hasStarted = useRef(false);
+
+  useEffect(() => {
+    // A link works once. Strict mode runs effects twice in development, and the
+    // second request would report a link that had just worked as invalid.
+    if (!token || hasStarted.current) return;
+    hasStarted.current = true;
+    checkLink(token).then(setStatus);
+  }, [token]);
+
+  const { art, title, description } = CONTENT[status];
+  const canSignIn = status === "invalid" || status === "resend" || status === "sent";
+
+  return (
+    <AuthLayout
+      art={art}
+      title={title}
+      description={description}
+      {...(canSignIn && { switchText: "Akun kamu udah aktif?", switchLabel: "Masuk", switchHref: "/login?method=email" })}
+    >
+      {status === "verified" && (
+        <Button asChild className="h-12 w-full font-bold">
+          <Link href="/login?method=email">Masuk ke akun</Link>
+        </Button>
+      )}
+
+      {status === "failed" && (
+        <div className="space-y-3">
+          <Button
+            type="button"
+            onClick={() => {
+              setStatus("checking");
+              if (token) checkLink(token).then(setStatus);
+            }}
+            className="h-12 w-full font-bold"
+          >
+            Coba lagi
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setStatus("resend")}
+            className="h-12 w-full border-slate-200 font-bold shadow-none"
+          >
+            Minta link baru
+          </Button>
+        </div>
+      )}
+
+      {(status === "invalid" || status === "resend") && (
+        <ResendForm email={email} onEmailChange={setEmail} onSent={() => setStatus("sent")} />
+      )}
+
+      {status === "sent" && (
+        <div className="space-y-4">
+          <AuthNotice tone="success">
+            <p className="break-words">
+              Kalau {email.trim()} terdaftar dan belum aktif, link barunya bakal masuk ke sana. Cek juga folder spam.
+            </p>
+          </AuthNotice>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setStatus("resend")}
+            className="h-12 w-full border-slate-200 font-bold shadow-none"
+          >
+            Ganti email atau kirim ulang
+          </Button>
+        </div>
+      )}
+    </AuthLayout>
+  );
+}
+
+function VerifyPageContent() {
+  const token = useSearchParams().get("token");
+  // A different link starts over
+  return <VerifyContent key={token} token={token} />;
 }
 
 export default function VerifyPage() {
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center space-y-2 mb-8">
-          <Link href="/" className="inline-block">
-            <img
-              src="/img/split-bill-logo-basic.png"
-              alt="SplitBill Logo"
-              className="h-12 w-auto mx-auto cursor-pointer"
-            />
-          </Link>
-        </div>
-
-        <Suspense
-          fallback={
-            <Card className="border-border/50 shadow-soft w-full max-w-md">
-              <CardContent className="flex flex-col items-center justify-center p-8">
-                <LoadingIndicator size={48} />
-              </CardContent>
-            </Card>
-          }
-        >
-          <VerifyContent />
-        </Suspense>
-      </div>
-    </div>
+    <Suspense
+      fallback={<AuthLayout {...CONTENT.checking}>{null}</AuthLayout>}
+    >
+      <VerifyPageContent />
+    </Suspense>
   );
 }

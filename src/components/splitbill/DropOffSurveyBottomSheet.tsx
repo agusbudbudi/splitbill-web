@@ -1,243 +1,172 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
+import { StarRating } from "@/components/review/StarRating";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import { useAuthStore } from "@/lib/stores/authStore";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { Field, fieldErrorProps } from "@/components/ui/Field";
 import { apiClient } from "@/lib/api/client";
 import { API_ENDPOINTS } from "@/lib/constants";
-import { toast } from "sonner";
-import { Star } from "lucide-react";
+import { useAuthStore } from "@/lib/stores/authStore";
 import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/utils/haptics";
 
 interface DropOffSurveyBottomSheetProps {
   isOpen: boolean;
-  onClose: () => void;
+  /** Sent or skipped: carry on going back. */
   onComplete: () => void;
   step: number;
 }
 
-export function DropOffSurveyBottomSheet({
-  isOpen,
-  onClose,
-  onComplete,
-  step,
-}: DropOffSurveyBottomSheetProps) {
-  const { user } = useAuthStore();
+const OTHER = "Lainnya";
+const DETAIL_ID = "drop-off-detail";
+
+const REASONS: Record<number, string[]> = {
+  1: ["Susah nambah atau cari teman", "Gak bisa ambil dari kontak HP", "Bingung cara nambahin nama"],
+  2: [
+    "Hasil scan AI kurang akurat",
+    "Scan AI terlalu lama",
+    "Ribet bagi item ke orangnya",
+    "Bingung cara scan atau isi manual",
+    "Susah pilih atau nambah teman",
+  ],
+  3: [
+    "Susah nambah atau pilih metode pembayaran",
+    "Metode pembayaran aku gak ada",
+    "Bingung isi nama aktivitas",
+  ],
+  4: ["Hitungannya kurang tepat atau membingungkan", "Bingung cara bagiin rinciannya", "Gak mau simpan riwayat tagihan"],
+};
+
+export function DropOffSurveyBottomSheet({ isOpen, onComplete, step }: DropOffSurveyBottomSheetProps) {
+  const user = useAuthStore((state) => state.user);
   const [rating, setRating] = useState(4);
-  const [hoverRating, setHoverRating] = useState(0);
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
-  const [otherReason, setOtherReason] = useState("");
+  const [detail, setDetail] = useState("");
+  const [detailError, setDetailError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const getReasonsByStep = (currentStep: number) => {
-    switch (currentStep) {
-      case 1:
-        return [
-          "Sulit menambah/mencari teman",
-          "Ingin menggunakan kontak HP tapi tidak bisa",
-          "Bingung cara menambahkan nama",
-          "Lainnya",
-        ];
-      case 2:
-        return [
-          "Fitur AI Scan kurang Akurat",
-          "Proses Scan AI terlalu Lama",
-          "Assign Item terlalu Ribet",
-          "Gak tahu cara input manual / Scan",
-          "Sulit Memilih / Menambah Teman Patungan",
-          "Lainnya",
-        ];
-      case 3:
-        return [
-          "Sulit menambahkan/memilih metode pembayaran",
-          "Metode pembayaran saya tidak tersedia",
-          "Bingung mengisi nama aktivitas",
-          "Lainnya",
-        ];
-      case 4:
-        return [
-          "Perhitungan split bill kurang tepat / membingungkan",
-          "Bingung cara men-share rincian tagihan",
-          "Tidak ingin menyimpan history tagihan",
-          "Lainnya",
-        ];
-      default:
-        return ["Lainnya"];
-    }
+  const reasons = [...(REASONS[step] ?? []), OTHER];
+  const hasOther = selectedReasons.includes(OTHER);
+
+  const toggleReason = (reason: string) => {
+    haptic();
+    setDetailError(undefined);
+    setSelectedReasons((prev) => (prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason]));
   };
 
-  const reasons = getReasonsByStep(step);
-
-  const handleCheckboxChange = (reason: string) => {
-    setSelectedReasons((prev) =>
-      prev.includes(reason)
-        ? prev.filter((r) => r !== reason)
-        : [...prev, reason]
-    );
+  // Not while sending: onComplete goes back a page, and must run only once
+  const handleSkip = () => {
+    if (!isSubmitting) onComplete();
   };
 
   const handleSubmit = async () => {
-    if (selectedReasons.length === 0) {
-      toast.error("Pilih setidaknya satu alasan sebelum mengirim feedback.");
+    const note = detail.trim();
+    if (hasOther && !note) {
+      haptic("error");
+      setDetailError("Tulis dulu alasannya");
+      document.getElementById(DETAIL_ID)?.focus();
       return;
     }
 
-    const hasOther = selectedReasons.includes("Lainnya");
-    if (hasOther && !otherReason.trim()) {
-      toast.error("Harap isi alasan Lainnya terlebih dahulu.");
-      return;
-    }
+    const parts = selectedReasons.filter((r) => r !== OTHER);
+    const reviewText = [
+      parts.join(", "),
+      note && `${hasOther ? OTHER : "Detail tambahan"}: ${note}`,
+    ]
+      .filter(Boolean)
+      .join(" | ");
 
     setIsSubmitting(true);
-
     try {
-      const selectedText = selectedReasons
-        .filter((r) => r !== "Lainnya")
-        .join(", ");
-
-      const parts = [];
-      if (selectedText) parts.push(selectedText);
-      if (otherReason.trim()) {
-        parts.push(
-          `${hasOther ? "Lainnya" : "Detail tambahan"}: ${otherReason.trim()}`
-        );
-      }
-
-      const reviewText = `[Drop-off Survey Step ${step}] ${parts.join(" | ")}`;
-
       await apiClient.request(API_ENDPOINTS.REVIEWS, {
         method: "POST",
         body: JSON.stringify({
           rating,
-          name: user?.name || "User Drop-off Step " + step,
-          review: reviewText,
+          name: user?.name || `User Drop-off Step ${step}`,
+          review: `[Drop-off Survey Step ${step}] ${reviewText}`,
           contactPermission: false,
         }),
       });
-
-      toast.success("Terima kasih atas feedback kamu! 🙏");
+      toast.success("Makasih, masukan kamu terkirim");
       onComplete();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Failed to submit drop-off survey:", error);
-      toast.error("Gagal mengirim feedback, silakan coba lagi.");
+      haptic("error");
+      toast.error("Masukan gagal dikirim, coba lagi");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDismiss = () => {
-    onComplete();
-  };
-
   return (
     <BottomSheet
       isOpen={isOpen}
-      onClose={handleDismiss}
-      title="Bantu kami jadi lebih baik! 🙏"
-      showBackButton={false}
-    >
-      <div className="space-y-6">
-        <div className="flex justify-center gap-2 py-1">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onMouseEnter={() => setHoverRating(star)}
-              onMouseLeave={() => setHoverRating(0)}
-              onClick={() => setRating(star)}
-              className="focus:outline-none transition-transform active:scale-95 hover:scale-110"
-            >
-              <Star
-                size={32}
-                className={cn(
-                  "transition-colors duration-200",
-                  (hoverRating || rating) >= star
-                    ? "fill-yellow-400 text-yellow-400"
-                    : "text-foreground/20",
-                )}
-              />
-            </button>
-          ))}
-        </div>
-
-        <div>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Kami perhatikan kamu kembali dari halaman pengisian. Boleh tahu alasannya agar kami bisa meningkatkan fitur ini?
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          {reasons.map((reason) => (
-            <div key={reason} className="flex items-center gap-3 px-1">
-              <div className="relative flex items-center">
-                <input
-                  type="checkbox"
-                  id={`reason-${reason}`}
-                  className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border-2 border-primary/20 bg-white transition-all checked:border-primary checked:bg-primary"
-                  checked={selectedReasons.includes(reason)}
-                  onChange={() => handleCheckboxChange(reason)}
-                />
-                <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white opacity-0 peer-checked:opacity-100">
-                  <svg
-                    className="h-3.5 w-3.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
-                </div>
-              </div>
-              <label
-                htmlFor={`reason-${reason}`}
-                className="text-sm font-semibold cursor-pointer text-foreground/80 select-none"
-              >
-                {reason}
-              </label>
-            </div>
-          ))}
-        </div>
-
-        {selectedReasons.length > 0 && (
-          <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
-            <label className="text-xs font-bold text-muted-foreground px-1">
-              {selectedReasons.includes("Lainnya")
-                ? "Tulis alasan kamu di sini:"
-                : "Ada detail tambahan? (opsional)"}
-            </label>
-            <textarea
-              className="w-full min-h-[100px] rounded-sm border border-foreground/10 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all resize-none"
-              placeholder="Masukan kamu sangat berharga..."
-              value={otherReason}
-              onChange={(e) => setOtherReason(e.target.value)}
-            />
-          </div>
-        )}
-
-        <div className="pt-2 flex gap-3">
+      onClose={handleSkip}
+      title="Ada yang bikin bingung?"
+      description="Ceritain kenapa kamu balik, biar bisa kami benerin."
+      footer={
+        <div className="grid grid-cols-2 gap-3">
           <Button
             variant="outline"
-            className="flex-1 h-12 text-sm font-bold border-primary/10 text-muted-foreground"
-            onClick={handleDismiss}
+            className="h-12 border-slate-200 font-bold shadow-none"
+            onClick={handleSkip}
             disabled={isSubmitting}
           >
             Lewati
           </Button>
           <Button
-            className="flex-1 h-12 text-sm font-bold bg-primary text-white"
+            className="h-12 font-bold"
             onClick={handleSubmit}
-            disabled={isSubmitting || selectedReasons.length === 0}
+            disabled={selectedReasons.length === 0}
             loading={isSubmitting}
           >
-            Kirim Feedback
+            {isSubmitting ? "Mengirim..." : "Kirim masukan"}
           </Button>
         </div>
+      }
+    >
+      <div className="space-y-5">
+        <fieldset>
+          <legend className="mb-2 px-1 text-sm font-bold text-foreground">
+            Alasannya apa? <span className="text-xs font-normal text-muted-foreground">(boleh lebih dari satu)</span>
+          </legend>
+          <div className="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200/80">
+            {reasons.map((reason) => (
+              <label
+                key={reason}
+                className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors hover:bg-slate-50 active:bg-slate-100"
+              >
+                <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{reason}</span>
+                <Checkbox checked={selectedReasons.includes(reason)} onChange={() => toggleReason(reason)} />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <Field id={DETAIL_ID} label="Ceritain lebih detail" optional={!hasOther} error={detailError}>
+          <textarea
+            id={DETAIL_ID}
+            value={detail}
+            onChange={(e) => {
+              setDetail(e.target.value);
+              setDetailError(undefined);
+            }}
+            placeholder="Contoh: Tombol tambah temannya gak ketemu"
+            {...fieldErrorProps(DETAIL_ID, detailError)}
+            className={cn(
+              "block min-h-20 w-full resize-none rounded-sm border border-primary/10 bg-white px-4 py-3 text-base font-medium transition-all placeholder:text-muted-foreground/60 focus-visible:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/10 sm:text-sm",
+              detailError && "border-destructive",
+            )}
+          />
+        </Field>
+
+        <fieldset className="flex flex-col items-center text-center">
+          <legend className="mx-auto mb-1 text-sm font-bold text-foreground">Sejauh ini, SplitBill gimana?</legend>
+          <StarRating name="drop-off-rating" value={rating} onChange={setRating} />
+        </fieldset>
       </div>
     </BottomSheet>
   );

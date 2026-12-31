@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Image from "next/image";
-import { Gift, ChevronRight, Sparkles } from "lucide-react";
-import Link from "next/link";
+import { GiftMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { SectionNavRow } from "@/components/ui/SectionNavRow";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useWalletStore } from "@/store/useWalletStore";
 import { trackGeneral } from "@/lib/gtag";
@@ -33,39 +32,12 @@ export const ReviewRewardBanner = () => {
   if (!shouldShow) return null;
 
   return (
-    <div className="animate-in fade-in slide-in-from-top-4 duration-700 relative mb-4">
-      <Link
-        href="/review"
-        onClick={() => trackGeneral.reviewBannerClick()}
-        className="block group relative overflow-hidden bg-white border border-slate-100 rounded-md p-3 hover:shadow-sm hover:border-slate-200 transition-all duration-300 cursor-pointer"
-      >
-        <div className="relative z-10 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 flex-1">
-            <div className="w-9 h-9 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-500 overflow-hidden">
-              <Image
-                src="/img/icon-rewards.png"
-                alt="Bonus Scan Struk AI — Reward untuk review dan feedback pengguna"
-                width={72}
-                height={72}
-                className="w-full h-full object-contain"
-                unoptimized
-              />
-            </div>
-
-            <div className="flex-1 space-y-0.5">
-              <h3 className="text-xs font-bold text-slate-800 tracking-tight flex items-center gap-1.5">
-                Hadiah buat kamu 🎁
-              </h3>
-              <p className="text-[10px] text-slate-500 font-medium leading-tight">
-                Kasih review singkat & claim hadiahnya. Cuma 10 detik gais!
-              </p>
-            </div>
-          </div>
-
-          <div className="text-slate-400 group-hover:translate-x-1 transition-transform">
-            <ChevronRight className="w-4 h-4" strokeWidth={2.5} />
-          </div>
-        </div>
-      </Link>
-    </div>);
+    <SectionNavRow
+      href="/review"
+      onClick={() => trackGeneral.reviewBannerClick()}
+      icon={<GiftMiniIcon className="h-9 w-9" hue="amber" />}
+      title="Hadiah buat kamu"
+      description="Kasih ulasan singkat, lalu klaim hadiahnya. Cuma 10 detik."
+    />
+  );
 };

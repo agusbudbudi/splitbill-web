@@ -7,6 +7,7 @@ import type {
   PaymentMethod,
 } from "@/lib/types/invoice";
 import {
+  INVOICE_NO_SUFFIX_LENGTH,
   generateInvoiceNumber,
   calculateDiscount,
   numberToWords,
@@ -52,6 +53,9 @@ interface InvoiceState {
   // Invoice number generation
   generateInvoiceNo: (prefix: string) => void;
 
+  // Bring the date and number of a draft nobody worked on up to today
+  refreshEmptyDraft: () => void;
+
   // Finalize and save
   finalizeInvoice: () => Invoice;
   saveToHistory: (invoice: Invoice) => void;
@@ -63,10 +67,13 @@ interface InvoiceState {
   togglePaymentMethod: (method: PaymentMethod) => void;
 }
 
-const initialInvoiceState: Partial<Invoice> = {
+/** YYYY-MM-DD where the user is; toISOString() would give yesterday before 7 in the morning. */
+const getToday = () => new Date().toLocaleDateString("en-CA");
+
+const createEmptyInvoice = (): Partial<Invoice> => ({
   invoiceNo: "",
-  invoiceDate: new Date().toISOString().split("T")[0],
-  dueDate: new Date().toISOString().split("T")[0],
+  invoiceDate: getToday(),
+  dueDate: getToday(),
   logo: undefined,
   billedBy: null,
   billedTo: null,
@@ -81,12 +88,12 @@ const initialInvoiceState: Partial<Invoice> = {
   tnc: "",
   footer: "",
   status: "draft",
-};
+});
 
 export const useInvoiceStore = create<InvoiceState>()(
   persist(
     (set, get) => ({
-      currentInvoice: { ...initialInvoiceState },
+      currentInvoice: createEmptyInvoice(),
       currentStep: 1,
       billedByList: [],
       billedToList: [],
@@ -299,6 +306,16 @@ export const useInvoiceStore = create<InvoiceState>()(
         get().updateInvoice({ invoiceNo });
       },
 
+      refreshEmptyDraft: () => {
+        const { invoiceNo = "", dueDate, items } = get().currentInvoice;
+        const today = getToday();
+        const isStale = !items?.length && (!dueDate || dueDate < today);
+
+        if (isStale) get().updateInvoice({ invoiceDate: today, dueDate: today });
+        if (!invoiceNo) get().generateInvoiceNo("INV-");
+        else if (isStale) get().generateInvoiceNo(invoiceNo.slice(0, -INVOICE_NO_SUFFIX_LENGTH));
+      },
+
       // Finalize and save
       finalizeInvoice: () => {
         const { currentInvoice } = get();
@@ -313,12 +330,7 @@ export const useInvoiceStore = create<InvoiceState>()(
         get().saveToHistory(finalizedInvoice);
 
         // Generate new invoice number with same prefix
-        let prefix = "INV-";
-        const currentInvoiceNo = currentInvoice.invoiceNo;
-        if (currentInvoiceNo && currentInvoiceNo.length > 11) {
-          // Format is PREFIX + DDMMYYYY + XXX (11 chars suffix)
-          prefix = currentInvoiceNo.slice(0, currentInvoiceNo.length - 11);
-        }
+        const prefix = currentInvoice.invoiceNo?.slice(0, -INVOICE_NO_SUFFIX_LENGTH) ?? "INV-";
 
         const newInvoiceNo = generateInvoiceNumber(prefix);
 
@@ -326,7 +338,7 @@ export const useInvoiceStore = create<InvoiceState>()(
         // This allows creating the next invoice with same entities immediately
         set({
           currentInvoice: {
-            ...initialInvoiceState,
+            ...createEmptyInvoice(),
             invoiceNo: newInvoiceNo,
             logo: currentInvoice.logo,
             billedBy: currentInvoice.billedBy,
@@ -344,7 +356,8 @@ export const useInvoiceStore = create<InvoiceState>()(
       saveToHistory: (invoice: Invoice) => {
         set((state) => {
           const existingIndex = state.invoiceHistory.findIndex(
-            (inv) => inv.invoiceNo === invoice.invoiceNo,
+            // By id: numbers are partly random, and two that collide are still two invoices
+            (inv) => inv.id === invoice.id,
           );
 
           let newHistory;
@@ -364,7 +377,7 @@ export const useInvoiceStore = create<InvoiceState>()(
       // Reset
       resetInvoice: () => {
         set({
-          currentInvoice: { ...initialInvoiceState },
+          currentInvoice: createEmptyInvoice(),
           currentStep: 1,
           selectedBilledByIndex: null,
           selectedBilledToIndex: null,

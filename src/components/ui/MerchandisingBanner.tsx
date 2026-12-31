@@ -42,18 +42,26 @@ export const MerchandisingBanner = ({
   if (!mounted || !isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[9999] p-6 animate-in fade-in duration-300">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={altText}
+      className="fixed inset-0 bg-black/70 flex items-center justify-center z-[9999] p-6"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
+    >
       <div
         className={cn(
-          "relative max-w-[400px] w-full animate-in zoom-in-95 duration-300",
+          "relative max-w-[400px] w-full",
           className,
         )}
       >
         {/* Floating Close Button */}
         <button
           onClick={handleClose}
-          className="absolute -top-3 -right-3 w-10 h-10 bg-white text-foreground rounded-full flex items-center justify-center shadow-xl hover:bg-slate-50 transition-all active:scale-95 z-50 cursor-pointer border border-primary/10"
-          aria-label="Close banner"
+          className="absolute -top-3 -right-3 w-10 h-10 bg-white text-foreground rounded-full flex items-center justify-center hover:bg-slate-50 transition-all active:scale-95 z-50 cursor-pointer after:absolute after:-inset-1 after:content-['']"
+          aria-label="Tutup"
         >
           <X className="w-5 h-5" />
         </button>
@@ -65,7 +73,7 @@ export const MerchandisingBanner = ({
             alt={altText}
             width={400}
             height={400}
-            className="w-full h-auto object-contain drop-shadow-2xl"
+            className="w-full h-auto object-contain"
             priority
             sizes="(max-width: 400px) 100vw, 400px"
           />

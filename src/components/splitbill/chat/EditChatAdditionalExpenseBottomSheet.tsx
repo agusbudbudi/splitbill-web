@@ -345,11 +345,10 @@ export const EditChatAdditionalExpenseBottomSheet = ({
         isOpen={isConfirmOpen}
         onClose={() => setIsConfirmOpen(false)}
         onConfirm={confirmDelete}
-        title="Hapus Biaya Tambahan?"
-        description="Biaya tambahan ini akan dihapus permanen. Kamu yakin?"
-        icon={Trash2}
-        confirmText="Ya, Hapus"
-        confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
+        title="Hapus biaya tambahan ini?"
+        description="Biayanya bakal hilang dari chat ini."
+        confirmText="Ya, hapus"
+        tone="danger"
       />
     </>
   );

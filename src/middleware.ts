@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { getSafeRedirect } from "@/lib/auth/redirect";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/tokens";
 
 // Routes that require an active session. NOTE: /split-bill is intentionally
@@ -20,7 +21,7 @@ const publicRoutesUnderProtectedPrefix = [
   // protected.
   "/history/split-bill",
   // "Cara pakai" tutorial/SEO page — Server Component, no ProtectedRoute,
-  // has JSON-LD for search engines. /split-later itself stays protected.
+  // has JSON-LD for search engines. The other /split-later pages (new, quick) stay protected.
   "/split-later/cara-pakai",
 ];
 const isPublicRouteUnderProtectedPrefix = (pathname: string) =>
@@ -98,10 +99,7 @@ export async function middleware(request: NextRequest) {
 
   const isAuthRoute = authRoutes.some((route) => pathname === route);
   if (isAuthRoute && session === "valid") {
-    const redirectParam = request.nextUrl.searchParams.get("redirect");
-    const isSafeRedirect =
-      !!redirectParam && redirectParam.startsWith("/") && !redirectParam.startsWith("//");
-    const target = isSafeRedirect ? redirectParam : "/";
+    const target = getSafeRedirect(request.nextUrl.searchParams.get("redirect")) ?? "/";
     return NextResponse.redirect(new URL(target, request.url));
   }
 

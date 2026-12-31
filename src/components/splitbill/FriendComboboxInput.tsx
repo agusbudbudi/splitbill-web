@@ -179,14 +179,14 @@ export const FriendComboboxInput = ({
       )}
 
       {helperText && (
-        <p className="text-[11px] text-muted-foreground/70 px-1 pt-1.5">{helperText}</p>
+        <p className="text-[11px] text-muted-foreground px-1 pt-1.5">{helperText}</p>
       )}
 
       {isOpen && dropdownRect && matches.length > 0 && createPortal(
         <div
           onMouseDown={(e) => e.preventDefault()}
           style={{ top: dropdownRect.top, left: dropdownRect.left, width: dropdownRect.width }}
-          className="fixed z-[60] bg-white border border-primary/10 rounded-sm shadow-lg overflow-hidden max-h-[200px] overflow-y-auto"
+          className="fixed z-[110] bg-white border border-primary/10 rounded-sm shadow-lg overflow-hidden max-h-[200px] overflow-y-auto"
         >
           {matches.map((f, i) => (
             <button

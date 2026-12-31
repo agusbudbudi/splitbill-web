@@ -100,7 +100,7 @@ export const EditExpenseBottomSheet = ({
           type="button"
           onClick={handleDelete}
           aria-label="Hapus item"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
         >
           <Trash2 className="h-5 w-5" />
         </button>
@@ -204,10 +204,9 @@ export const EditExpenseBottomSheet = ({
       onClose={() => setIsConfirmOpen(false)}
       onConfirm={confirmDelete}
       title="Hapus item ini?"
-      description="Item ini akan dihapus dari split bill. Gak bisa dibatalkan."
-      icon={Trash2}
-      confirmText="Ya, Hapus"
-      confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
+      description="Itemnya bakal hilang dari split bill ini."
+      confirmText="Ya, hapus"
+      tone="danger"
     />
     </>
   );

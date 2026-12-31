@@ -1,270 +1,207 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Zap, Check, X } from "lucide-react";
+import { Check, X } from "lucide-react";
+import { OrderMiniIcon, VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
 import { ActiveSubscriptionCard } from "@/components/subscription/ActiveSubscriptionCard";
+import { Button } from "@/components/ui/Button";
+import { PanelBackButton } from "@/components/ui/PanelBackButton";
+import { FLAT_GAP, FlatSectionsProvider, MEMBER_PANEL_BLEED, SectionCard } from "@/components/ui/SectionCard";
+import { SectionNavRow } from "@/components/ui/SectionNavRow";
 import { getCurrentUser, type User } from "@/lib/api/auth";
 import { getAccessToken } from "@/lib/auth/tokens";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { VipMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { cn, formatDate } from "@/lib/utils";
+
+const PULSE = "animate-pulse rounded-full bg-slate-200/80 motion-reduce:animate-none";
+
+const FEATURES: { label: string; free: string | boolean; vip: string | boolean }[] = [
+  { label: "Scan struk AI", free: "5x", vip: "Tanpa batas" },
+  { label: "Riwayat transaksi", free: "7 hari", vip: "Selamanya" },
+  { label: "Tanpa iklan", free: false, vip: true },
+  { label: "Support prioritas", free: false, vip: true },
+  { label: "Badge VIP", free: false, vip: true },
+];
+
+const FeatureValue = ({ value }: { value: string | boolean }) => {
+  if (typeof value === "string") return value;
+  const Icon = value ? Check : X;
+  return (
+    <>
+      <Icon
+        className={cn("mx-auto h-4 w-4", value ? "text-emerald-600" : "text-slate-400")}
+        strokeWidth={3}
+        aria-hidden
+      />
+      <span className="sr-only">{value ? "Ya" : "Tidak"}</span>
+    </>
+  );
+};
+
+/** What free and VIP each include; the VIP column is tinted and outlined. */
+const FeatureComparison = () => (
+  <SectionCard className="space-y-3 p-4">
+    <h2 id="vip-comparison-title" className="text-base font-bold text-foreground">
+      Bedanya gratis dan VIP
+    </h2>
+    <table aria-labelledby="vip-comparison-title" className="w-full table-fixed border-separate border-spacing-0 text-sm">
+      <thead>
+        <tr className="text-xs">
+          <th scope="col" className="w-[42%] py-2 text-left font-medium text-muted-foreground">
+            Fitur
+          </th>
+          <th scope="col" className="py-2 text-center font-medium text-muted-foreground">
+            Gratis
+          </th>
+          <th scope="col" className="w-[34%] rounded-t-sm border border-b-0 border-primary bg-primary/5 py-2 text-center font-bold text-primary">
+            VIP
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {FEATURES.map(({ label, free, vip }, i) => (
+          <tr key={label} className="*:border-t *:border-slate-100 *:py-3">
+            <th scope="row" className="pr-2 text-left font-medium text-foreground">
+              {label}
+            </th>
+            <td className="px-1 text-center text-muted-foreground">
+              <FeatureValue value={free} />
+            </td>
+            <td
+              className={cn(
+                // The divider is drawn inside the cell: as a border it would cut into the outline
+                "relative border-x border-t-0! border-x-primary! bg-primary/5 px-1 text-center font-semibold text-foreground before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-slate-100 before:content-['']",
+                i === FEATURES.length - 1 && "rounded-b-sm border-b border-b-primary!",
+              )}
+            >
+              <FeatureValue value={vip} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </SectionCard>
+);
+
+/** Invites to buy a package: never had one, or the last one ran out. */
+const UpgradeCard = ({ user }: { user: User }) => {
+  const isExpired = user.subscriptionStatus === "expired";
+
+  return (
+    <SectionCard className="space-y-4 p-4">
+      <div className="flex items-center gap-3">
+        <VipMiniIcon className="h-12 w-12 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-lg font-bold text-foreground">{isExpired ? "Masa VIP berakhir" : "Upgrade ke VIP"}</h1>
+          <p className="text-xs text-muted-foreground">
+            {!isExpired
+              ? "Scan struk tanpa batas, tanpa iklan"
+              : user.subscriptionExpiry
+                ? `Paket kamu habis ${formatDate(user.subscriptionExpiry)}`
+                : "Perpanjang biar scan AI tetap jalan"}
+          </p>
+        </div>
+      </div>
+      <Button asChild className="h-12 w-full font-bold">
+        <Link href="/subscription">{isExpired ? "Perpanjang VIP" : "Lihat paket VIP"}</Link>
+      </Button>
+    </SectionCard>
+  );
+};
+
+const MembershipSkeleton = () => (
+  <div className={cn("space-y-4", FLAT_GAP)} aria-busy="true" aria-label="Memuat status VIP">
+    <SectionCard className="space-y-4 p-4">
+      <div className="flex items-center gap-3">
+        <div className={cn("h-12 w-12 shrink-0", PULSE)} />
+        <div className="flex-1 space-y-2">
+          <div className={cn("h-4 w-36", PULSE)} />
+          <div className={cn("h-3 w-48 max-w-full", PULSE)} />
+        </div>
+      </div>
+      <div className={cn(PULSE, "h-12 w-full rounded-sm")} />
+    </SectionCard>
+    <SectionCard className="space-y-3 p-4">
+      <div className={cn("h-4 w-44", PULSE)} />
+      {FEATURES.map(({ label }) => (
+        <div key={label} className="flex items-center justify-between py-2">
+          <div className={cn("h-3 w-28", PULSE)} />
+          <div className={cn("h-3 w-10", PULSE)} />
+          <div className={cn("h-3 w-16", PULSE)} />
+        </div>
+      ))}
+    </SectionCard>
+  </div>
+);
 
 export function MembershipPanel() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const renderCell = (val: string, colorClass?: string) => {
-    if (val === "Yes") {
-      return <Check className="w-5 h-5 text-emerald-500 stroke-[3]" />;
-    }
-    if (val === "No") {
-      return <X className="w-5 h-5 text-rose-500 stroke-[3]" />;
-    }
-    return <span className={colorClass}>{val}</span>;
-  };
+  const [hasError, setHasError] = useState(false);
+  /** Bumped by "Coba lagi" to load again. */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const fetchData = async () => {
-      const token = getAccessToken();
-      if (!token) {
-        router.push("/login?redirect=/member/membership");
-        return;
-      }
+    if (!getAccessToken()) {
+      router.push("/login?redirect=/member/membership");
+      return;
+    }
 
-      setIsLoading(true);
-      try {
-        const userData = await getCurrentUser();
-        setUser(userData);
-      } catch (err) {
-        console.error("Failed to fetch user:", err);
-      } finally {
-        setIsLoading(false);
-      }
+    let ignore = false;
+    getCurrentUser()
+      .then((data) => {
+        if (!ignore) setUser(data);
+      })
+      .catch((err) => {
+        console.error("Failed to load membership:", err);
+        if (!ignore) setHasError(true);
+      });
+    return () => {
+      ignore = true;
     };
+  }, [router, attempt]);
 
-    fetchData();
-  }, [router]);
+  const retry = () => {
+    setHasError(false);
+    setAttempt((n) => n + 1);
+  };
 
-  if (isLoading) {
+  const renderContent = () => {
+    if (hasError) {
+      return (
+        <SectionCard className="flex flex-col items-center px-6 py-10 text-center">
+          <BillNotFoundSpot className="h-28 w-28" />
+          <h1 className="mt-2 text-lg font-bold text-foreground">Gagal memuat status VIP</h1>
+          <p className="mt-1 max-w-[300px] text-sm text-muted-foreground">Cek koneksi internet kamu, lalu coba lagi.</p>
+          <Button onClick={retry} className="mt-5 h-12 w-full max-w-[300px] font-bold">
+            Coba lagi
+          </Button>
+        </SectionCard>
+      );
+    }
+
+    if (!user) return <MembershipSkeleton />;
+
     return (
-      <div className="w-full max-w-[600px] mx-auto">
-        <div className="rounded-md border border-border/50 bg-white p-6 animate-pulse">
-          <div className="flex flex-col items-center space-y-6">
-            {/* VIP Icon */}
-            <div className="w-20 h-20 rounded-full bg-muted" />
-
-            {/* Text */}
-            <div className="space-y-3 w-full flex flex-col items-center">
-              <div className="h-8 w-48 bg-muted rounded-md" />
-              <div className="h-3 w-64 bg-muted rounded-md" />
-              <div className="h-3 w-56 bg-muted rounded-md" />
-            </div>
-
-            {/* Table */}
-            <div className="w-full h-[260px] bg-muted rounded-md" />
-
-            {/* Button */}
-            <div className="w-full h-14 bg-muted rounded-md" />
-          </div>
-        </div>
-
-        {/* Secondary Card */}
-        <div className="rounded-md border border-border/50 bg-white p-5 animate-pulse mt-4">
-          <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-md bg-muted shrink-0" />
-            <div className="space-y-2 flex-1 pt-1">
-              <div className="h-4 w-48 bg-muted rounded-md" />
-              <div className="h-3 w-full bg-muted rounded-md" />
-              <div className="h-3 w-3/4 bg-muted rounded-md" />
-            </div>
-          </div>
-        </div>
+      <div className={cn("space-y-4", FLAT_GAP)}>
+        {user.subscriptionStatus === "active" ? <ActiveSubscriptionCard user={user} /> : <UpgradeCard user={user} />}
+        <FeatureComparison />
+        <SectionNavRow
+          href="/member/orders"
+          icon={<OrderMiniIcon className="h-7 w-7 shrink-0" />}
+          title="Pesanan saya"
+          description="Cek status dan riwayat pembayaran"
+        />
       </div>
     );
-  }
-
-  const isSubscribed = user?.subscriptionStatus === "active";
+  };
 
   return (
-    <div className="w-full max-w-[600px] mx-auto">
-      {isSubscribed && user ? (
-        <div className="space-y-4">
-          <ActiveSubscriptionCard user={user} />
-
-          <div className="space-y-4">
-            <div className="space-y-1 px-1">
-              <h2 className="text-sm font-bold text-foreground uppercase">
-                Fitur VIP Kamu
-              </h2>
-              <p className="text-[12px] text-muted-foreground leading-relaxed">
-                Kamu memiliki akses penuh ke seluruh fitur unggulan SplitBill untuk pengalaman tanpa batas.
-              </p>
-            </div>
-
-            <div className="border border-primary rounded-md bg-white overflow-hidden shadow-sm">
-              <div className="grid grid-cols-[1.2fr_1fr_1fr] gap-0 bg-primary/5 border-b border-primary">
-                <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-muted-foreground border-r border-primary/20">
-                  Fitur
-                </span>
-                <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-muted-foreground border-r border-primary/20">
-                  Gratis
-                </span>
-                <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-primary flex items-center justify-center gap-1">
-                  <VipMiniIcon className="w-5 h-5" />
-                  VIP
-                </span>
-              </div>
-
-              <div className="divide-y divide-primary/20">
-                {[
-                  { label: "Scan Struk AI", free: "5x", premium: "Unlimited" },
-                  { label: "History Transaksi", free: "7 Hari", premium: "Selamanya" },
-                  { label: "Tanpa Iklan", free: "No", premium: "Yes" },
-                  { label: "Support Prioritas", free: "No", premium: "Yes" },
-                  { label: "Badge VIP", free: "No", premium: "Yes" },
-                ].map((row, i) => (
-                  <div key={i} className="grid grid-cols-[1.2fr_1fr_1fr] gap-0 items-center">
-                    <span className="p-3.5 text-[13px] font-bold text-foreground/80 border-r border-primary/20 h-full flex items-center justify-center text-center">
-                      {row.label}
-                    </span>
-                    <span className="p-3.5 text-center text-[12px] font-black text-muted-foreground italic border-r border-primary/20 h-full flex items-center justify-center">
-                      {renderCell(row.free, "text-muted-foreground italic")}
-                    </span>
-                    <span className="p-3.5 text-center text-[13px] font-black text-primary h-full flex items-center justify-center bg-primary/5 font-black">
-                      {renderCell(row.premium, "text-primary font-black")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <Button
-            variant="default"
-            className="w-full h-14 rounded-md shadow-lg shadow-primary/25 transition-all group"
-            onClick={() => router.push("/subscription")}
-          >
-            <div className="flex items-center justify-center gap-2 text-white">
-              <span className="text-sm font-black">Perpanjang Langgananmu</span>
-            </div>
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* Promo Card - Bright & Vibrant */}
-          <div className="relative overflow-hidden rounded-lg p-4 sm:p-6">
-            <div className="relative z-10 flex flex-col items-center text-center space-y-6">
-              <VipMiniIcon className="w-20 h-20 mb-3" title="VIP" />
-
-              <div className="space-y-2">
-                <h1 className="text-3xl font-black tracking-tight leading-tight text-foreground">
-                  Upgrade ke <span className="bg-gradient-to-r from-primary to-[#7c3aed] bg-clip-text text-transparent inline-block font-black">VIP</span>
-                </h1>
-                <p className="text-sm text-muted-foreground font-medium max-w-[280px]">
-                  Nikmati fitur eksklusif dan kemudahan tanpa batas dalam
-                  mengelola tagihanmu.
-                </p>
-              </div>
-
-              {/* Bordered Comparison Table - Larger Text & Primary Borders */}
-              <div className="w-full pt-4 mb-2">
-                <div className="border border-primary rounded-md bg-white overflow-hidden">
-                  <div className="grid grid-cols-[1.2fr_1fr_1fr] gap-0 bg-primary/5 border-b border-primary">
-                    <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-muted-foreground border-r border-primary/20">
-                      Fitur
-                    </span>
-                    <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-muted-foreground border-r border-primary/20">
-                      Gratis
-                    </span>
-                    <span className="p-3.5 text-center text-[11px] font-black uppercase tracking-widest text-primary flex items-center justify-center gap-1">
-                      <VipMiniIcon className="w-3.5 h-3.5" />
-                      VIP
-                    </span>
-                  </div>
-
-                  <div className="divide-y divide-primary/20">
-                    {[
-                      {
-                        label: "Scan Struk AI",
-                        free: "5x",
-                        premium: "Unlimited",
-                      },
-                      {
-                        label: "History Transaksi",
-                        free: "7 Hari",
-                        premium: "Selamanya",
-                      },
-                      {
-                        label: "Tanpa Iklan",
-                        free: "No",
-                        premium: "Yes",
-                      },
-                      {
-                        label: "Support Prioritas",
-                        free: "No",
-                        premium: "Yes",
-                      },
-                      {
-                        label: "Badge VIP",
-                        free: "No",
-                        premium: "Yes",
-                      },
-                    ].map((row, i) => (
-                      <div
-                        key={i}
-                        className="grid grid-cols-[1.2fr_1fr_1fr] gap-0 items-center"
-                      >
-                        <span className="p-3.5 text-[13px] font-bold text-foreground/80 border-r border-primary/20 h-full flex items-center justify-center text-center">
-                          {row.label}
-                        </span>
-                        <span className="p-3.5 text-center text-[12px] font-black text-muted-foreground italic border-r border-primary/20 h-full flex items-center justify-center">
-                          {renderCell(row.free, "text-muted-foreground italic")}
-                        </span>
-                        <span className="p-3.5 text-center text-[13px] font-black text-primary h-full flex items-center justify-center bg-primary/5">
-                          {renderCell(row.premium, "text-primary")}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <Button
-                className="w-full h-14 rounded-md bg-primary text-white hover:bg-primary/90 text-base font-black transition-all active:scale-[0.98] mt-4"
-                onClick={() => router.push("/subscription")}
-              >
-                Lihat Paket Langganan
-              </Button>
-            </div>
-          </div>
-
-          {/* Secondary Info */}
-          <Card className="p-5 border-none shadow-soft bg-white/50 backdrop-blur-sm">
-            <div className="flex items-top gap-4">
-              <div className="w-12 h-12 rounded-md bg-amber-100 flex items-center justify-center text-amber-600 shrink-0">
-                <Zap className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-foreground">
-                  Sudah Pernah Berlangganan?
-                </h3>
-                <p className="text-[12px] text-muted-foreground leading-relaxed">
-                  Cek riwayat pesananmu untuk melihat status pembayaran
-                  sebelumnya.
-                </p>
-                <button
-                  onClick={() => router.push("/member/orders")}
-                  className="text-[12px] font-black text-primary mt-1 hover:underline cursor-pointer"
-                >
-                  Riwayat Pesanan
-                </button>
-              </div>
-            </div>
-          </Card>
-        </div>
-      )}
+    <div className={cn("space-y-3", MEMBER_PANEL_BLEED)}>
+      <PanelBackButton fallbackHref="/member/profile" />
+      <FlatSectionsProvider>{renderContent()}</FlatSectionsProvider>
     </div>
   );
 }

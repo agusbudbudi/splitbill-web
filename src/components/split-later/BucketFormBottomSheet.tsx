@@ -1,225 +1,129 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Card, CardContent } from "@/components/ui/Card";
-import { useSplitLaterStore, BucketType } from "@/store/useSplitLaterStore";
-import { useFriendStore } from "@/lib/stores/friendStore";
-import { Save, Briefcase, PenLine, Users } from "lucide-react";
-import { cn } from "@/lib/utils";
+import React, { useState } from "react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { SavedBestiesSelection } from "@/components/splitbill/SavedBestiesSelection";
-import { StepperV2 } from "@/components/splitbill/StepperV2";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider, SectionCard } from "@/components/ui/SectionCard";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ParticipantsFormCard } from "@/components/splitbill/ParticipantsFormCard";
+import { SavedBestiesSelection } from "@/components/splitbill/SavedBestiesSelection";
+import { useFriendStore } from "@/lib/stores/friendStore";
+import { cn } from "@/lib/utils";
+import { BucketEmojiPicker } from "./BucketEmojiPicker";
+import { BUCKET_TYPE_OPTIONS, MIN_PEOPLE } from "./bucketOptions";
+import { useSplitLaterStore, type BucketType, type SplitLaterBucket } from "@/store/useSplitLaterStore";
 
-const BUCKET_TYPE_OPTIONS: {
-  value: BucketType;
-  label: string;
-  emoji: string;
-}[] = [
-    { value: "trip", label: "Liburan / Traveling", emoji: "✈️" },
-    { value: "hangout", label: "Makan / Nongkrong", emoji: "🍜" },
-    { value: "event", label: "Pesta / Konser / Event", emoji: "🎉" },
-    { value: "office", label: "Kantor / Work Trip", emoji: "💼" },
-    { value: "household", label: "Belanja / Sembako", emoji: "🏠" },
-    { value: "event", label: "Arisan / Gathering", emoji: "🎈" },
-    { value: "other", label: "Olahraga / Workout", emoji: "⚽" },
-    { value: "other", label: "Kado / Ulang Tahun", emoji: "🎁" },
-    { value: "other", label: "Lainnya", emoji: "📦" },
-  ];
+/** Several categories share a type, so the emoji tells them apart. */
+const findCategoryLabel = (type: BucketType, emoji: string) => {
+  const sameType = BUCKET_TYPE_OPTIONS.filter((opt) => opt.value === type);
+  const match = sameType.find((opt) => opt.emoji === emoji);
+  // "Lainnya" is the last of the "other" group; the rest fall back to their first
+  return (match ?? (type === "other" ? sameType[sameType.length - 1] : sameType[0]))?.label ?? "Lainnya";
+};
 
-const EMOJI_OPTIONS = [
-  "✈️",
-  "🏖️",
-  "🏔️",
-  "🍜",
-  "🎉",
-  "💼",
-  "🏠",
-  "🌴",
-  "🎈",
-  "⚽",
-  "🎁",
-  "📦",
-];
+const TITLE_INPUT_ID = "split-later-title";
+
+export type BucketFormTab = "detail" | "friends";
 
 interface BucketFormBottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
-  editBucketId?: string | null;
-  onDone?: (bucketId: string) => void;
-  /** Which step to land on when the sheet opens. Defaults to 1 (Kategori). */
-  initialStep?: 1 | 2 | 3;
+  bucket: SplitLaterBucket;
+  /** Which tab to land on each time the sheet opens. */
+  initialTab?: BucketFormTab;
 }
-
-const FORM_STEPS = [
-  { id: 1, label: "Kategori", icon: Briefcase },
-  { id: 2, label: "Nama", icon: PenLine },
-  { id: 3, label: "Peserta", icon: Users },
-];
 
 export const BucketFormBottomSheet = ({
   isOpen,
   onClose,
-  editBucketId,
-  onDone,
-  initialStep = 1,
+  bucket,
+  initialTab = "detail",
 }: BucketFormBottomSheetProps) => {
-  const { updateBucket, buckets } = useSplitLaterStore();
-  const { friends, groups, addFriend, trackFriendUsage, getFriendsInGroup } =
-    useFriendStore();
+  const updateBucket = useSplitLaterStore((state) => state.updateBucket);
+  const { friends, addFriend, trackFriendUsage, getFriendsInGroup } = useFriendStore();
 
-  const [step, setStep] = useState<1 | 2 | 3>(initialStep);
-  const [title, setTitle] = useState("");
-  const [emoji, setEmoji] = useState("✈️");
-  const [bucketType, setBucketType] = useState<BucketType>("trip");
-  const [selectedCategoryLabel, setSelectedCategoryLabel] = useState<string>(
-    "Liburan / Traveling",
-  );
-  const [participants, setParticipants] = useState<string[]>([]);
-  const [participantsError, setParticipantsError] = useState<string | null>(
-    null,
-  );
+  const [tab, setTab] = useState<BucketFormTab>(initialTab);
+  const [title, setTitle] = useState(bucket.title);
+  const [emoji, setEmoji] = useState(bucket.emoji);
+  const [category, setCategory] = useState(() => findCategoryLabel(bucket.bucketType, bucket.emoji));
+  const [participants, setParticipants] = useState(bucket.participants);
+  const [titleError, setTitleError] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-
-
-  useEffect(() => {
-    if (editBucketId && isOpen) {
-      const bucket = buckets.find((b) => b.id === editBucketId);
-      if (bucket) {
-        setTitle(bucket.title);
-        setEmoji(bucket.emoji);
-        setBucketType(bucket.bucketType);
-        setParticipants(bucket.participants);
-        const matchingOpt =
-          BUCKET_TYPE_OPTIONS.find(
-            (opt) =>
-              opt.value === bucket.bucketType && opt.emoji === bucket.emoji,
-          ) ||
-          BUCKET_TYPE_OPTIONS.find((opt) => opt.value === bucket.bucketType);
-        if (matchingOpt) {
-          setSelectedCategoryLabel(matchingOpt.label);
-        }
-      }
-    } else if (!editBucketId && isOpen) {
-      resetForm();
+  // Start from the saved values every time the sheet opens
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setTab(initialTab);
+      setTitle(bucket.title);
+      setEmoji(bucket.emoji);
+      setCategory(findCategoryLabel(bucket.bucketType, bucket.emoji));
+      setParticipants(bucket.participants);
+      setTitleError(false);
     }
-  }, [editBucketId, isOpen]);
+  }
 
-  // Land on the requested step every time the sheet is (re)opened
-  useEffect(() => {
-    if (isOpen) setStep(initialStep);
-  }, [isOpen, initialStep]);
-
-  const syncFriendToStore = (name: string) => {
-    const existingFriend = friends.find(
-      (f) => f.name.toLowerCase() === name.toLowerCase(),
-    );
-    if (!existingFriend) {
-      addFriend({ name });
-    } else {
-      trackFriendUsage(existingFriend.id);
-    }
+  const syncFriend = (name: string) => {
+    const existing = friends.find((f) => f.name.toLowerCase() === name.toLowerCase());
+    if (existing) trackFriendUsage(existing.id);
+    else addFriend({ name });
   };
+
+  const participantsChanged =
+    participants.length !== bucket.participants.length ||
+    participants.some((name) => !bucket.participants.includes(name));
 
   const handleSave = async () => {
     if (!title.trim()) {
-      toast.error("Nama Split Later tidak boleh kosong!");
+      setTab("detail");
+      setTitleError(true);
       return;
     }
-    if (participants.length < 2) {
-      toast.error("Minimal 2 orang peserta ya!");
+    // A quick photo starts without friends: renaming it shouldn't require adding them
+    if (participants.length < MIN_PEOPLE && (participantsChanged || initialTab === "friends")) {
+      setTab("friends");
+      toast.error(`Tambah ${MIN_PEOPLE - participants.length} orang lagi, minimal ${MIN_PEOPLE} orang`);
       return;
     }
 
-    if (editBucketId) {
-      try {
-        await updateBucket(editBucketId, {
-          title: title.trim(),
-          emoji,
-          bucketType,
-          participants,
-        });
-
-        // Auto-save participants to Friend Store
-        participants.forEach((name) => {
-          const existingFriend = friends.find(
-            (f) => f.name.toLowerCase() === name.toLowerCase(),
-          );
-          if (!existingFriend) {
-            addFriend({ name });
-          } else {
-            trackFriendUsage(existingFriend.id);
-          }
-        });
-
-        toast.success("Split Later berhasil diupdate! ✏️");
-        if (onDone) onDone(editBucketId);
-      } catch (err) {
-        console.error(err);
-        toast.error("Gagal mengupdate Split Later.");
-        return;
-      }
+    setIsSaving(true);
+    try {
+      await updateBucket(bucket.id, {
+        title: title.trim(),
+        emoji,
+        bucketType: BUCKET_TYPE_OPTIONS.find((opt) => opt.label === category)?.value ?? bucket.bucketType,
+        participants,
+      });
+      participants.filter((name) => !bucket.participants.includes(name)).forEach(syncFriend);
+      toast.success("Perubahan tersimpan");
+      onClose();
+    } catch (err) {
+      console.error(err);
+      toast.error("Gagal menyimpan, coba lagi");
+    } finally {
+      setIsSaving(false);
     }
-
-    resetForm();
-    onClose();
   };
 
-  const resetForm = () => {
-    setTitle("");
-    setEmoji("✈️");
-    setBucketType("trip");
-    setSelectedCategoryLabel("Liburan / Traveling");
-    setParticipants([]);
-    setParticipantsError(null);
-  };
+  const toggleFriend = (name: string) =>
+    setParticipants(participants.includes(name) ? participants.filter((p) => p !== name) : [...participants, name]);
 
-
-
-  const goNext = () => {
-    if (step === 2 && !title.trim()) {
-      toast.error("Isi nama Split Later/trip dulu ya!");
+  const toggleGroup = (groupId: string) => {
+    const names = getFriendsInGroup(groupId).map((m) => m.name);
+    if (names.length > 0 && names.every((name) => participants.includes(name))) {
+      setParticipants(participants.filter((p) => !names.includes(p)));
       return;
     }
-    setStep((s) => (s < 3 ? ((s + 1) as 1 | 2 | 3) : s));
+    setParticipants([...participants, ...names.filter((name) => !participants.includes(name))]);
   };
 
-  const goBack = () => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s));
-
-  const footer = (
-    <div className="flex gap-3">
-      {step > 1 && (
-        <button
-          type="button"
-          onClick={goBack}
-          className="flex-1 h-12 rounded-md bg-white border border-primary/20 text-primary text-sm font-bold active:scale-95 transition-all cursor-pointer"
-        >
-          Kembali
-        </button>
-      )}
-      {step < 3 ? (
-        <Button
-          type="button"
-          onClick={goNext}
-          className="flex-1 h-12 text-base font-bold shadow-lg shadow-primary/20"
-        >
-          Lanjut
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          onClick={handleSave}
-          disabled={participants.length < 2}
-          className="flex-1 h-12 text-base font-bold shadow-lg shadow-primary/20"
-        >
-          <Save className="w-5 h-5 mr-2" /> Simpan Perubahan
-        </Button>
-      )}
-    </div>
-  );
+  const tabs = [
+    { id: "detail", label: "Detail" },
+    { id: "friends", label: participants.length > 0 ? `Teman (${participants.length})` : "Teman" },
+  ];
 
   return (
     <BottomSheet
@@ -227,184 +131,116 @@ export const BucketFormBottomSheet = ({
       onClose={onClose}
       title="Edit Split Later"
       fullScreen
-      subHeader={<StepperV2 steps={FORM_STEPS} currentStep={step} />}
-      footer={footer}
+      subHeader={
+        <SegmentedControl
+          options={tabs}
+          activeId={tab}
+          onChange={(id) => setTab(id as BucketFormTab)}
+          className="px-4"
+        />
+      }
+      footer={
+        <Button
+          type="button"
+          onClick={handleSave}
+          loading={isSaving}
+          disabled={isSaving}
+          className="h-12 w-full font-bold shadow-none"
+        >
+          {isSaving ? "Menyimpan..." : "Simpan perubahan"}
+        </Button>
+      }
     >
-      <div className="space-y-8">
-        {step === 1 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
-            <div className="flex flex-col items-start text-left gap-1 mb-3">
-              <h2 className="text-lg font-bold text-foreground">Ini Acara Apaan Nih? 🍜</h2>
-              <p className="text-muted-foreground text-xs max-w-[360px]">
-                Pilih kategori acara/trip kamu
-              </p>
-            </div>
-
-            <Card className="shadow-soft">
-              <CardContent className="p-5 space-y-4">
-                <div className="flex items-center gap-2 px-1">
-                  <Briefcase className="w-4 h-4 text-primary" />
-                  <label className="text-sm font-bold text-foreground">
-                    Kategori Acara
-                  </label>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {BUCKET_TYPE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      onClick={() => {
-                        setBucketType(opt.value);
-                        setSelectedCategoryLabel(opt.label);
-                        setEmoji(opt.emoji);
-                      }}
-                      className={cn(
-                        "flex flex-col items-center gap-1.5 py-4 px-2 rounded-sm text-xs font-bold transition-all active:scale-95 cursor-pointer border-2",
-                        selectedCategoryLabel === opt.label
-                          ? "bg-primary/10 border-primary/50 text-primary"
-                          : "bg-muted/30 border-transparent text-muted-foreground hover:bg-primary/5 hover:text-primary",
-                      )}
-                    >
-                      <span className="text-2xl">{opt.emoji}</span>
-                      <span className="text-center text-[10px] leading-tight">
-                        {opt.label}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
-            <div className="flex flex-col items-start text-left gap-1 mb-3">
-              <h2 className="text-lg font-bold text-foreground">
-                Kasih Nama & Emoji Unik! 🏷️
-              </h2>
-              <p className="text-muted-foreground text-xs max-w-[360px]">
-                Kasih nama & emoji biar gampang dikenali
-              </p>
-            </div>
-
-            <Card className="shadow-soft">
-              <CardContent className="p-5 space-y-4">
-                <div className="flex items-center gap-2 px-1">
-                  <PenLine className="w-4 h-4 text-primary" />
-                  <label className="text-sm font-bold text-foreground">
-                    Nama Acara / Trip
-                  </label>
-                </div>
-
-                <Input
-                  placeholder="Contoh: Roadtrip Bandung, Liburan Bali"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  autoFocus
-                  className="bg-white border-primary/10 h-12 text-sm font-bold px-4 focus-visible:ring-primary/20"
-                />
-
-                <p className="text-[11px] text-muted-foreground px-1 -mt-2">
-                  Dipakai untuk riwayat & saat dibagikan ke peserta.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="shadow-soft">
-              <CardContent className="p-5 space-y-4">
-                <label className="text-sm font-bold text-foreground px-1 block">
-                  Pilih Emoji Utama
+      <FlatSectionsProvider>
+        {/* The gray backdrop fills the sheet's own p-4 on phones */}
+        <div className={cn("max-sm:-m-4 max-sm:min-h-[calc(100%+2rem)] max-sm:px-4 max-sm:pb-4", FLAT_BACKDROP)}>
+          {tab === "detail" ? (
+            <div className={cn("space-y-4", FLAT_GAP)}>
+              <SectionCard className="space-y-2 p-4">
+                <label htmlFor={TITLE_INPUT_ID} className="block px-1 text-sm font-bold text-foreground">
+                  Nama acara
                 </label>
-                <div className="grid grid-cols-6 gap-2 w-full">
-                  {EMOJI_OPTIONS.map((e) => (
-                    <button
-                      key={e}
-                      type="button"
-                      onClick={() => setEmoji(e)}
-                      className={cn(
-                        "w-full aspect-square text-xl rounded-sm transition-all active:scale-95 cursor-pointer flex items-center justify-center",
-                        emoji === e
-                          ? "bg-primary/10 border-2 border-primary/50 scale-105"
-                          : "bg-muted/30 border-2 border-transparent hover:bg-primary/5",
-                      )}
-                    >
-                      {e}
-                    </button>
-                  ))}
+                <Input
+                  id={TITLE_INPUT_ID}
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    setTitleError(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !isSaving) handleSave();
+                  }}
+                  placeholder="Contoh: Liburan Bali"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  aria-invalid={titleError || undefined}
+                  aria-describedby={titleError ? `${TITLE_INPUT_ID}-error` : undefined}
+                  className={cn("h-12", titleError && "border-destructive")}
+                />
+                {titleError && (
+                  <p id={`${TITLE_INPUT_ID}-error`} role="alert" className="px-1 text-xs text-destructive">
+                    Isi nama acaranya dulu
+                  </p>
+                )}
+              </SectionCard>
+
+              <SectionCard className="space-y-3 p-4">
+                <p id="split-later-category" className="px-1 text-sm font-bold text-foreground">
+                  Kategori
+                </p>
+                <div role="group" aria-labelledby="split-later-category" className="flex flex-wrap gap-x-2 gap-y-3">
+                  {BUCKET_TYPE_OPTIONS.map((opt) => {
+                    const isSelected = category === opt.label;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setCategory(opt.label);
+                          setEmoji(opt.emoji);
+                        }}
+                        className={cn(
+                          "relative flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] active:scale-95",
+                          isSelected
+                            ? "border-primary bg-primary text-white"
+                            : "border-slate-200 bg-white text-foreground hover:bg-slate-50",
+                        )}
+                      >
+                        <span aria-hidden>{opt.emoji}</span>
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+              </SectionCard>
 
-        {step === 3 && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
-            <div className="flex flex-col items-start text-left gap-1 mb-3">
-              <h2 className="text-lg font-bold text-foreground">Siapa Aja yang Join? 👥</h2>
-              <p className="text-muted-foreground text-xs max-w-[360px]">
-                Ajak minimal 2 bestie buat mulai patungan
-              </p>
+              <SectionCard className="space-y-3 p-4">
+                <p id="split-later-emoji" className="px-1 text-sm font-bold text-foreground">
+                  Emoji
+                </p>
+                <BucketEmojiPicker value={emoji} onChange={setEmoji} labelledBy="split-later-emoji" />
+              </SectionCard>
             </div>
-
-            <ParticipantsFormCard
-              people={participants}
-              onAdd={(name) => {
-                setParticipants([...participants, name]);
-                syncFriendToStore(name);
-              }}
-              onDuplicate={(name) =>
-                setParticipantsError(`"${name}" sudah ditambahkan.`)
-              }
-              onRemove={(name) =>
-                setParticipants(participants.filter((p) => p !== name))
-              }
-              addLabel="Daftar Peserta 👥"
-              participantsLabel="Peserta Split Later 👥"
-            />
-
-            {participantsError && (
-              <p className="text-[10px] text-destructive px-1 -mt-4">
-                {participantsError}
-              </p>
-            )}
-
-            {/* Besties & Circle Selection */}
-            <SavedBestiesSelection
-              selectedNames={participants}
-              onToggleFriend={(friendName, friendId) => {
-                if (participants.includes(friendName)) {
-                  setParticipants(participants.filter((p) => p !== friendName));
-                } else {
-                  setParticipants([...participants, friendName]);
-                  if (friendId) {
-                    trackFriendUsage(friendId);
-                  }
-                }
-              }}
-              onToggleGroup={(groupId) => {
-                const groupFriends = getFriendsInGroup(groupId);
-                const allMembersAdded =
-                  groupFriends.length > 0 &&
-                  groupFriends.every((m) => participants.includes(m.name));
-
-                if (allMembersAdded) {
-                  const namesToRemove = groupFriends.map((f) => f.name);
-                  setParticipants(
-                    participants.filter((p) => !namesToRemove.includes(p)),
-                  );
-                } else {
-                  const toAdd = groupFriends
-                    .map((f) => f.name)
-                    .filter((name) => !participants.includes(name));
-                  setParticipants([...participants, ...toAdd]);
-                  groupFriends.forEach((friend) => trackFriendUsage(friend.id));
-                }
-              }}
-            />
-          </div>
-        )}
-      </div>
+          ) : (
+            <div className={cn("space-y-4", FLAT_GAP)}>
+              <ParticipantsFormCard
+                people={participants}
+                onAdd={(name) => setParticipants([...participants, name])}
+                onDuplicate={(name) => toast.info(`${name} udah ada di daftar`)}
+                onRemove={(name) => setParticipants(participants.filter((p) => p !== name))}
+                addLabel="Tambah teman"
+                participantsLabel="Yang ikut"
+              />
+              <SavedBestiesSelection
+                selectedNames={participants}
+                onToggleFriend={toggleFriend}
+                onToggleGroup={toggleGroup}
+              />
+            </div>
+          )}
+        </div>
+      </FlatSectionsProvider>
     </BottomSheet>
   );
 };

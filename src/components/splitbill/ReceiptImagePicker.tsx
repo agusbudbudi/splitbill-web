@@ -144,7 +144,7 @@ export const ReceiptImagePicker = ({
 
               <span className="mt-4 inline-flex h-11 items-center gap-2 rounded-sm bg-primary px-5 text-sm font-bold text-white">
                 <Camera className="w-4 h-4" />
-                Buka Kamera
+                Buka kamera
               </span>
 
               {tips.length > 0 && (
@@ -172,7 +172,7 @@ export const ReceiptImagePicker = ({
             className="w-full h-12 border-primary/15 text-foreground font-semibold text-sm"
           >
             <ImagePlus className="w-4 h-4 mr-2 text-primary" />
-            Pilih dari Galeri
+            Pilih dari galeri
           </Button>
         )}
 

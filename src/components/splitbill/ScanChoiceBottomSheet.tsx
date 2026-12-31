@@ -51,7 +51,6 @@ export const ScanChoiceBottomSheet = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Mau split gimana?"
-      showBackButton={false}
     >
       <div className="space-y-2.5 pb-2">
         {OPTIONS.map(({ key, icon, title, subtitle, chip }) => (

@@ -1,80 +1,36 @@
-import { PaymentMethod } from "@/store/useWalletStore";
-import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { DynamicFinLogo } from "./DynamicFinLogo";
-import { BANK_LOGOS, EWALLET_LOGOS, getProviderLogoInfo } from "@/lib/providerLogos";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { WalletMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { LIST_ROW_LINK_CLASS } from "@/components/splitbill/SplitBillListCard";
+import { getProviderLogoInfo } from "@/lib/providerLogos";
+import type { PaymentMethod } from "@/store/useWalletStore";
+import { ProviderLogo } from "./ProviderPickerGrid";
 
-interface PaymentMethodCardProps {
-  method: PaymentMethod;
-  onDelete: (id: string) => void;
-}
-
-// Re-export from central mapping so existing importers keep working
-export { BANK_LOGOS, EWALLET_LOGOS } from "@/lib/providerLogos";
-
-export function maskNumber(num?: string): string {
-  if (!num) return "••••••";
-  const last4 = num.slice(-4);
-  return "••" + last4;
-}
-
-export const PaymentMethodCard = ({
-  method,
-  onDelete: _onDelete,
-}: PaymentMethodCardProps) => {
-  const router = useRouter();
-
+/** One wallet in a `divide-y` list; opens it on the wallet page. */
+export const PaymentMethodCard = ({ method }: { method: PaymentMethod }) => {
   const isBank = method.type === "bank";
-  const logoInfo = getProviderLogoInfo(method.providerName, isBank ? "bank" : "ewallet");
-
-  const rawNumber = isBank ? method.accountNumber : method.phoneNumber;
-  const displayNumber = maskNumber(rawNumber);
+  const info = getProviderLogoInfo(method.providerName, isBank ? "bank" : "ewallet");
+  const number = isBank ? method.accountNumber : method.phoneNumber;
 
   return (
-    <div
-      onClick={() => router.push(`/member/wallet?open=${method.id}`)}
-      className="relative w-[42vw] sm:w-[220px] shrink-0 aspect-[1.4/1] rounded-md overflow-hidden transition-all duration-300 font-sans select-none bg-white border border-slate-200 text-slate-800 group cursor-pointer"
-    >
-      <div className="flex flex-col h-full p-3.5 justify-between">
-        {/* Top: logo kiri atas + type badge kanan */}
-        <div className="flex items-start justify-between">
-          <div className="h-7 w-16 flex items-center">
-            {logoInfo.slug ? (
-              <DynamicFinLogo
-                slug={logoInfo.slug}
-                alt={method.providerName}
-                className="filter drop-shadow-xs w-full h-full"
-              />
-            ) : (
-              <img
-                src={logoInfo.image}
-                alt={method.providerName}
-                className="h-full w-auto object-contain filter drop-shadow-xs"
-              />
-            )}
-          </div>
-        </div>
-
-        {/* Bottom: nama pemilik → nama bank → nomor */}
-        <div className="text-left space-y-0.5">
-          {/* Account name */}
-          <p className="text-[10px] font-semibold text-slate-500 truncate leading-tight">
-            {method.accountName}
-          </p>
-
-          {/* Provider name */}
-          <p className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400 leading-none">
-            {method.providerName}
-          </p>
-
-          {/* Masked number */}
-          <div className="flex items-center gap-1.5 pt-0.5">
-            <p className="font-mono text-sm tracking-widest font-black text-slate-800 leading-tight">
-              {displayNumber}
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+    <Link href={`/member/wallet?open=${method.id}`} className={LIST_ROW_LINK_CLASS}>
+      <span className="flex h-11 w-16 shrink-0 items-center justify-center rounded-[8px] border border-slate-200/80 bg-white px-2">
+        {info.slug ? (
+          <span className="flex h-5 w-full items-center justify-center overflow-hidden" aria-hidden>
+            <ProviderLogo entry={{ value: method.providerName, info }} className="h-full w-full" />
+          </span>
+        ) : (
+          <WalletMiniIcon className="h-7 w-7" />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-bold text-foreground">{method.providerName}</span>
+        {/* Last 4 digits only, so the page can be shown to others */}
+        <span className="block truncate text-xs text-muted-foreground tabular-nums">
+          {isBank ? "Rekening" : "E-wallet"} •• {number?.slice(-4) || "••••"}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   );
 };

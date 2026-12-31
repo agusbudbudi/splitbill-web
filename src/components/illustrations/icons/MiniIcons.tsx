@@ -594,3 +594,114 @@ export function SplitLaterMiniIcon(props: MiniIconProps) {
     </MiniIcon>
   );
 }
+
+/** Gift: a box with its lid, ribbon and bow (reward, bonus). */
+export function GiftMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-gift">
+      {(fill) => (
+        <>
+          {/* bow */}
+          <path
+            d="M12 7.2 C10.8 3.6 6.4 2.4 6.4 5.2 C6.4 7.2 9.6 7.2 12 7.2 C14.4 7.2 17.6 7.2 17.6 5.2 C17.6 2.4 13.2 3.6 12 7.2 Z"
+            stroke={fill}
+            strokeWidth="2"
+          />
+          {/* box: lighter tone, so the lid reads as a separate piece */}
+          <path d="M4.4 12 H19.6 V18.4 Q19.6 21 17 21 H7 Q4.4 21 4.4 18.4 Z" fill={fill} fillOpacity="0.75" />
+          <rect x="2.75" y="7" width="18.5" height="5.25" rx="1.6" fill={fill} />
+          <path d="M12 7.6 V20.4" stroke={WHITE} strokeWidth="2" strokeLinecap="butt" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Help: a speech bubble with a question mark (FAQ, support). */
+export function HelpMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-help">
+      {(fill) => (
+        <>
+          <path
+            d="M12 2.5 Q21.5 2.5 21.5 10.75 Q21.5 19 12 19 Q10.9 19 9.9 18.85 L6.3 21.2 Q5.4 21.7 5.4 20.7 V17 Q2.5 14.8 2.5 10.75 Q2.5 2.5 12 2.5 Z"
+            fill={fill}
+          />
+          <path d="M9.3 8.6 Q9.3 6.1 12 6.1 Q14.7 6.1 14.7 8.5 Q14.7 10.2 12 11.4 V12.2" stroke={WHITE} strokeWidth="1.9" />
+          <circle cx="12" cy="15.3" r="1.2" fill={WHITE} />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Padlock: something not unlocked yet (level, benefit). */
+export function LockMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon hue="amber" {...props} iconId="sb-mini-lock">
+      {(fill) => (
+        <>
+          {/* shackle: lighter tone, so the body reads as a separate piece */}
+          <path d="M7.5 11 V7.75 Q7.5 3.25 12 3.25 Q16.5 3.25 16.5 7.75 V11" stroke={fill} strokeOpacity="0.75" strokeWidth="2.4" />
+          <rect x="3.75" y="9.75" width="16.5" height="11.5" rx="3.25" fill={fill} />
+          <circle cx="12" cy="14.4" r="1.7" fill={WHITE} />
+          <path d="M12 15 V17.6" stroke={WHITE} strokeWidth="1.8" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Star: ratings, reviews, feedback. */
+export function StarMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-star">
+      {(fill) => (
+        <>
+          <path
+            d="M12 3.4 L14.6 8.7 L20.5 9.55 L16.25 13.7 L17.25 19.55 L12 16.8 L6.75 19.55 L7.75 13.7 L3.5 9.55 L9.4 8.7 Z"
+            fill={fill}
+            stroke={fill}
+            strokeWidth="2"
+          />
+          <path d="M8.2 11 L10.6 10.6 L11.7 8.4" stroke={WHITE} strokeOpacity="0.85" strokeWidth="1.6" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Heart: supporting or donating to the app. */
+export function HeartMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-heart">
+      {(fill) => (
+        <>
+          <path
+            d="M12 20.75 Q2.5 14.9 2.5 9 Q2.5 3.5 7.5 3.5 Q10.6 3.5 12 6.3 Q13.4 3.5 16.5 3.5 Q21.5 3.5 21.5 9 Q21.5 14.9 12 20.75 Z"
+            fill={fill}
+          />
+          <path d="M5.75 9.5 Q5.75 6.75 8 6.75" stroke={WHITE} strokeOpacity="0.85" strokeWidth="1.7" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
+/** Shopping bag: orders and purchases. */
+export function OrderMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-order">
+      {(fill) => (
+        <>
+          <path d="M8 8.5 V6.75 Q8 2.75 12 2.75 Q16 2.75 16 6.75 V8.5" stroke={fill} strokeWidth="2" />
+          <path
+            d="M6.3 7.25 H17.7 Q19.5 7.25 19.7 9.05 L20.6 18.4 Q20.85 21.25 18 21.25 H6 Q3.15 21.25 3.4 18.4 L4.3 9.05 Q4.5 7.25 6.3 7.25 Z"
+            fill={fill}
+          />
+          <path d="M8.75 11 Q8.75 14.5 12 14.5 Q15.25 14.5 15.25 11" stroke={WHITE} strokeWidth="1.8" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}

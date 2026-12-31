@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 interface GoogleLoginButtonProps {
   onSuccess?: () => void;
   callbackUrl?: string;
-  /** "primary" = filled main CTA (auth modal); "outline" = neutral (login/register pages) */
+  /** "primary" = filled main CTA; "outline" = neutral, next to an open email form */
   variant?: "outline" | "primary";
 }
 

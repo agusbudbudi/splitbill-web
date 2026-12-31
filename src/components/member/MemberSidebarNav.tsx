@@ -2,60 +2,89 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  Home,
-  History,
-  ShoppingBag,
-  HelpCircle,
-  LayoutGrid,
-  ChevronDown,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { useFriendStore } from "@/lib/stores/friendStore";
-import { useWalletStore } from "@/store/useWalletStore";
-import { getOrders } from "@/lib/api/subscription";
+  HelpMiniIcon,
+  NavActivityMiniIcon,
+  NavHomeMiniIcon,
+  NavInvoiceMiniIcon,
+  NavSplitBillMiniIcon,
+  OrderMiniIcon,
+  SplitLaterMiniIcon,
+  WalletMiniIcon,
+  type MiniIconProps,
+} from "@/components/illustrations/icons/MiniIcons";
 import { SidebarProfileCard } from "@/components/member/SidebarProfileCard";
+import { getOrders } from "@/lib/api/subscription";
+import { cn } from "@/lib/utils";
+import { useWalletStore } from "@/store/useWalletStore";
 
-type CountKey = "friends" | "history" | "orders" | "wallet";
+type CountKey = "history" | "orders" | "wallet";
 
-type NavItem = {
+interface NavItem {
   label: string;
   href: string;
-  icon?: React.ElementType;
-  image?: string;
+  icon: React.ComponentType<MiniIconProps>;
   exact?: boolean;
   countKey?: CountKey;
   badge?: string;
-};
-
-const topNavItems: NavItem[] = [
-  { label: "Home", href: "/member", icon: Home, exact: true },
-];
-
-const featureNavItems: NavItem[] = [
-  { label: "Split Bill", href: "/member/split-bill", image: "/img/menu-split-bill.png", badge: "Populer 🔥" },
-  { label: "Split Later", href: "/member/split-later", image: "/img/menu-split-later.png" },
-  { label: "Invoice", href: "/member/invoice", image: "/img/menu-invoice.png" },
-  { label: "Wallet", href: "/member/wallet", image: "/img/menu-wallet.png", countKey: "wallet" },
-];
-
-const bottomNavItems: NavItem[] = [
-  { label: "Aktivitas", href: "/member/history", icon: History, countKey: "history" },
-  { label: "Pesanan Saya", href: "/member/orders", icon: ShoppingBag, countKey: "orders" },
-];
-
-interface MemberSidebarNavProps {
-  onNavigate?: () => void;
 }
 
-export function MemberSidebarNav({ onNavigate }: MemberSidebarNavProps) {
+const NAV_GROUPS: NavItem[][] = [
+  [
+    { label: "Home", href: "/member", icon: NavHomeMiniIcon, exact: true },
+    { label: "Split bill", href: "/member/split-bill", icon: NavSplitBillMiniIcon },
+    { label: "Split later", href: "/member/split-later", icon: SplitLaterMiniIcon, badge: "Baru" },
+    { label: "Invoice", href: "/member/invoice", icon: NavInvoiceMiniIcon },
+    { label: "Wallet", href: "/member/wallet", icon: WalletMiniIcon, countKey: "wallet" },
+  ],
+  [
+    { label: "Aktivitas", href: "/member/history", icon: NavActivityMiniIcon, countKey: "history" },
+    { label: "Pesanan saya", href: "/member/orders", icon: OrderMiniIcon, countKey: "orders" },
+  ],
+  [{ label: "Pusat bantuan", href: "/faq", icon: HelpMiniIcon }],
+];
+
+const isCurrent = (pathname: string, { href, exact }: NavItem) =>
+  pathname === href || (!exact && pathname.startsWith(`${href}/`));
+
+interface NavRowProps {
+  item: NavItem;
+  active: boolean;
+  count: number;
+}
+
+const NavRow = ({ item, active, count }: NavRowProps) => {
+  const Icon = item.icon;
+
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex h-11 items-center gap-3 rounded-sm px-3 text-sm text-foreground transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+        active ? "bg-primary/10 font-bold" : "font-medium hover:bg-slate-50 active:bg-slate-100",
+      )}
+    >
+      {/* Same rule as the bottom nav: only the current page is in color */}
+      <Icon hue={active ? "blue" : "slate"} className="h-6 w-6" />
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.badge && (
+        <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold leading-tight text-violet-700">
+          {item.badge}
+        </span>
+      )}
+      {/* Totals, not unread items, so they stay quiet */}
+      {count > 0 && <span className="text-xs font-medium text-muted-foreground tabular-nums">{count}</span>}
+    </Link>
+  );
+};
+
+/** Desktop sidebar of the member pages. On smaller screens these links live in Footer, Home and the profile page. */
+export function MemberSidebarNav() {
   const pathname = usePathname();
-  const friends = useFriendStore((state) => state.friends);
   const { savedBills, paymentMethods, fetchBills } = useWalletStore();
   const [ordersCount, setOrdersCount] = useState(0);
-  const [isFeatureGroupOpen, setIsFeatureGroupOpen] = useState(true);
 
   useEffect(() => {
     fetchBills().catch((err) => console.error("Error fetching bills:", err));
@@ -66,106 +95,34 @@ export function MemberSidebarNav({ onNavigate }: MemberSidebarNavProps) {
       .catch((err) => console.warn("Failed to fetch orders count:", err));
   }, [fetchBills]);
 
-  const backendBillsCount = savedBills.filter((b) =>
-    /^[0-9a-fA-F]{24}$/.test(b.id)
-  ).length;
-
   const counts: Record<CountKey, number> = {
-    friends: friends.length,
-    history: backendBillsCount,
+    // Only bills saved on the server
+    history: savedBills.filter((b) => /^[0-9a-fA-F]{24}$/.test(b.id)).length,
     orders: ordersCount,
     wallet: paymentMethods.length,
   };
 
-  const renderNavItem = (item: NavItem) => {
-    const Icon = item.icon;
-    const isActive = item.exact
-      ? pathname === item.href
-      : pathname.startsWith(item.href);
-    const count = item.countKey ? counts[item.countKey] : undefined;
-
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        onClick={onNavigate}
-        className={cn(
-          "flex items-center gap-3 px-3 py-2.5 rounded-xs text-sm font-medium border transition-colors",
-          isActive
-            ? "bg-white text-primary font-bold shadow-soft border-border/50"
-            : "border-transparent text-foreground/70 hover:bg-accent/40 hover:text-foreground",
-        )}
-      >
-        {item.image ? (
-          <Image src={item.image} alt="" width={28} height={28} className="w-7 h-7 -my-1 object-contain shrink-0" />
-        ) : Icon ? (
-          <Icon className={cn("w-4.5 h-4.5", isActive && "stroke-[2.5px]")} />
-        ) : null}
-        <span className="flex-1 flex items-center gap-1.5">
-          {item.label}
-          {item.badge && (
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-black uppercase tracking-wide leading-none">
-              {item.badge}
-            </span>
-          )}
-        </span>
-        {count !== undefined && count > 0 && (
-          <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[9px] font-black leading-none">
-            {count}
-          </span>
-        )}
-      </Link>
-    );
-  };
-
   return (
-    <div className="flex flex-col gap-4 w-full">
-      <SidebarProfileCard onNavigate={onNavigate} />
+    <div className="flex w-full flex-col gap-3">
+      <SidebarProfileCard />
 
-      <nav className="flex flex-col gap-1">
-        {topNavItems.map(renderNavItem)}
-
-        {/* Fitur — collapsible group, expanded by default */}
-        <button
-          type="button"
-          onClick={() => setIsFeatureGroupOpen((open) => !open)}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xs text-sm font-medium border border-transparent text-foreground/70 hover:bg-accent/40 hover:text-foreground transition-colors cursor-pointer"
-        >
-          <LayoutGrid className="w-4.5 h-4.5" />
-          <span className="flex-1 text-left">Fitur</span>
-          <ChevronDown
-            className={cn(
-              "w-4.5 h-4.5 transition-transform",
-              isFeatureGroupOpen ? "rotate-0" : "-rotate-90",
-            )}
-          />
-        </button>
-
-        <div
-          className={cn(
-            "grid transition-all duration-200 ease-in-out",
-            isFeatureGroupOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-          )}
-        >
-          <div className="flex flex-col gap-1 overflow-hidden">
-            {featureNavItems.map(renderNavItem)}
-          </div>
-        </div>
-
-        {bottomNavItems.map(renderNavItem)}
-      </nav>
-
-      <div className="h-px bg-border/70" />
-
-      <nav className="flex flex-col gap-1">
-        <Link
-          href="/faq"
-          onClick={onNavigate}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-foreground/70 hover:bg-accent/40 hover:text-foreground transition-all"
-        >
-          <HelpCircle className="w-4.5 h-4.5" />
-          Pusat Bantuan
-        </Link>
+      <nav
+        aria-label="Menu member"
+        className="divide-y divide-slate-100 rounded-sm border border-slate-200/80 bg-white px-2"
+      >
+        {NAV_GROUPS.map((items) => (
+          <ul key={items[0].href} className="space-y-0.5 py-2">
+            {items.map((item) => (
+              <li key={item.href}>
+                <NavRow
+                  item={item}
+                  active={isCurrent(pathname, item)}
+                  count={item.countKey ? counts[item.countKey] : 0}
+                />
+              </li>
+            ))}
+          </ul>
+        ))}
       </nav>
     </div>
   );

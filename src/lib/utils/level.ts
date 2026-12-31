@@ -9,13 +9,22 @@ export const LEVEL_METRIC_LABELS: Record<LevelRule["metric"], string> = {
 
 // Harus sinkron dengan BENEFIT_TYPE_CONFIG di splitbill-be/lib/levelRewards.js
 export const BENEFIT_TYPE_LABELS: Record<LevelBenefitType, string> = {
-  free_scan_ai: "Free Scan AI",
-  max_split_bill: "Kuota Split Bill",
+  free_scan_ai: "scan AI gratis",
+  max_split_bill: "kuota split bill",
 };
 
 export function formatRewardSentence(reward: LevelReward): string {
   const label = BENEFIT_TYPE_LABELS[reward.benefitType] ?? reward.benefitType;
   return `+${reward.amount} ${label}`;
+}
+
+/** Satu level bisa punya beberapa hadiah sejenis: jumlahkan jadi satu per jenis. */
+export function mergeRewards(rewards: LevelReward[]): LevelReward[] {
+  const totals = new Map<LevelBenefitType, number>();
+  for (const { benefitType, amount } of rewards) {
+    totals.set(benefitType, (totals.get(benefitType) ?? 0) + amount);
+  }
+  return Array.from(totals, ([benefitType, amount]) => ({ benefitType, amount }));
 }
 
 export function formatRuleValue(rule: LevelRule): string {
@@ -95,6 +104,12 @@ export const LEVEL_THEMES: LevelTheme[] = [
     heroColor: "#F5B93D",
   },
 ];
+
+/**
+ * Dipasang di atas `accent`: makin terang secara halus ke pojok kiri bawah. Sisi
+ * atasnya tetap solid, jadi hero di /member/level menyatu dengan header.
+ */
+export const LEVEL_GLOW = "bg-[radial-gradient(ellipse_75%_95%_at_0%_100%,rgb(255_255_255/0.38),transparent)]";
 
 // Fallback kalau level.icon dari backend kosong — belum ada mascot art per
 // level, jadi sementara semua level pakai icon generic app biar gak broken image.

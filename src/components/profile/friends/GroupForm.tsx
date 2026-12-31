@@ -86,8 +86,6 @@ export const GroupForm = ({
       isOpen={isOpen}
       onClose={onClose}
       title={editGroupId ? "Edit circle" : "Buat circle"}
-      maxHeight="90vh"
-      showBackButton={false}
       footer={
         <Button
           onClick={handleSave}

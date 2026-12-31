@@ -22,13 +22,12 @@ import {
 } from "@/hooks/useBillCalculations";
 import { useWalletStore } from "@/store/useWalletStore";
 import { toast } from "sonner";
-import { DynamicFinLogo } from "@/components/wallet/DynamicFinLogo";
-import { getProviderLogoInfo } from "@/lib/providerLogos";
+import { PaymentMethodsSection } from "@/components/wallet/PaymentMethodsSection";
 import { Share2 } from "lucide-react";
 import * as htmlToImage from "html-to-image";
 import { SocialSplitBillReceipt } from "./SocialSplitBillReceipt";
 import { MonitorStatusButton } from "./MonitorStatusButton";
-import { trackSplitBill, trackWallet } from "@/lib/gtag";
+import { trackSplitBill } from "@/lib/gtag";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { SecureDraftBanner } from "./SecureDraftBanner";
 import { UploadedStrukSection } from "./UploadedStrukSection";
@@ -39,7 +38,8 @@ import { haptic } from "@/lib/utils/haptics";
 import { extraCostIcon } from "./extraCostIcon";
 
 export interface BillSummaryHandle {
-  triggerShare: () => void;
+  /** Settles once the image is shared or downloaded. */
+  triggerShare: () => Promise<void> | undefined;
   triggerShareText: () => void;
   isSharing: boolean;
 }
@@ -300,23 +300,6 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
       isSharing,
     }), [isSharing]);
 
-    // Inline "Tersalin" state on the copy button replaces the toast
-    const [copiedMethodId, setCopiedMethodId] = useState<string | null>(null);
-    const copiedTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-    const handleCopyMethod = async (id: string, number: string, provider: string) => {
-      try {
-        await navigator.clipboard.writeText(number);
-      } catch {
-        toast.error("Gagal menyalin nomor");
-        return;
-      }
-      haptic();
-      trackWallet.copyAccount(provider);
-      setCopiedMethodId(id);
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopiedMethodId(null), 2000);
-    };
-
     // Copy a transfer amount as plain digits (what banking apps accept)
     const [copiedTransferIdx, setCopiedTransferIdx] = useState<number | null>(null);
     const copiedTransferTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -396,7 +379,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
             {/* Header */}
             <div className="flex flex-col gap-4">
               <div className="space-y-1 min-w-0">
-                <h2 className="text-xl font-black text-foreground truncate">
+                <h2 className="text-xl font-bold text-foreground truncate">
                   {activityName || "Aktivitas Tanpa Nama"}
                 </h2>
                 <p className="text-xs text-muted-foreground flex items-center gap-1.5">
@@ -417,7 +400,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
               <div className="flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted-foreground">Total tagihan</p>
-                  <p className="text-3xl font-black text-primary tracking-tight tabular-nums">
+                  <p className="text-3xl font-bold text-primary tracking-tight tabular-nums">
                     {formatToIDR(totalSpent)}
                   </p>
                 </div>
@@ -498,7 +481,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
                         aria-label={`Salin nominal ${formatToIDR(inst.amount)}`}
                         className="flex shrink-0 flex-col items-end rounded-md px-1.5 py-0.5 transition-colors hover:bg-primary/5 active:scale-95 cursor-pointer"
                       >
-                        <span className="text-base font-black text-primary tabular-nums">
+                        <span className="text-base font-bold text-primary tabular-nums">
                           {formatToIDR(inst.amount)}
                         </span>
                         <span
@@ -520,74 +503,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
         </HeaderCard>
 
         {/* Payment Methods Card */}
-        {selectedMethods.length > 0 && (
-          <SectionCard className="p-3 shadow-md overflow-hidden relative">
-            {!flat && <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl pointer-events-none" />}
-            <div className="space-y-3 relative z-10">
-              <h3 className="text-base font-bold text-foreground px-1">
-                Metode pembayaran
-              </h3>
-              <div className="grid grid-cols-1 gap-2">
-                {selectedMethods.map((method) => {
-                  const logoInfo = getProviderLogoInfo(
-                    method.providerName,
-                    method.type === "bank" ? "bank" : "ewallet"
-                  );
-                  const number = method.accountNumber || method.phoneNumber || "";
-                  const isCopied = copiedMethodId === method.id;
-                  return (
-                    <div
-                      key={method.id}
-                      className="flex items-center gap-2.5 rounded-md border border-slate-200/80 bg-white p-3"
-                    >
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-white p-1.5">
-                        {logoInfo.slug ? (
-                          <DynamicFinLogo
-                            slug={logoInfo.slug}
-                            alt={method.providerName}
-                            className="w-full h-full"
-                          />
-                        ) : (
-                          <img
-                            src={logoInfo.image}
-                            alt={method.providerName}
-                            className="w-full h-full object-contain"
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-muted-foreground">
-                          {method.providerName}
-                        </p>
-                        <p className="truncate text-base font-bold leading-snug text-foreground tabular-nums">
-                          {number}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          a.n. {method.accountName}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyMethod(method.id, number, method.providerName)}
-                        aria-label={`Salin nomor ${method.providerName}`}
-                        className={cn(
-                          // Fixed width: "Tersalin" is wider than "Salin" and would squeeze the number
-                          "flex h-10 w-[5.5rem] shrink-0 items-center justify-center gap-1 rounded-full text-sm font-bold transition-colors active:scale-95 cursor-pointer",
-                          isCopied
-                            ? "bg-emerald-50 text-emerald-600"
-                            : "bg-primary/10 text-primary hover:bg-primary/15",
-                        )}
-                      >
-                        {isCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                        {isCopied ? "Tersalin" : "Salin"}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </SectionCard>
-        )}
+        <PaymentMethodsSection methods={selectedMethods} className="shadow-md" />
 
         {/* Detailed Expenses & Costs Card */}
         <SectionCard className="p-3 shadow-md overflow-hidden relative">
@@ -666,7 +582,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
                                 </p>
                                 <p
                                   className={cn(
-                                    "text-base font-black tabular-nums",
+                                    "text-base font-bold tabular-nums",
                                     isOwed ? "text-emerald-600" : "text-destructive",
                                   )}
                                 >

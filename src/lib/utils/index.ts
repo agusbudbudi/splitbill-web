@@ -23,11 +23,13 @@ export function formatToIDR(amount: number) {
   }).format(amount);
 }
 
-// Versi ringkas buat stat tile kecil (mis. "1.2Jt", "500Rb") — dipakai bareng
-// di FeatureHighlights (homepage) dan LevelDetailPanel biar formatnya konsisten.
+// Versi ringkas buat stat tile kecil (mis. "1,2 jt", "500 rb") — dipakai bareng
+// di HomeHero (home member) dan LevelDetailPanel biar formatnya konsisten.
 export function formatCompactIDR(amount: number) {
-  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(1)}Jt`;
-  if (amount >= 1_000) return `${Math.round(amount / 1_000)}Rb`;
+  const short = (value: number) => value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
+  if (amount >= 1_000_000_000) return `${short(amount / 1_000_000_000)} M`;
+  if (amount >= 1_000_000) return `${short(amount / 1_000_000)} jt`;
+  if (amount >= 1_000) return `${Math.round(amount / 1_000)} rb`;
   return formatToIDR(amount);
 }
 

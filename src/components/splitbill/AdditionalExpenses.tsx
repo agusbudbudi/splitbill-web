@@ -231,7 +231,7 @@ export const AdditionalExpenses = () => {
                   </div>
                   <span
                     className={cn(
-                      "text-sm font-black block leading-tight",
+                      "text-sm font-bold block leading-tight",
                       adx.amount < 0 ? "text-success" : "text-primary",
                     )}
                   >
@@ -369,7 +369,6 @@ export const AdditionalExpenses = () => {
           isOpen={isAdding}
           onClose={() => setIsAdding(false)}
           title={`Tambah ${selectedType.label}`}
-          showBackButton={false}
           footer={
             <Button
               onClick={handleAdd}
@@ -574,10 +573,9 @@ export const AdditionalExpenses = () => {
           onClose={() => setIsConfirmOpen(false)}
           onConfirm={confirmDelete}
           title="Hapus biaya tambahan ini?"
-          description="Biaya ini akan dihapus dari split bill. Gak bisa dibatalkan."
-          icon={Trash2}
-          confirmText="Ya, Hapus"
-          confirmButtonClassName="bg-destructive text-white shadow-destructive/20"
+          description="Biayanya bakal hilang dari split bill ini."
+          confirmText="Ya, hapus"
+          tone="danger"
         />
     </div>
   );

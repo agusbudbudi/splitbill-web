@@ -79,13 +79,13 @@ export const ParticipantsFormCard = ({
             <label className="text-sm font-bold text-foreground">{participantsLabel}</label>
             <span
               className={cn(
-                "px-2 py-0.5 rounded-full text-[10px] font-black transition-all",
+                "px-2 py-0.5 rounded-full text-[11px] font-bold transition-all",
                 people.length >= minCount
                   ? "bg-green-100 text-green-700"
                   : "bg-primary/10 text-primary",
               )}
             >
-              {people.length} Teman / min. {minCount}
+              {people.length} teman · min. {minCount}
             </span>
           </div>
 
@@ -119,7 +119,7 @@ export const ParticipantsFormCard = ({
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <span className="text-[10px] font-bold text-foreground/70 truncate w-full text-center px-1">
+                  <span className="text-[11px] font-bold text-foreground/70 truncate w-full text-center px-1">
                     {name}
                   </span>
                 </div>

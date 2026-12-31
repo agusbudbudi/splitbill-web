@@ -5,25 +5,17 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useWalletStore } from "@/store/useWalletStore";
 import { Button } from "@/components/ui/Button";
 import { BillSummary, BillSummaryHandle } from "@/components/splitbill/BillSummary";
-import { ArrowLeft } from "lucide-react";
-import { canGoBackInApp } from "@/lib/utils/navigationHistory";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
 import { ReviewBanner } from "@/components/splitbill/ReviewBanner";
 import { AnimatePresence } from "framer-motion";
+import { SplitBillDetailSkeleton } from "@/components/ui/PageSkeletons";
+import { PanelBackButton } from "@/components/ui/PanelBackButton";
 import { SocialReceiptPreviewBanner } from "@/components/splitbill/SocialReceiptPreviewBanner";
 import { MonitorStatusButton } from "@/components/splitbill/MonitorStatusButton";
 import { SplitBillAgainBanner } from "@/components/splitbill/SplitBillAgainBanner";
-import { BillSummarySkeleton } from "@/components/splitbill/BillSummarySkeleton";
 import { BillNotFoundSpot } from "@/components/illustrations/spot/BillNotFoundSpot";
 import { cn } from "@/lib/utils";
-import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider, SectionCard } from "@/components/ui/SectionCard";
+import { FLAT_GAP, FlatSectionsProvider, MEMBER_PANEL_BLEED, SectionCard } from "@/components/ui/SectionCard";
 
-/**
- * Mobile: the panel sits inside the member layout's px-4/py-4 container; this
- * bleeds a gray backdrop to the screen edges so the flat sections read as
- * native full-width blocks (same look as /history/split-bill/[id]).
- */
-const MOBILE_BLEED = cn("max-sm:w-auto max-sm:-mx-4 max-sm:-my-4 max-sm:px-4 max-sm:py-3 max-sm:min-h-[calc(100dvh-var(--member-header-h)-var(--member-banner-h))]", FLAT_BACKDROP);
 import { useBillCalculations } from "@/hooks/useBillCalculations";
 import confetti from "canvas-confetti";
 
@@ -124,15 +116,7 @@ function SplitBillDetailContent() {
   }, [bill, isAuthenticated, id]);
 
   if (isLoading) {
-    return (
-      // Skeleton shaped like the summary that's about to land
-      <div className={cn("w-full max-w-[600px] mx-auto pt-3", MOBILE_BLEED)}>
-        <p className="sr-only" role="status">Memuat detail split bill</p>
-        <FlatSectionsProvider>
-          <BillSummarySkeleton />
-        </FlatSectionsProvider>
-      </div>
-    );
+    return <SplitBillDetailSkeleton />;
   }
 
   if (error || !bill) {
@@ -154,7 +138,7 @@ function SplitBillDetailContent() {
             </Button>
           )}
           <Button
-            onClick={() => router.push("/member/history")}
+            href="/member/history"
             variant={error === "failed" ? "outline" : "default"}
             className={cn("h-12 w-full font-bold", error === "failed" && "border-slate-200 shadow-none")}
           >
@@ -197,34 +181,16 @@ function SplitBillDetailView({
     (bill.selectedPaymentMethodIds || []).includes(m.id)
   );
 
-  const [isSharingFromPreview, setIsSharingFromPreview] = useState(false);
-
-  const handlePreviewShare = () => {
-    setIsSharingFromPreview(true);
-    billSummaryRef.current?.triggerShare();
-    // Reset after a short window
-    setTimeout(() => setIsSharingFromPreview(false), 4000);
-  };
+  // Returns the promise: the share button spins until the image is ready
+  const handlePreviewShare = () => billSummaryRef.current?.triggerShare();
 
   const handleCopyLink = () => {
     billSummaryRef.current?.triggerShareText();
   };
 
   return (
-    <div className={cn("w-full max-w-[600px] mx-auto space-y-4 max-sm:space-y-3", MOBILE_BLEED)}>
-      <button
-        onClick={() =>
-          canGoBackInApp()
-            ? router.back()
-            : router.push("/member/history?tab=split-bill")
-        }
-        className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-primary transition-colors group cursor-pointer"
-      >
-        <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center group-hover:bg-primary/10 transition-colors shrink-0">
-          <ArrowLeft className="w-4 h-4" />
-        </span>
-        Kembali
-      </button>
+    <div className={cn("w-full max-w-[600px] mx-auto space-y-4 max-sm:space-y-3", MEMBER_PANEL_BLEED)}>
+      <PanelBackButton fallbackHref="/member/history?tab=split-bill" />
 
       <div className="relative w-full flex-1 flex flex-col">
         {/* Content section — default background */}
@@ -255,7 +221,6 @@ function SplitBillDetailView({
                   additionalExpenses={bill.additionalExpenses}
                   onShareClick={handlePreviewShare}
                   onCopyLink={handleCopyLink}
-                  isSharing={isSharingFromPreview}
                 />
                 </SectionCard>
 
@@ -284,11 +249,7 @@ function SplitBillDetailView({
 export function SplitBillDetailPanel() {
   return (
     <Suspense
-      fallback={
-        <div className="w-full max-w-[600px] mx-auto flex items-center justify-center py-20">
-          <LoadingIndicator />
-        </div>
-      }
+      fallback={<SplitBillDetailSkeleton />}
     >
       <SplitBillDetailContent />
     </Suspense>

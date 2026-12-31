@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { apiClient } from "@/lib/api/client";
+import { apiClient, type ApiError } from "@/lib/api/client";
 import { API_ENDPOINTS } from "@/lib/constants";
 
 const REVIEW_COOLDOWN_HOURS = 1;
 const REVIEW_COOLDOWN_MS = REVIEW_COOLDOWN_HOURS * 60 * 60 * 1000;
 const LAST_SUBMISSION_KEY = "lastReviewSubmission";
-const OFFLINE_REVIEWS_KEY = "splitBillReviews";
 
 export interface ReviewData {
   rating: number;
@@ -91,34 +90,13 @@ export function useReview() {
     } catch (error) {
       console.error("Error submitting review:", error);
 
-      // Fallback to offline storage
-      try {
-        const offlineReviews = JSON.parse(
-          localStorage.getItem(OFFLINE_REVIEWS_KEY) || "[]",
-        );
-        offlineReviews.push({
-          ...data,
-          timestamp: new Date().toISOString(),
-          synced: false,
-        });
-        localStorage.setItem(
-          OFFLINE_REVIEWS_KEY,
-          JSON.stringify(offlineReviews),
-        );
-
-        const now = new Date().toISOString();
-        localStorage.setItem(LAST_SUBMISSION_KEY, now);
-        setRemainingCooldown(REVIEW_COOLDOWN_MS);
-
-        return {
-          success: true,
-          message:
-            "Review tersimpan secara lokal. Akan disinkronkan saat koneksi tersedia.",
-          rewardEarned: false,
-        };
-      } catch (localError) {
-        throw new Error("Gagal mengirim review. Silakan coba lagi.");
-      }
+      // Nothing was saved, so no cooldown: the user can try again right away
+      const { status, message } = error as Partial<ApiError>;
+      throw new Error(
+        status && status < 500 && message
+          ? message
+          : "Ulasan gagal dikirim. Cek koneksi internet kamu, lalu coba lagi.",
+      );
     } finally {
       setIsSubmitting(false);
     }

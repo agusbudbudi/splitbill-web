@@ -148,7 +148,7 @@ export const TutorialOverlay = ({
         {spotlightRect && (
           <div
             // Square on mobile, matching the full-bleed sections it highlights
-            className="absolute rounded-none sm:rounded-xl bg-transparent shadow-[0_0_0_9999px_rgba(15,23,42,0.62)] ring-2 ring-white/80 transition-all duration-500 ease-in-out"
+            className="absolute rounded-none sm:rounded-sm bg-transparent shadow-[0_0_0_9999px_rgba(15,23,42,0.62)] ring-2 ring-white/80 transition-all duration-500 ease-in-out"
             style={{
               top: spotlightRect.top,
               left: spotlightRect.left,
@@ -168,7 +168,7 @@ export const TutorialOverlay = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className={cn(
-              "pointer-events-auto flex w-full flex-col rounded-xl bg-white p-4",
+              "pointer-events-auto flex w-full flex-col rounded-sm bg-white p-4",
               spotlightRect ? "absolute" : "static",
             )}
             style={{

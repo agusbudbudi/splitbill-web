@@ -5,6 +5,7 @@ import { Star, Check, ChevronRight } from "lucide-react";
 import { useReview } from "@/hooks/useReview";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { toast } from "sonner";
+import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/utils";
 import { trackChatBill } from "@/lib/gtag";
 
@@ -167,6 +168,7 @@ export function ReviewInputCard({ isCompleted, onSuccess }: ReviewInputCardProps
                 disabled={isSubmitting}
                 className="flex-1 h-9 rounded-sm bg-primary text-white font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-primary/90 active:scale-[0.98] transition shadow-md shadow-primary/20 disabled:opacity-50 cursor-pointer"
               >
+                {isSubmitting && <Spinner />}
                 {isSubmitting ? "Mengirim..." : "Kirim Review"}
               </button>
             </div>

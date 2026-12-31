@@ -1,21 +1,21 @@
-import React, { useEffect, useState } from "react";
+"use client";
+
+import React from "react";
 import { Button } from "@/components/ui/Button";
-import { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { createPortal } from "react-dom";
+import { ModalFrame } from "@/components/ui/ModalFrame";
 
 interface ConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  /** A short question: "Hapus item ini?" */
   title: string;
-  description: React.ReactNode;
-  icon: LucideIcon;
+  /** What happens next, in one sentence. */
+  description?: React.ReactNode;
   confirmText?: string;
   cancelText?: string;
-  confirmButtonClassName?: string;
   isLoading?: boolean;
-  /** "danger" = red icon and confirm (deletes). Inferred from a destructive confirmButtonClassName. */
+  /** "danger" = red confirm button, for deleting or losing something. */
   tone?: "default" | "danger";
 }
 
@@ -25,86 +25,40 @@ export function ConfirmationModal({
   onConfirm,
   title,
   description,
-  icon: Icon,
-  confirmText = "Ya, Simpan",
+  confirmText = "Ya, simpan",
   cancelText = "Batal",
-  confirmButtonClassName,
   isLoading = false,
-  tone,
+  tone = "default",
 }: ConfirmationModalProps) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Escape cancels (unless an action is in flight)
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isLoading) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, isLoading, onClose]);
-
-  if (!isOpen || !mounted) return null;
-
-  // Callers that already pass a red confirm button get the danger look everywhere
-  const resolvedTone = tone ?? (confirmButtonClassName?.includes("destructive") ? "danger" : "default");
-  const isDanger = resolvedTone === "danger";
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[999] flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isLoading) onClose();
-      }}
+  return (
+    <ModalFrame
+      isOpen={isOpen}
+      onDismiss={isLoading ? undefined : onClose}
+      role="alertdialog"
+      title={title}
+      description={description}
     >
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirmation-title"
-        className="w-full max-w-sm rounded-xl bg-white p-6 animate-in zoom-in-95 duration-200"
-      >
-        <div className="flex flex-col items-center text-center">
-          <div
-            className={cn(
-              "flex h-14 w-14 items-center justify-center rounded-full",
-              isDanger ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary",
-            )}
-          >
-            <Icon className="h-7 w-7" />
-          </div>
-          <h3 id="confirmation-title" className="mt-4 text-lg font-bold text-foreground text-balance">
-            {title}
-          </h3>
-          <div className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{description}</div>
-          <div className="mt-6 flex w-full gap-3">
-            <Button
-              variant="outline"
-              onClick={onClose}
-              disabled={isLoading}
-              className="h-12 flex-1 border-slate-200 font-semibold text-foreground cursor-pointer"
-            >
-              {cancelText}
-            </Button>
-            <Button
-              onClick={onConfirm}
-              loading={isLoading}
-              className={cn(
-                "h-12 flex-1 font-bold cursor-pointer",
-                isDanger ? "bg-destructive text-white hover:bg-destructive/90" : "bg-primary text-white",
-                confirmButtonClassName,
-                "shadow-none",
-              )}
-            >
-              {confirmText}
-            </Button>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onClose}
+          disabled={isLoading}
+          autoFocus
+          className="h-12 bg-slate-100 px-3 font-bold text-foreground hover:bg-slate-200 hover:text-foreground"
+        >
+          {cancelText}
+        </Button>
+        <Button
+          type="button"
+          variant={tone === "danger" ? "destructive" : "default"}
+          onClick={onConfirm}
+          loading={isLoading}
+          className="h-12 px-3 font-bold"
+        >
+          {confirmText}
+        </Button>
       </div>
-    </div>,
-    document.body,
+    </ModalFrame>
   );
 }

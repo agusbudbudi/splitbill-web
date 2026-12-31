@@ -215,8 +215,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   paymentIcon: {
-    width: 32,
+    // Most bank logos are wide
+    width: 52,
     height: 32,
+    padding: 5,
     backgroundColor: "#ffffff",
     borderRadius: 4,
     justifyContent: "center",

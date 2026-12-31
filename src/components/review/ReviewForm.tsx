@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { Star } from "lucide-react";
 import { toast } from "sonner";
 import { GiftMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { RatingSpot } from "@/components/illustrations/spot/RatingSpot";
+import { StarRating } from "@/components/review/StarRating";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Field, fieldErrorProps } from "@/components/ui/Field";
@@ -15,8 +15,6 @@ import { useReview } from "@/hooks/useReview";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/utils/haptics";
-
-const RATING_LABELS = ["Kecewa", "Kurang", "Lumayan", "Suka", "Suka banget"];
 
 const FIELD_ID = { review: "review-text", name: "review-name", email: "review-email", phone: "review-phone" };
 type FieldErrors = Partial<Record<"review" | "email" | "phone", string>>;
@@ -29,7 +27,6 @@ export function ReviewForm() {
   const { user, isAuthenticated, getCurrentUser } = useAuthStore();
 
   const [rating, setRating] = useState(5);
-  const [hoverRating, setHoverRating] = useState(0);
   // null until typed in: shows the account's value, and can still be cleared
   const [nameInput, setNameInput] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState<string | null>(null);
@@ -42,7 +39,6 @@ export function ReviewForm() {
   const account = isAuthenticated ? user : null;
   const name = nameInput ?? account?.name ?? "";
   const email = emailInput ?? account?.email ?? "";
-  const shownRating = hoverRating || rating;
 
   const clearError = (field: keyof FieldErrors) => setErrors((prev) => ({ ...prev, [field]: undefined }));
 
@@ -157,41 +153,9 @@ export function ReviewForm() {
                 <legend className="sr-only">Rating</legend>
                 <RatingSpot className="h-24 w-24" />
                 <h2 className="mt-1 text-base font-bold text-foreground">Gimana pengalaman kamu pakai SplitBill?</h2>
-                <div className="mt-3 flex" onMouseLeave={() => setHoverRating(0)}>
-                  {RATING_LABELS.map((label, i) => {
-                    const star = i + 1;
-                    return (
-                      <label
-                        key={star}
-                        onMouseEnter={() => setHoverRating(star)}
-                        className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary motion-reduce:transition-none"
-                      >
-                        <input
-                          type="radio"
-                          name="rating"
-                          value={star}
-                          checked={rating === star}
-                          onChange={() => {
-                            haptic();
-                            setRating(star);
-                          }}
-                          aria-label={`${star} bintang, ${label}`}
-                          className="sr-only"
-                        />
-                        <Star
-                          aria-hidden
-                          className={cn(
-                            "h-9 w-9 transition-colors",
-                            shownRating >= star ? "fill-amber-400 text-amber-400" : "fill-slate-100 text-slate-300",
-                          )}
-                        />
-                      </label>
-                    );
-                  })}
+                <div className="mt-3">
+                  <StarRating name="rating" value={rating} onChange={setRating} />
                 </div>
-                <p aria-hidden className="mt-1 text-sm font-semibold text-foreground">
-                  {RATING_LABELS[shownRating - 1]}
-                </p>
               </fieldset>
             </SectionCard>
 

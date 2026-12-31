@@ -7,7 +7,7 @@ import { Header } from "@/components/layout/Header";
 import { StepperV2 } from "@/components/splitbill/StepperV2";
 import { Button } from "@/components/ui/Button";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { FlowPageSkeleton } from "@/components/ui/PageSkeletons";
 import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider } from "@/components/ui/SectionCard";
 import { useAuthStore } from "@/lib/stores/authStore";
 import { useInvoiceStore } from "@/lib/stores/invoiceStore";
@@ -178,11 +178,7 @@ function InvoiceCreateContent() {
 export default function InvoiceCreatePage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background">
-          <LoadingIndicator />
-        </div>
-      }
+      fallback={<FlowPageSkeleton title={STEP_TITLES[1]} />}
     >
       <InvoiceCreateContent />
     </Suspense>

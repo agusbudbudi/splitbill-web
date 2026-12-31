@@ -1731,7 +1731,6 @@ const SplitBillContent = () => {
         isOpen={showTotalMismatchModal}
         onClose={() => setShowTotalMismatchModal(false)}
         title="Total belum cocok sama struk"
-        showBackButton={false}
         footer={
           <div className="grid grid-cols-2 gap-3">
             <Button
@@ -1831,7 +1830,6 @@ const SplitBillContent = () => {
 
       <DropOffSurveyBottomSheet
         isOpen={isSurveyOpen}
-        onClose={handleSurveyComplete}
         onComplete={handleSurveyComplete}
         step={surveyTriggerStep}
       />

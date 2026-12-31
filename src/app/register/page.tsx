@@ -5,11 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthNotice } from "@/components/auth/AuthNotice";
 import { RegisterForm } from "@/components/auth/RegisterForm";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { AuthFormSkeleton } from "@/components/ui/PageSkeletons";
 import { getSafeRedirect, withRedirect } from "@/lib/auth/redirect";
 import { getErrorMessage } from "@/lib/auth/utils";
 import { trackAuth } from "@/lib/gtag";
 import { useAuthStore } from "@/lib/stores/authStore";
+
+const TITLE = "Buat akun SplitBill";
+const DESCRIPTION = "Gratis. Split bill kamu tersimpan dan gampang dibagikan.";
 
 function RegisterPageContent() {
   const router = useRouter();
@@ -43,8 +46,8 @@ function RegisterPageContent() {
 
   return (
     <AuthLayout
-      title="Buat akun SplitBill"
-      description="Gratis. Split bill kamu tersimpan dan gampang dibagikan."
+      title={TITLE}
+      description={DESCRIPTION}
       switchText="Udah punya akun?"
       switchLabel="Masuk"
       switchHref={withRedirect("/login", redirect)}
@@ -61,9 +64,9 @@ export default function RegisterPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-dvh items-center justify-center bg-white">
-          <LoadingIndicator />
-        </div>
+        <AuthLayout title={TITLE} description={DESCRIPTION}>
+          <AuthFormSkeleton />
+        </AuthLayout>
       }
     >
       <RegisterPageContent />

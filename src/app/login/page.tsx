@@ -6,13 +6,16 @@ import { AuthLayout } from "@/components/auth/AuthLayout";
 import { AuthNotice } from "@/components/auth/AuthNotice";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { Button } from "@/components/ui/Button";
-import { LoadingIndicator } from "@/components/ui/LoadingIndicator";
+import { AuthFormSkeleton } from "@/components/ui/PageSkeletons";
 import { resendVerification } from "@/lib/api/auth";
 import type { ApiError } from "@/lib/api/client";
 import { getSafeRedirect, withRedirect } from "@/lib/auth/redirect";
 import { getErrorMessage } from "@/lib/auth/utils";
 import { trackAuth } from "@/lib/gtag";
 import { useAuthStore, type LoginCredentials } from "@/lib/stores/authStore";
+
+const TITLE = "Masuk ke SplitBill";
+const DESCRIPTION = "Lanjutin split bill bareng teman kamu.";
 
 function LoginPageContent() {
   const router = useRouter();
@@ -75,8 +78,8 @@ function LoginPageContent() {
 
   return (
     <AuthLayout
-      title="Masuk ke SplitBill"
-      description="Lanjutin split bill bareng teman kamu."
+      title={TITLE}
+      description={DESCRIPTION}
       switchText="Belum punya akun?"
       switchLabel="Daftar"
       switchHref={withRedirect("/register", redirect)}
@@ -120,9 +123,9 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-dvh items-center justify-center bg-white">
-          <LoadingIndicator />
-        </div>
+        <AuthLayout title={TITLE} description={DESCRIPTION}>
+          <AuthFormSkeleton />
+        </AuthLayout>
       }
     >
       <LoginPageContent />

@@ -87,7 +87,6 @@ export const FriendForm = ({ isOpen, onClose, editFriendId }: FriendFormProps) =
       isOpen={isOpen}
       onClose={onClose}
       title={editFriendId ? "Edit teman" : "Tambah teman"}
-      showBackButton={false}
       footer={
         <Button onClick={handleSave} className="w-full h-12 text-base font-bold">
           {editFriendId ? (

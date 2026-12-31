@@ -50,7 +50,7 @@ export function AuthModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      showBackButton={false}
+      ariaLabel={title}
     >
       <div className="flex flex-col items-center text-center px-1 pt-1 pb-2">
         {/* Illustration: shown whole (no circle crop) */}

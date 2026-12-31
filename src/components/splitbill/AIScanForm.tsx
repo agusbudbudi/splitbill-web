@@ -770,7 +770,6 @@ export const AIScanForm = ({
           isOpen={!!pendingImport}
           onClose={() => setPendingImport(null)}
           title="Siapa yang bayar bill ini?"
-          showBackButton={false}
           footer={
             <Button
               variant="ghost"

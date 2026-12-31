@@ -1,19 +1,28 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "framer-motion";
 import { ArrowLeft, X } from "lucide-react";
+import { useIsHydrated } from "@/hooks/useClientOnly";
 import { cn } from "@/lib/utils";
 
 interface BottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  /** One short line under the title. */
+  description?: string;
+  /** Names the sheet for screen readers when there is no `title`. */
+  ariaLabel?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   /** Ignored when fullScreen is true. */
   maxHeight?: string;
+  /**
+   * Arrow on the left instead of the X on the right. Defaults to true for full
+   * screen sheets, and when `onBack` or `headerAction` is given.
+   */
   showBackButton?: boolean;
   /** Header back arrow handler, for multi-step sheets. Defaults to onClose; overlay still calls onClose. */
   onBack?: () => void;
@@ -31,6 +40,21 @@ interface BottomSheetProps {
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
+const subscribeDesktop = (onChange: () => void) => {
+  const mq = window.matchMedia(DESKTOP_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
+const useIsDesktop = () =>
+  useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches, () => false);
+
+/** How far (px) or how fast (px/s) to pull the sheet down to close it. */
+const CLOSE_OFFSET = 110;
+const CLOSE_VELOCITY = 600;
+
+const ICON_BUTTON_CLASS =
+  "flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-slate-100 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary";
+
 /**
  * Open sheets across the app. Body scroll is locked while any is open, so a
  * nested sheet closing (e.g. FriendForm inside a bucket sheet) doesn't unlock
@@ -42,26 +66,28 @@ export const BottomSheet = ({
   isOpen,
   onClose,
   title,
+  description,
+  ariaLabel,
   children,
   footer,
-  maxHeight = "90vh",
-  showBackButton = true,
+  maxHeight = "90dvh",
   onBack,
   headerAction,
   subHeader,
   fullScreen = false,
+  showBackButton = fullScreen || !!onBack || !!headerAction,
 }: BottomSheetProps) => {
-  const [mounted, setMounted] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(false);
+  const isHydrated = useIsHydrated();
+  const isDesktop = useIsDesktop();
+  const reduceMotion = useReducedMotion();
+  const dragControls = useDragControls();
+  const id = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
 
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    setMounted(true);
-    const mq = window.matchMedia(DESKTOP_QUERY);
-    setIsDesktop(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -73,21 +99,67 @@ export const BottomSheet = ({
     };
   }, [isOpen]);
 
-  if (!mounted) return null;
+  // Escape, and keyboard focus that moves into the sheet and back out again
+  useEffect(() => {
+    if (!isOpen || !isHydrated) return;
+    const panel = panelRef.current;
+    const opener = document.activeElement as HTMLElement | null;
+    // An autoFocus field inside already has it
+    if (panel && !panel.contains(opener)) panel.focus({ preventScroll: true });
 
-  const panelMotion = isDesktop
-    ? {
-      initial: { opacity: 0, scale: 0.96, y: 12 },
-      animate: { opacity: 1, scale: 1, y: 0 },
-      exit: { opacity: 0, scale: 0.96, y: 12 },
-      transition: { duration: 0.2, ease: "easeOut" as const },
-    }
-    : {
-      initial: { y: "100%" },
-      animate: { y: 0 },
-      exit: { y: "100%" },
-      transition: { duration: 0.3, ease: "easeOut" as const },
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Only the one on top: a sheet or modal opened from here comes later in the page
+      const dialogs = document.querySelectorAll('[aria-modal="true"]');
+      if (dialogs[dialogs.length - 1] === panelRef.current) onCloseRef.current();
     };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      const active = document.activeElement;
+      const isFocusLeftBehind = !active || active === document.body || !!panel?.contains(active);
+      if (isFocusLeftBehind && opener?.isConnected && !panel?.contains(opener)) {
+        opener.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen, isHydrated]);
+
+  if (!isHydrated) return null;
+
+  const canDrag = !fullScreen && !isDesktop;
+  const startDrag = canDrag ? (e: React.PointerEvent) => dragControls.start(e) : undefined;
+  const handleDragEnd = (_: unknown, { offset, velocity }: PanInfo) => {
+    if (offset.y > CLOSE_OFFSET || (offset.y > 0 && velocity.y > CLOSE_VELOCITY)) onClose();
+  };
+
+  const hasHeader = !!title || showBackButton || !!headerAction;
+
+  const panelMotion = reduceMotion
+    ? {
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
+      exit: { opacity: 0 },
+      transition: { duration: 0.15 },
+    }
+    : isDesktop
+      ? {
+        initial: { opacity: 0, scale: 0.96, y: 12 },
+        animate: { opacity: 1, scale: 1, y: 0 },
+        exit: { opacity: 0, scale: 0.96, y: 12 },
+        transition: { duration: 0.2, ease: "easeOut" as const },
+      }
+      : {
+        initial: { y: "100%" },
+        animate: { y: 0 },
+        exit: { y: "100%" },
+        transition: { duration: 0.3, ease: "easeOut" as const },
+      };
+
+  const closeButton = (
+    <button type="button" aria-label="Tutup" onClick={onClose} className={ICON_BUTTON_CLASS}>
+      <X className="h-5 w-5" aria-hidden />
+    </button>
+  );
 
   return createPortal(
     <AnimatePresence>
@@ -100,78 +172,91 @@ export const BottomSheet = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/50"
             onClick={onClose}
           />
 
           {/* Sheet / Modal Content */}
           <motion.div
             key="panel"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? `${id}-title` : undefined}
+            aria-label={title ? undefined : ariaLabel}
+            aria-describedby={description ? `${id}-description` : undefined}
+            tabIndex={-1}
             {...panelMotion}
+            drag={canDrag ? "y" : false}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 1 }}
+            onDragEnd={handleDragEnd}
             className={cn(
-              "relative w-full max-w-[600px] lg:max-w-lg bg-white shadow-2xl overflow-hidden flex flex-col",
-              fullScreen
-                ? "h-[100dvh] lg:h-auto lg:max-h-[85vh] lg:rounded-sm lg:my-8"
-                : "rounded-t-sm lg:rounded-sm lg:my-8",
+              "relative flex w-full max-w-[600px] flex-col overflow-hidden bg-white outline-none lg:my-8 lg:max-w-lg lg:rounded-sm",
+              fullScreen ? "h-[100dvh] lg:h-auto lg:max-h-[85vh]" : "rounded-t-sm",
             )}
             style={fullScreen ? undefined : { maxHeight }}
           >
-            {/* Handle */}
-            {!fullScreen && (
-              <div
-                className="w-full flex justify-center pt-2 pb-1 cursor-pointer lg:hidden"
-                onClick={onClose}
-              >
-                <div className="w-12 h-1.5 rounded-full bg-muted/40" />
-              </div>
-            )}
+            {/* Handle and header: pull down to close */}
+            <div onPointerDown={startDrag} className={cn("shrink-0", canDrag && "touch-none")}>
+              {!fullScreen && (
+                <div aria-hidden className={cn("flex justify-center pt-2 lg:hidden", !hasHeader && "pb-2")}>
+                  <div className="h-1 w-10 rounded-full bg-slate-300" />
+                </div>
+              )}
 
-            {/* Header */}
-            {(title || showBackButton || headerAction) && (
-              <div className="flex items-center justify-between px-6 py-2 border-b border-primary/5 shrink-0">
-                <div className="flex items-center gap-2">
+              {hasHeader && (
+                <div className="flex min-h-14 items-center gap-1 border-b border-slate-200/70 px-4 py-1.5">
                   {showBackButton && (
                     <button
                       type="button"
                       aria-label="Kembali"
                       onClick={onBack ?? onClose}
-                      className="p-2 -ml-2 text-muted-foreground hover:text-foreground rounded-full hover:bg-muted/10 transition-colors cursor-pointer"
+                      className={cn(ICON_BUTTON_CLASS, "-ml-3")}
                     >
-                      <ArrowLeft className="w-5 h-5" />
+                      <ArrowLeft className="h-5 w-5" aria-hidden />
                     </button>
                   )}
-                  {title && <h2 className="text-lg font-bold">{title}</h2>}
+                  <div className="min-w-0 flex-1 py-1">
+                    {title && (
+                      <h2 id={`${id}-title`} className="break-words text-lg font-bold leading-snug text-foreground">
+                        {title}
+                      </h2>
+                    )}
+                    {description && (
+                      <p id={`${id}-description`} className="text-pretty text-xs text-muted-foreground">
+                        {description}
+                      </p>
+                    )}
+                  </div>
+                  {(headerAction || !showBackButton) && (
+                    <div className="-mr-3 flex shrink-0">{headerAction ?? closeButton}</div>
+                  )}
                 </div>
-                {headerAction
-                  ? headerAction
-                  : !showBackButton && (
-                    <button
-                      type="button"
-                      aria-label="Tutup"
-                      onClick={onClose}
-                      className="p-2 -mr-2 text-muted-foreground hover:text-foreground rounded-full hover:bg-muted/10 transition-colors cursor-pointer"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  )}
-              </div>
-            )}
+              )}
+            </div>
+
+            {/* No header, still a way out */}
+            {!hasHeader && <div className="absolute right-1 top-1 z-10">{closeButton}</div>}
 
             {/* Sub-header (e.g. step progress) — flush under header, full width */}
-            {subHeader && (
-              <div className="shrink-0 border-b border-primary/5">
-                {subHeader}
-              </div>
-            )}
+            {subHeader && <div className="shrink-0 border-b border-slate-200/70">{subHeader}</div>}
 
-            {/* Scrollable Content */}
-            <div className="flex-1 overflow-y-auto p-4">
+            {/* Scrollable Content. Without a footer it also clears the home indicator. */}
+            <div
+              className={cn(
+                "flex-1 overflow-y-auto overscroll-contain p-4",
+                !footer && "pb-[var(--safe-bottom)] lg:pb-4",
+              )}
+            >
               {children}
             </div>
 
             {/* Footer */}
             {footer && (
-              <div className="p-4 border-t border-primary/5 bg-background shrink-0">
+              <div className="shrink-0 border-t border-slate-200/70 bg-white px-4 pb-[var(--safe-bottom)] pt-3 lg:pb-4 lg:pt-4">
                 {footer}
               </div>
             )}
@@ -179,6 +264,6 @@ export const BottomSheet = ({
         </div>
       )}
     </AnimatePresence>,
-    document.body
+    document.body,
   );
 };

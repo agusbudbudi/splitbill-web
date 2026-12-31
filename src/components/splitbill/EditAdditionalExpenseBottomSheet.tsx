@@ -154,7 +154,7 @@ export const EditAdditionalExpenseBottomSheet = ({
           type="button"
           onClick={handleDelete}
           aria-label="Hapus biaya tambahan"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
+          className="flex h-11 w-11 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10 cursor-pointer"
         >
           <Trash2 className="h-5 w-5" />
         </button>

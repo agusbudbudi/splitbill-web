@@ -201,6 +201,7 @@ Elemen mengambang menempel di tepi layar dan tidak boleh menutupi nominal. Di HP
 | Tombol | [Button](src/components/ui/Button.tsx): `default` untuk aksi utama, `outline` untuk alternatif, `ghost` untuk aksi ringan |
 | Input | [Input](src/components/ui/Input.tsx), [CurrencyInput](src/components/ui/CurrencyInput.tsx) |
 | Centang satu pilihan | [Checkbox](src/components/ui/Checkbox.tsx), dibungkus `<label>` supaya seluruh barisnya bisa ditekan |
+| Rating bintang | [StarRating](src/components/review/StarRating.tsx), di dalam `fieldset` |
 | Pilih 1 dari 2–3 tampilan | [SegmentedControl](src/components/ui/SegmentedControl.tsx) |
 | Form atau pilihan tambahan | [BottomSheet](src/components/ui/BottomSheet.tsx) (menjadi modal mulai 1024px) |
 | Konfirmasi | [ConfirmationModal](src/components/ui/ConfirmationModal.tsx): judul berupa pertanyaan, satu kalimat akibatnya, dua tombol, tanpa ikon. Hapus memakai `tone="danger"` |
@@ -312,6 +313,7 @@ Contoh: [HistoryTab.tsx](src/components/wallet/HistoryTab.tsx).
 - Font input di HP 16px supaya iOS tidak zoom. `Input` sudah mengaturnya.
 - Saran ditawarkan sebagai tombol. Jangan mengubah teks yang sedang diketik user.
 - Form tambahan dibuka di `BottomSheet`, bukan disisipkan di tengah halaman. Tombol simpan ada di `footer` sheet.
+- Kepala `BottomSheet` punya satu jalan keluar: silang di kanan (bawaan), atau panah kembali di kiri untuk sheet layar penuh, sheet beberapa langkah (`onBack`), dan sheet dengan `headerAction`. Penjelasan satu baris diisi lewat `description`. Sheet juga tertutup dengan tarikan ke bawah, ketukan di luar, dan Escape. Jarak aman di bawah sudah diurus sheet, jadi isinya jangan diberi `pb-safe` lagi.
 - Isi default yang paling masuk akal, misalnya biaya tambahan langsung dibagi ke semua orang.
 
 ---

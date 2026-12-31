@@ -181,7 +181,7 @@ export const AddPaymentMethodBottomSheet = ({
         ) : undefined
       }
     >
-      <div className="pb-safe">
+      <div>
         {step === "pick" && (
           <div className="space-y-4 animate-in fade-in duration-200">
             <p className="px-1 text-sm text-muted-foreground">

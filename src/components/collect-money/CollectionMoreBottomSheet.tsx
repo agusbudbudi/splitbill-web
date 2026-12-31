@@ -20,7 +20,7 @@ export const CollectionMoreBottomSheet = ({
   isArchived,
 }: CollectionMoreBottomSheetProps) => {
   return (
-    <BottomSheet isOpen={isOpen} onClose={onClose} title="Opsi Lainnya" showBackButton={false}>
+    <BottomSheet isOpen={isOpen} onClose={onClose} title="Opsi Lainnya">
       <div className="space-y-2">
         {/* Archive Action */}
         <button

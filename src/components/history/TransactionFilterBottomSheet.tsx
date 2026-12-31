@@ -90,7 +90,6 @@ export const TransactionFilterBottomSheet = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Filter tanggal"
-      showBackButton={false}
       footer={
         <div className="grid grid-cols-2 gap-3">
           <Button

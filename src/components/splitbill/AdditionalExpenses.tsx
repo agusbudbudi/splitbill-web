@@ -369,7 +369,6 @@ export const AdditionalExpenses = () => {
           isOpen={isAdding}
           onClose={() => setIsAdding(false)}
           title={`Tambah ${selectedType.label}`}
-          showBackButton={false}
           footer={
             <Button
               onClick={handleAdd}

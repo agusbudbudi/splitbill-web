@@ -23,7 +23,6 @@ const routeConfigs: RouteConfig[] = [
   { path: "/", lastModified: "2026-10-10" },
   { path: "/blog", lastModified: "2026-10-10" },
   { path: "/all-feature", lastModified: "2026-10-10" },
-  { path: "/split-bill", lastModified: "2026-10-10" },
   { path: "/split-bill/cara-pakai", lastModified: "2026-09-14" },
   { path: "/split-bill-liburan", lastModified: "2026-09-12" },
   { path: "/split-later/cara-pakai", lastModified: "2026-09-14" },

@@ -77,7 +77,7 @@ export default function BlogDetailClient({
 }: BlogDetailClientProps) {
   const router = useRouter();
   const articleRef = useRef<HTMLDivElement>(null);
-  const shareUrl = `https://www.splitbill.my.id/blog/${blog.slug}`;
+  const shareUrl = `https://splitbill.my.id/blog/${blog.slug}`;
   const categoryHref = `/blog/category/${slugify(blog.category)}`;
   const activeHeadingId = useActiveHeading(headings);
 

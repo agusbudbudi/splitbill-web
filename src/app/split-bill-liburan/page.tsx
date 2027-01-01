@@ -42,7 +42,7 @@ import { HomepageFooter } from "@/components/homepage/HomepageFooter";
 import { HomepageNavbar } from "@/components/homepage/HomepageNavbar";
 
 const PAGE_PATH = "/split-bill-liburan";
-const PAGE_URL = "https://www.splitbill.my.id/split-bill-liburan";
+const PAGE_URL = "https://splitbill.my.id/split-bill-liburan";
 const OG_IMAGE = "/img/promoBanner-split-later-new.jpg";
 
 export const metadata: Metadata = buildMetadata({
@@ -66,7 +66,7 @@ export default async function SplitBillLiburanPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://splitbill.my.id" },
       { "@type": "ListItem", position: 2, name: "Split Bill Liburan", item: PAGE_URL },
     ],
   };

@@ -25,7 +25,7 @@ import {
   type FeatureGridItem,
 } from "@/components/cara-pakai";
 
-const PAGE_URL = "https://www.splitbill.my.id/all-feature";
+const PAGE_URL = "https://splitbill.my.id/all-feature";
 const OG_IMAGE = "/img/cara-pakai/split-bill/hero-split-bill-cara-pakai-new.png";
 
 export const metadata: Metadata = buildMetadata({
@@ -126,7 +126,7 @@ export default function AllFeaturePage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://splitbill.my.id" },
       { "@type": "ListItem", position: 2, name: "Semua Fitur", item: PAGE_URL },
     ],
   };
@@ -139,7 +139,7 @@ export default function AllFeaturePage() {
       "@type": "ListItem",
       position: index + 1,
       name: item.title,
-      url: `https://www.splitbill.my.id${item.href}`,
+      url: `https://splitbill.my.id${item.href}`,
     })),
   };
 

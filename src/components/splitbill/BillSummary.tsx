@@ -167,7 +167,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
         const fileName = `SplitBill-${activityName?.replace(/\s+/g, "-") || "Summary"}-${new Date().getTime()}.png`;
         const currentUrl =
           typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
-        const origin = typeof window !== "undefined" ? window.location.origin : "https://www.splitbill.my.id";
+        const origin = typeof window !== "undefined" ? window.location.origin : "https://splitbill.my.id";
         const shareUrl = billData?.id ? `${origin}/history/split-bill/${billData.id}` : currentUrl;
 
         const instructionsText = activeInstructions.length > 0
@@ -178,7 +178,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
           ? "\n\nMetode Pembayaran:\n" + selectedMethods.map(m => `• ${m.providerName} - ${m.accountNumber || m.phoneNumber} (a.n. ${m.accountName})`).join("\n")
           : "";
 
-        const caption = `💸 Habis seru-seruan bareng di "${activityName || "Makan-makan"}"!\n\nTotal tagihannya ${formatToIDR(totalSpent)}. Biar pertemanan makin asik, yuk lunasin tagihannya ya! 😉✨${instructionsText}${paymentMethodsText}\n\nCek rincian lengkapnya di sini:\n🔗 ${shareUrl}\n\nPowered by www.splitbill.my.id`;
+        const caption = `💸 Habis seru-seruan bareng di "${activityName || "Makan-makan"}"!\n\nTotal tagihannya ${formatToIDR(totalSpent)}. Biar pertemanan makin asik, yuk lunasin tagihannya ya! 😉✨${instructionsText}${paymentMethodsText}\n\nCek rincian lengkapnya di sini:\n🔗 ${shareUrl}\n\nPowered by splitbill.my.id`;
 
         // Pre-copy text to clipboard as many apps ignore 'text' when 'files' are shared
         try {
@@ -243,7 +243,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
     const handleShareText = async () => {
       const currentUrl =
         typeof window !== "undefined" ? window.location.href.split("?")[0] : "";
-      const origin = typeof window !== "undefined" ? window.location.origin : "https://www.splitbill.my.id";
+      const origin = typeof window !== "undefined" ? window.location.origin : "https://splitbill.my.id";
       const shareUrl = billData?.id ? `${origin}/history/split-bill/${billData.id}` : currentUrl;
 
       const instructionsText = activeInstructions.length > 0
@@ -254,7 +254,7 @@ export const BillSummary = React.forwardRef<BillSummaryHandle, BillSummaryProps>
         ? "\n\nMetode Pembayaran:\n" + selectedMethods.map(m => `• ${m.providerName} - ${m.accountNumber || m.phoneNumber} (a.n. ${m.accountName})`).join("\n")
         : "";
 
-      const caption = `💸 Habis seru-seruan bareng di "${activityName || "Makan-makan"}"!\n\nTotal tagihannya ${formatToIDR(totalSpent)}. Biar pertemanan makin asik, yuk lunasin tagihannya ya! 😉✨${instructionsText}${paymentMethodsText}\n\nCek rincian lengkapnya di sini:\n🔗 ${shareUrl}\n\nPowered by www.splitbill.my.id`;
+      const caption = `💸 Habis seru-seruan bareng di "${activityName || "Makan-makan"}"!\n\nTotal tagihannya ${formatToIDR(totalSpent)}. Biar pertemanan makin asik, yuk lunasin tagihannya ya! 😉✨${instructionsText}${paymentMethodsText}\n\nCek rincian lengkapnya di sini:\n🔗 ${shareUrl}\n\nPowered by splitbill.my.id`;
 
       if (
         typeof navigator !== "undefined" &&

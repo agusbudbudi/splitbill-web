@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const SITE_URL = "https://www.splitbill.my.id";
+export const SITE_URL = "https://splitbill.my.id";
 export const SITE_NAME = "SplitBill";
 export const SITE_LOCALE = "id_ID";
 

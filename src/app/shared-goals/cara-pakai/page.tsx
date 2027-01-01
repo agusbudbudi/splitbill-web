@@ -36,7 +36,7 @@ import {
 import { getFaqs } from "@/lib/faq";
 import { FAQSectionHomepage } from "@/components/homepage/FAQSectionHomepage";
 
-const PAGE_URL = "https://www.splitbill.my.id/shared-goals/cara-pakai";
+const PAGE_URL = "https://splitbill.my.id/shared-goals/cara-pakai";
 const OG_IMAGE = "/img/cara-pakai/shared-goals/hero-shared-goals-cara-pakai.png";
 
 export const metadata: Metadata = buildMetadata({
@@ -153,8 +153,8 @@ export default async function SharedGoalsCaraPakaiPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
-      { "@type": "ListItem", position: 2, name: "Shared Goals", item: "https://www.splitbill.my.id/shared-goals" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://splitbill.my.id" },
+      { "@type": "ListItem", position: 2, name: "Shared Goals", item: "https://splitbill.my.id/shared-goals" },
       { "@type": "ListItem", position: 3, name: "Cara Pakai", item: PAGE_URL },
     ],
   };
@@ -165,7 +165,7 @@ export default async function SharedGoalsCaraPakaiPage() {
     name: "Cara Pakai Shared Goals",
     description:
       "Panduan lengkap nabung bareng pakai fitur Shared Goals, dari buat goal sampai share progress ke teman.",
-    image: `https://www.splitbill.my.id${OG_IMAGE}`,
+    image: `https://splitbill.my.id${OG_IMAGE}`,
     totalTime: "PT5M",
     step: [
       { "@type": "HowToStep", position: 1, name: "Buat Goal Baru", text: "Isi nama goal, target nominal, dan deadline opsional." },
@@ -183,7 +183,7 @@ export default async function SharedGoalsCaraPakaiPage() {
     name: "Shared Goals",
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
-    url: "https://www.splitbill.my.id/shared-goals",
+    url: "https://splitbill.my.id/shared-goals",
     description:
       "Fitur nabung bareng gratis, catat kontribusi tiap anggota, pantau progress dan estimasi target tercapai otomatis.",
     offers: {

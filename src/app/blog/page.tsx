@@ -38,13 +38,13 @@ export default async function BlogPage() {
     "@type": "Blog",
     "name": "Blog SplitBill",
     "description": "Tips cerdas pengelolaan keuangan dan panduan bagi tagihan adil.",
-    "url": "https://www.splitbill.my.id/blog",
+    "url": "https://splitbill.my.id/blog",
     "publisher": {
       "@type": "Organization",
       "name": "SplitBill",
       "logo": {
         "@type": "ImageObject",
-        "url": "https://www.splitbill.my.id/img/split-bill-icon.png"
+        "url": "https://splitbill.my.id/img/split-bill-icon.png"
       }
     }
   };

@@ -2,15 +2,12 @@ import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck,
   Calculator,
-  Camera,
   CheckCircle2,
   ClipboardList,
   Download,
   FileText,
-  Globe,
   HandCoins,
   Landmark,
-  Percent,
   PiggyBank,
   Receipt,
   Share2,
@@ -58,46 +55,6 @@ const pickFaqs = (ids: string[]) =>
 // Server-rendered explainer copy for the interactive tool pages. Keep it in
 // sync with what the tool actually does; never claim features that don't exist.
 export const featureSeoContent = {
-  splitBill: {
-    heroImage: "/img/cara-pakai/split-bill/hero-split-bill-cara-pakai-new.png",
-    logo: "/img/feature-splitbill-scan.png",
-    titlePrefix: "Split Bill Online Gratis:",
-    titleHighlight: "Bagi Tagihan Tanpa Ribet",
-    lead: "SplitBill adalah kalkulator split bill online gratis buat bagi tagihan makan, nongkrong, atau belanja bareng teman. Tinggal masukin siapa aja yang ikut, catat siapa pesan apa, dan SplitBill langsung ngitung berapa yang harus dibayar tiap orang, lengkap sama siapa transfer ke siapa.",
-    points: [
-      {
-        icon: Percent,
-        title: "Pajak & service charge adil",
-        description: "Pajak restoran (PPN), service charge, ongkir, sampai diskon bisa kamu tambahin sebagai biaya tambahan. Pilih mau dibagi rata ke semua orang atau proporsional sesuai pesanan masing-masing, jadi yang pesan lebih banyak ikut nanggung pajak lebih besar. Gak ada lagi drama selisih seribu dua ribu.",
-      },
-      {
-        icon: Globe,
-        title: "Tanpa install, tanpa wajib login",
-        description: "Semuanya jalan langsung dari browser, tanpa install aplikasi dan tanpa wajib daftar akun. Mau lebih cepat? Foto struknya, AI Scan bakal baca item dan harga otomatis (cukup login gratis, paket gratisan dapat 5x kuota scan). Hasilnya bisa langsung kamu share ke grup WhatsApp dalam bentuk gambar rincian yang rapi.",
-      },
-      {
-        icon: Users,
-        title: "Cocok buat semua momen",
-        description: "Cocok buat makan di restoran, patungan kos, arisan, sampai liburan bareng yang struknya numpuk. Teman kamu juga gak perlu punya akun SplitBill buat lihat rinciannya.",
-      },
-    ],
-    stepsTitleHighlight: "dalam 4 Langkah",
-    stepsSubtitle: "Dari tambah teman sampai share hasil, beres dalam hitungan menit.",
-    steps: [
-      { icon: UserPlus, title: "Tambah Teman", description: "Tambah nama teman yang ikut patungan." },
-      { icon: Camera, title: "Input Pengeluaran", description: "Input manual, atau foto struk dan biarin AI Scan yang baca." },
-      { icon: Percent, title: "Atur Pajak", description: "Atur pajak dan service charge, pilih bagi rata atau proporsional." },
-      { icon: Share2, title: "Share ke WhatsApp", description: "Cek siapa bayar berapa, lalu share rinciannya ke grup." },
-    ],
-    guideHref: "/split-bill/cara-pakai",
-    guideLabel: "Lihat panduan lengkap Split Bill",
-    featureName: "Split Bill",
-    faqs: pickFaqs(["2", "12", "5", "4", "7"]),
-    ctaTitle: "Siap bagi tagihan",
-    ctaHighlight: "tanpa drama?",
-    ctaIcon: Camera,
-    ctaLabel: "Split Sekarang",
-  },
   invoice: {
     heroImage: "/img/cara-pakai/split-bill/hero-split-bill-cara-pakai-new.png",
     logo: "/img/feature-invoice.png",

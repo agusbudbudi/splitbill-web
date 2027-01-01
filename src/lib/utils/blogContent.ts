@@ -46,7 +46,7 @@ const toSitePath = (href: string): string | null => {
   if (path === href && !href.startsWith("/")) return null;
   if (path.startsWith("//")) return null;
 
-  const url = new URL(decodeEntities(path) || "/", "https://www.splitbill.my.id");
+  const url = new URL(decodeEntities(path) || "/", "https://splitbill.my.id");
   for (const key of [...url.searchParams.keys()]) {
     if (key.startsWith("utm_")) url.searchParams.delete(key);
   }

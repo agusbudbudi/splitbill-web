@@ -38,7 +38,7 @@ import {
 import { getFaqs } from "@/lib/faq";
 import { FAQSectionHomepage } from "@/components/homepage/FAQSectionHomepage";
 
-const PAGE_URL = "https://www.splitbill.my.id/split-later/cara-pakai";
+const PAGE_URL = "https://splitbill.my.id/split-later/cara-pakai";
 const OG_IMAGE = "/img/cara-pakai/split-later/hero-split-later-cara-kerja.png";
 
 export const metadata: Metadata = buildMetadata({
@@ -169,7 +169,7 @@ export default async function SplitLaterCaraPakaiPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://splitbill.my.id" },
       { "@type": "ListItem", position: 2, name: "Cara Pakai Split Later", item: PAGE_URL },
     ],
   };
@@ -180,7 +180,7 @@ export default async function SplitLaterCaraPakaiPage() {
     name: "Cara Pakai Split Later",
     description:
       "Panduan lengkap kumpulkan struk selama acara/liburan lalu split belakangan pakai fitur Split Later.",
-    image: `https://www.splitbill.my.id${OG_IMAGE}`,
+    image: `https://splitbill.my.id${OG_IMAGE}`,
     totalTime: "PT5M",
     step: [
       { "@type": "HowToStep", position: 1, name: "Pilih Kategori Acara", text: "Pilih kategori trip/acara, emoji auto ke-set." },

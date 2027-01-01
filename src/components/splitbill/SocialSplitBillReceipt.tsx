@@ -480,7 +480,7 @@ export const SocialSplitBillReceipt = React.forwardRef<
           <p className="text-slate-500 text-xl font-bold">{qrTarget.label}</p>
         </div>
         <p className="text-primary font-black text-3xl mt-3 tracking-tighter">
-          www.splitbill.my.id
+          splitbill.my.id
         </p>
       </div>
     </div>

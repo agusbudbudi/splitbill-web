@@ -72,14 +72,14 @@ export default async function BlogDetailPage({ params }: Props) {
       "@context": "https://schema.org",
       "@type": "BlogPosting",
       headline: blog.title,
-      image: blog.thumbnail || "https://www.splitbill.my.id/img/pwa-banner.png",
+      image: blog.thumbnail || "https://splitbill.my.id/img/pwa-banner.png",
       datePublished: blog.publishedAt || blog.createdAt,
       dateModified: blog.updatedAt || blog.publishedAt || blog.createdAt,
       author: [
         {
           "@type": "Person",
           name: blog.author || "Tim SplitBill",
-          url: "https://www.splitbill.my.id",
+          url: "https://splitbill.my.id",
         },
       ],
       publisher: {
@@ -88,13 +88,13 @@ export default async function BlogDetailPage({ params }: Props) {
         name: SITE_NAME,
         logo: {
           "@type": "ImageObject",
-          url: "https://www.splitbill.my.id/img/split-bill-icon.png",
+          url: "https://splitbill.my.id/img/split-bill-icon.png",
         },
       },
       description: blog.excerpt,
       mainEntityOfPage: {
         "@type": "WebPage",
-        "@id": `https://www.splitbill.my.id/blog/${blog.slug}`,
+        "@id": `https://splitbill.my.id/blog/${blog.slug}`,
       },
     };
 
@@ -102,13 +102,13 @@ export default async function BlogDetailPage({ params }: Props) {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
-        { "@type": "ListItem", position: 2, name: "Blog", item: "https://www.splitbill.my.id/blog" },
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://splitbill.my.id" },
+        { "@type": "ListItem", position: 2, name: "Blog", item: "https://splitbill.my.id/blog" },
         {
           "@type": "ListItem",
           position: 3,
           name: blog.title,
-          item: `https://www.splitbill.my.id/blog/${blog.slug}`,
+          item: `https://splitbill.my.id/blog/${blog.slug}`,
         },
       ],
     };

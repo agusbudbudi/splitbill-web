@@ -16,7 +16,7 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-const BASE_URL = "https://www.splitbill.my.id";
+const BASE_URL = "https://splitbill.my.id";
 
 async function getCategoryBlogs(slug: string) {
   const posts = await fetchAllBlogs();

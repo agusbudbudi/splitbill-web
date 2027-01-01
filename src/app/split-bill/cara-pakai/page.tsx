@@ -40,7 +40,7 @@ import {
 import { getFaqs } from "@/lib/faq";
 import { FAQSectionHomepage } from "@/components/homepage/FAQSectionHomepage";
 
-const PAGE_URL = "https://www.splitbill.my.id/split-bill/cara-pakai";
+const PAGE_URL = "https://splitbill.my.id/split-bill/cara-pakai";
 const OG_IMAGE = "/img/cara-pakai/split-bill/hero-split-bill-cara-pakai-new.png";
 
 export const metadata: Metadata = buildMetadata({
@@ -172,8 +172,8 @@ export default async function SplitBillCaraPakaiPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
-      { "@type": "ListItem", position: 2, name: "Split Bill", item: "https://www.splitbill.my.id/split-bill" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://splitbill.my.id" },
+      { "@type": "ListItem", position: 2, name: "Split Bill", item: "https://splitbill.my.id/split-bill" },
       { "@type": "ListItem", position: 3, name: "Cara Pakai", item: PAGE_URL },
     ],
   };
@@ -184,7 +184,7 @@ export default async function SplitBillCaraPakaiPage() {
     name: "Cara Pakai Split Bill",
     description:
       "Panduan lengkap bagi tagihan pakai fitur Split Bill, dari tambah teman sampai share hasil ke WhatsApp.",
-    image: `https://www.splitbill.my.id${OG_IMAGE}`,
+    image: `https://splitbill.my.id${OG_IMAGE}`,
     totalTime: "PT5M",
     step: [
       { "@type": "HowToStep", position: 1, name: "Tambah Teman", text: "Masukin nama orang-orang yang ikut patungan." },
@@ -202,7 +202,7 @@ export default async function SplitBillCaraPakaiPage() {
     name: "SplitBill Split Bill",
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
-    url: "https://www.splitbill.my.id/split-bill",
+    url: "https://splitbill.my.id/split-bill",
     description:
       "Kalkulator split bill online gratis, scan struk pakai AI, atur pajak & service charge otomatis, langsung tahu siapa bayar berapa.",
     offers: {

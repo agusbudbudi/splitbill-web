@@ -31,7 +31,7 @@ import {
 import { getFaqs } from "@/lib/faq";
 import { FAQSectionHomepage } from "@/components/homepage/FAQSectionHomepage";
 
-const PAGE_URL = "https://www.splitbill.my.id/invoice/cara-pakai";
+const PAGE_URL = "https://splitbill.my.id/invoice/cara-pakai";
 const OG_IMAGE = "/img/cara-pakai/split-bill/hero-split-bill-cara-pakai-new.png";
 
 export const metadata: Metadata = buildMetadata({
@@ -119,8 +119,8 @@ export default async function InvoiceCaraPakaiPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.splitbill.my.id" },
-      { "@type": "ListItem", position: 2, name: "Invoice", item: "https://www.splitbill.my.id/invoice" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://splitbill.my.id" },
+      { "@type": "ListItem", position: 2, name: "Invoice", item: "https://splitbill.my.id/invoice" },
       { "@type": "ListItem", position: 3, name: "Cara Pakai", item: PAGE_URL },
     ],
   };
@@ -130,7 +130,7 @@ export default async function InvoiceCaraPakaiPage() {
     "@type": "HowTo",
     name: "Cara Buat Invoice Online Gratis",
     description: "Panduan membuat invoice online di SplitBill, dari isi detail sampai download PDF.",
-    image: `https://www.splitbill.my.id${OG_IMAGE}`,
+    image: `https://splitbill.my.id${OG_IMAGE}`,
     totalTime: "PT5M",
     step: steps.map((step, index) => ({
       "@type": "HowToStep",
@@ -146,7 +146,7 @@ export default async function InvoiceCaraPakaiPage() {
     name: "SplitBill Invoice",
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
-    url: "https://www.splitbill.my.id/invoice",
+    url: "https://splitbill.my.id/invoice",
     description: "Buat invoice online gratis: total dan terbilang dihitung otomatis, lalu download sebagai PDF.",
     offers: {
       "@type": "Offer",

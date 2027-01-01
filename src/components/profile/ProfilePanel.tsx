@@ -28,7 +28,7 @@ import { useWalletStore } from "@/store/useWalletStore";
 const SHARE_DATA = {
   title: "SplitBill Online",
   text: "Guys, cobain deh SplitBill Online. Bisa scan struk otomatis pakai AI, hitung fair share, dan langsung dapet ringkasan pembayarannya. Praktis banget buat patungan! 🍱✈️",
-  url: "https://www.splitbill.my.id",
+  url: "https://splitbill.my.id",
 };
 
 const CONTACTS = [

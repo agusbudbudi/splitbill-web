@@ -243,7 +243,7 @@ export const ShareCollectionReceipt = React.forwardRef<
           Tagih patungan jadi lebih mudah bareng SplitBill
         </p>
         <p className="text-primary font-black text-2xl mt-2 tracking-tight">
-          www.splitbill.my.id
+          splitbill.my.id
         </p>
       </div>
     </div>

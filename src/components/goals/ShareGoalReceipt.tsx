@@ -197,7 +197,7 @@ export const ShareGoalReceipt = React.forwardRef<
           Bikin rencana tabungan jadi kenyataan bareng SplitBill
         </p>
         <p className="text-primary font-black text-2xl mt-2 tracking-tight">
-          www.splitbill.my.id
+          splitbill.my.id
         </p>
       </div>
     </div>

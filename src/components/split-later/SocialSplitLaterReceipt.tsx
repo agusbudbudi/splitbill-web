@@ -423,7 +423,7 @@ export const SocialSplitLaterReceipt = React.forwardRef<
       <div className="relative z-10 mt-auto pt-24 pb-8 text-center w-full">
         <div className="w-full h-px bg-slate-100 mb-10" />
         <p className="text-primary font-black text-3xl tracking-tighter">
-          www.splitbill.my.id
+          splitbill.my.id
         </p>
       </div>
     </div>

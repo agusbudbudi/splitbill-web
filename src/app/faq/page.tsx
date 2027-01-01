@@ -36,13 +36,13 @@ export default async function FAQPage() {
         "@type": "ListItem",
         position: 1,
         name: "Home",
-        item: "https://www.splitbill.my.id",
+        item: "https://splitbill.my.id",
       },
       {
         "@type": "ListItem",
         position: 2,
         name: "FAQ",
-        item: "https://www.splitbill.my.id/faq",
+        item: "https://splitbill.my.id/faq",
       },
     ],
   };

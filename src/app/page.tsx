@@ -47,7 +47,8 @@ async function getLandingReviews(): Promise<Review[]> {
 async function getLatestBlogs(): Promise<Blog[]> {
   try {
     const res = await withTimeout((signal) =>
-      fetchBlogs({ limit: 6, cache: "force-cache", next: { revalidate: 3600 }, signal }),
+      // "blogs" tag: a CMS blog save refreshes this section right away, not hourly
+      fetchBlogs({ limit: 6, cache: "force-cache", next: { revalidate: 3600, tags: ["blogs"] }, signal }),
     );
     return res.data || [];
   } catch (error) {

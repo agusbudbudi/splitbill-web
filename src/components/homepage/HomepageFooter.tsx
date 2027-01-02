@@ -36,6 +36,21 @@ export const HomepageFooter = () => {
               Aplikasi bagi tagihan online gratis paling praktis untuk patungan &
               kelola keuangan bareng teman. 100% Cepat & Akurat.
             </p>
+            <a
+              href="https://terbit.web.id/p/splitbill?ref=badge"
+              target="_blank"
+              rel="noopener"
+              className="inline-block"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- dynamic external badge */}
+              <img
+                src="https://terbit.web.id/api/badge/splitbill/launch?theme=light&style=card"
+                alt="Splitbill di Terbit"
+                width={200}
+                height={54}
+                loading="lazy"
+              />
+            </a>
           </div>
 
           {/* Links Grid - 4 Columns on Desktop */}

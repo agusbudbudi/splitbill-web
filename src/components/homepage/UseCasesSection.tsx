@@ -59,20 +59,26 @@ export function UseCasesSection({ content }: { content: LandingContent["useCases
           )}
         </div>
 
-        {/* Use case cards */}
-        <div className="grid gap-4 sm:gap-6 md:grid-cols-3">
+        {/* Use case cards: CSS scroll-snap slider on mobile (next card peeks in as
+            the swipe hint), 3-column grid from md. Pure CSS keeps this server-rendered.
+            Vertical padding gives the shadow and hover lift room inside the scroller. */}
+        <div className="-mx-4 sm:-mx-6 md:mx-0">
+          <div
+            className="flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none px-4 sm:px-6 scroll-pl-4 sm:scroll-pl-6 py-2 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:snap-none md:px-0 md:py-0"
+            style={{ scrollbarWidth: "none" }}
+          >
           {content.cards.map((uc, idx) => (
             <Link
               key={idx}
               href={uc.href}
-              className="group flex md:flex-col bg-white rounded-xl border border-slate-100/80 shadow-[0_4px_20px_-4px_rgba(71,159,234,0.08)] hover:shadow-[0_12px_30px_-6px_rgba(71,159,234,0.18)] hover:border-primary/20 hover:-translate-y-1 transition-all duration-300 overflow-hidden"
+              className="group flex flex-col shrink-0 w-[80vw] max-w-[320px] snap-start md:w-auto md:max-w-none bg-white rounded-xl border border-slate-100/80 shadow-[0_4px_20px_-4px_rgba(71,159,234,0.08)] hover:shadow-[0_12px_30px_-6px_rgba(71,159,234,0.18)] hover:border-primary/20 hover:-translate-y-1 transition-all duration-300 overflow-hidden"
             >
-              {/* Tinted image panel inset from the card edges, flush with the copy —
+              {/* Tinted image panel inset from the card edges, flush with the copy,
                   same treatment as the feature showcase cards */}
-              <div className="shrink-0 pl-3 py-3 md:px-4 md:pt-4 md:pb-0">
-              <div className={`relative w-20 h-full md:w-auto md:h-40 rounded-tl-lg rounded-bl-lg md:rounded-bl-none md:rounded-tr-lg overflow-hidden bg-gradient-to-br ${getTone(uc.tone).tint} flex items-center justify-center`}>
+              <div className="shrink-0 px-3 pt-3 md:px-4 md:pt-4">
+              <div className={`relative h-32 md:h-40 rounded-t-lg overflow-hidden bg-gradient-to-br ${getTone(uc.tone).tint} flex items-center justify-center`}>
                 {uc.feature && (
-                  <span className="hidden md:inline-block absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)]">
+                  <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08)]">
                     {uc.feature}
                   </span>
                 )}
@@ -83,7 +89,7 @@ export function UseCasesSection({ content }: { content: LandingContent["useCases
                   width={128}
                   height={128}
                   sizes="128px"
-                  className="w-14 h-14 md:w-28 md:h-28 object-contain drop-shadow-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3"
+                  className="w-24 h-24 md:w-28 md:h-28 object-contain drop-shadow-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3"
                 />
               </div>
               </div>
@@ -97,6 +103,7 @@ export function UseCasesSection({ content }: { content: LandingContent["useCases
               </div>
             </Link>
           ))}
+          </div>
         </div>
 
         {/* Tax & service charge explainer + worked example */}

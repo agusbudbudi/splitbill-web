@@ -799,7 +799,8 @@ export const AIScanForm = ({
                   importScanResult(pendingImport.result, pendingImport.image, n);
                   setPendingImport(null);
                 }}
-                size="md"
+                size="lg"
+                dimUnselected={false}
               />
             ))}
           </div>

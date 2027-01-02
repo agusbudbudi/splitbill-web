@@ -126,7 +126,7 @@ export const ManualInputForm = () => {
 
       <div className="space-y-5 border-t border-slate-100 pt-4">
           <div className="space-y-3">
-            <label className="text-sm font-bold px-1">Dibayar oleh</label>
+            <label className="text-sm font-bold px-1">Dibayar oleh <span className="font-normal text-muted-foreground">(yang nalangin bayar)</span></label>
             <div className="flex flex-wrap gap-4">
               {people.map((name) => (
                 <PersonSelector
@@ -145,7 +145,7 @@ export const ManualInputForm = () => {
 
           <div className="space-y-3 border-t border-primary/10 pt-4">
             <div className="flex items-center justify-between px-1">
-              <label className="text-sm font-bold">Split dengan Siapa</label>
+              <label className="text-sm font-bold">Split dengan <span className="font-normal text-muted-foreground">(yang makan item ini)</span></label>
               <button
                 onClick={() =>
                   setSelectedWho(

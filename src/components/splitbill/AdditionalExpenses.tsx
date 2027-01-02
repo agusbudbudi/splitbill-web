@@ -264,7 +264,7 @@ export const AdditionalExpenses = () => {
               </div>
               <div className="flex flex-col gap-2.5">
                 <div className="flex flex-col gap-2">
-                  <span className="text-xs font-semibold text-muted-foreground">Dibayar oleh</span>
+                  <span className="text-xs font-semibold text-muted-foreground">Dibayar oleh <span className="font-normal">(yang nalangin bayar)</span></span>
                   <div className="flex flex-wrap gap-1.5">
                     {adx.amount < 0 ? (
                       <span className="inline-flex items-center gap-1.5 min-h-8 rounded-full bg-success/10 px-3 text-xs font-bold text-success">
@@ -517,7 +517,7 @@ export const AdditionalExpenses = () => {
             {/* Paid By Section */}
             {isInputNegative() ? (
               <div className="space-y-2">
-                <label className="text-sm font-bold px-1">Dibayar oleh</label>
+                <label className="text-sm font-bold px-1">Dibayar oleh <span className="font-normal text-muted-foreground">(yang nalangin bayar)</span></label>
                 <div className="flex items-start gap-2 rounded-sm bg-success/10 p-3 text-success">
                   <Tag className="w-4 h-4 shrink-0 mt-0.5" />
                   <span className="text-xs font-semibold leading-relaxed">
@@ -527,7 +527,7 @@ export const AdditionalExpenses = () => {
               </div>
             ) : (
               <div className="space-y-3">
-                <label className="text-sm font-bold px-1">Dibayar oleh</label>
+                <label className="text-sm font-bold px-1">Dibayar oleh <span className="font-normal text-muted-foreground">(yang nalangin bayar)</span></label>
                 <div className="flex flex-wrap gap-4">
                   {people.map((name) => (
                     <PersonSelector

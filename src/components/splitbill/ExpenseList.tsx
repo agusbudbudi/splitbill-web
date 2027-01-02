@@ -147,7 +147,7 @@ export const ExpenseList = () => {
                 <div className="mt-3 flex flex-col gap-2.5 pt-3 border-t border-dashed border-primary/10">
                   <div className="flex flex-col gap-2">
                     <span className="text-xs font-semibold text-muted-foreground">
-                      Dibayar oleh
+                      Dibayar oleh <span className="font-normal">(yang nalangin bayar)</span>
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {people.map((name) => (
@@ -168,7 +168,7 @@ export const ExpenseList = () => {
 
                   <div className="flex items-center justify-between mt-1">
                     <span className="text-xs font-semibold text-muted-foreground">
-                      Split dengan
+                      Split dengan <span className="font-normal">(yang makan item ini)</span>
                     </span>
                     {people.length > 0 && (
                       <button

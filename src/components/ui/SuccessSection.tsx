@@ -20,6 +20,8 @@ interface SuccessSectionProps {
   icon?: LucideIcon;
   illustration?: string;
   illustrationAlt?: string;
+  /** Inline illustration (e.g. a spot SVG). Takes precedence over `illustration`. */
+  illustrationNode?: React.ReactNode;
   actions: SuccessAction[];
   className?: string;
   stackActions?: boolean;
@@ -30,6 +32,7 @@ export function SuccessSection({
   subtitle,
   illustration,
   illustrationAlt,
+  illustrationNode,
   actions,
   className,
   stackActions,
@@ -38,27 +41,29 @@ export function SuccessSection({
   return (
     <div
       className={cn(
-        "w-full flex flex-col items-center text-center space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-700",
+        "w-full flex flex-col items-center text-center animate-in fade-in slide-in-from-bottom-8 duration-700",
         className,
       )}
     >
       <div className="space-y-6 w-full flex flex-col items-center">
-        <div className="space-y-6 w-full">
-          {illustration ? (
+        <div className="flex w-full flex-col items-center gap-4">
+          {illustrationNode ? (
+            illustrationNode
+          ) : illustration ? (
             <img
               src={illustration}
               alt={illustrationAlt || title}
-              className="w-32 h-32 mx-auto object-contain mb-6"
+              className="w-32 h-32 mx-auto object-contain"
             />
           ) : (
-            <AnimatedCheckmark className="mb-6" />
+            <AnimatedCheckmark />
           )}
 
-          <div className="space-y-2">
-            <h3 className="font-bold text-xl text-foreground tracking-tight sm:text-2xl">
+          <div className="space-y-1.5">
+            <h3 className="font-bold text-xl text-foreground tracking-tight text-balance sm:text-2xl">
               {title}
             </h3>
-            <p className="text-sm text-muted-foreground font-medium max-w-[360px] mx-auto text-base">
+            <p className="mx-auto max-w-[340px] text-sm leading-relaxed text-muted-foreground text-pretty sm:text-base">
               {subtitle}
             </p>
           </div>

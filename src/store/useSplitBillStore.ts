@@ -45,6 +45,11 @@ interface SplitBillState {
   // Draft persistence — MongoDB _id of the current in-progress draft
   draftId: string | null;
 
+  // Non-VIP users see an interstitial ad before the step 4 result. Set once
+  // it's been shown for this bill, so opening ?step=4 directly can't skip it
+  // and the normal step 3 -> 4 path doesn't show it twice. Reset on finalize.
+  hasSeenResultAd: boolean;
+
   // Split Later integration — links this session to a Split Later receipt
   sourceBucketId?: string;
   sourceReceiptId?: string;
@@ -98,6 +103,7 @@ interface SplitBillState {
   setDraftId: (id: string) => void;
   clearDraftId: () => void;
   clearDraftAfterFinalize: () => void;
+  setHasSeenResultAd: (seen: boolean) => void;
   setPendingCapturedImage: (image: string) => void;
   clearPendingCapturedImage: () => void;
   addScannedReceiptImage: (image: string) => void;
@@ -119,6 +125,7 @@ export const useSplitBillStore = create<SplitBillState>()(
       lastPaidBy: "",
       lastWho: [],
       draftId: null,
+      hasSeenResultAd: false,
       sourceBucketId: undefined,
       sourceReceiptId: undefined,
       pendingCapturedImage: undefined,
@@ -323,6 +330,7 @@ export const useSplitBillStore = create<SplitBillState>()(
           expenses: [],
           additionalExpenses: [],
           draftId: null,
+          hasSeenResultAd: false,
           sourceBucketId: undefined,
           sourceReceiptId: undefined,
           pendingCapturedImage: undefined,
@@ -330,6 +338,8 @@ export const useSplitBillStore = create<SplitBillState>()(
           scannedReceipts: [],
           uploadedReceiptImages: [],
         }),
+
+      setHasSeenResultAd: (seen) => set({ hasSeenResultAd: seen }),
 
       setPendingCapturedImage: (image) =>
         set({ pendingCapturedImage: image }),

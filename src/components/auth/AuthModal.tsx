@@ -18,6 +18,8 @@ interface AuthModalProps {
   description?: string;
   showRegisterLink?: boolean;
   iconSrc?: string;
+  /** Inline illustration (e.g. a spot SVG). Takes precedence over iconSrc. */
+  illustration?: React.ReactNode;
   /** Short reasons to sign in, shown as a checklist under the description */
   benefits?: string[];
 }
@@ -31,6 +33,7 @@ export function AuthModal({
   description = "Yuk masuk, supaya split bill tersimpan dan siap di-share kapan aja.",
   showRegisterLink = false,
   iconSrc,
+  illustration,
   benefits,
 }: AuthModalProps) {
   const searchParams = useSearchParams();
@@ -54,7 +57,9 @@ export function AuthModal({
     >
       <div className="flex flex-col items-center text-center px-1 pt-1 pb-2">
         {/* Illustration: shown whole (no circle crop) */}
-        {iconSrc ? (
+        {illustration ? (
+          illustration
+        ) : iconSrc ? (
           <Image
             src={iconSrc}
             alt=""

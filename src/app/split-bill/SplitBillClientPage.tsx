@@ -22,10 +22,11 @@ import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/utils/haptics";
 import { EmptyReceiptSpot } from "@/components/illustrations/spot/EmptyReceiptSpot";
 import { ReceiptMismatchSpot } from "@/components/illustrations/spot/ReceiptMismatchSpot";
+import { NoFriendsSpot } from "@/components/illustrations/spot/NoFriendsSpot";
+import { SavedBillSpot } from "@/components/illustrations/spot/SavedBillSpot";
 import { AIScanFormSkeleton } from "@/components/splitbill/AIScanFormSkeleton";
 import { FriendsMiniIcon, ManualInputMiniIcon, ReceiptItemsMiniIcon, ScanAiMiniIcon, WalletMiniIcon } from "@/components/illustrations/icons/MiniIcons";
 import { isIncomplete } from "@/components/splitbill/IncompleteBadge";
-import { NoticeBanner } from "@/components/ui/NoticeBanner";
 import { revealRow } from "@/lib/utils/revealRow";
 import { SplitBillShell } from "./SplitBillShell";
 import { SaveToShareBanner } from "@/components/splitbill/SaveToShareBanner";
@@ -35,6 +36,7 @@ import { useSplitBillChatStore } from "@/store/useSplitBillChatStore";
 import { useSplitLaterStore } from "@/store/useSplitLaterStore";
 import { useWalletStore, type PaymentMethod } from "@/store/useWalletStore";
 import { useBillCalculations } from "@/hooks/useBillCalculations";
+import { getBillIssue, type BillIssue } from "@/lib/utils/validateBill";
 import { WalletSelectionCard } from "@/components/wallet/WalletSelectionCard";
 import { draftApi, splitBillApi, mapFrontendToBackend, receiptImageApi, parseDataUrlImages } from "@/lib/api/split-bills";
 import {
@@ -225,6 +227,7 @@ const SplitBillContent = () => {
   const unassignedAdxCount = additionalExpenses.filter(
     isIncomplete,
   ).length;
+  const incompleteRowCount = unassignedCount + unassignedAdxCount;
 
   const { paymentMethods, saveBill } = useWalletStore();
   // Selected wallets first. Ordered when the wallet list or step changes, not on
@@ -259,6 +262,7 @@ const SplitBillContent = () => {
   const [surveyTriggerStep, setSurveyTriggerStep] = useState<number>(1);
   const [showAdModal, setShowAdModal] = useState(false);
   const [currentAd, setCurrentAd] = useState<AdCampaign | null>(null);
+  const [adPlacement, setAdPlacement] = useState("wizard_step3_to_4");
   const [onAdFinishedCallback, setOnAdFinishedCallback] = useState<(() => void) | null>(null);
 
   const [isFinalizing, setIsFinalizing] = useState(false);
@@ -342,6 +346,94 @@ const SplitBillContent = () => {
   const [lastSavedId, setLastSavedId] = useState<string | null>(
     searchParams.get("id"),
   );
+
+  // Entry guards for steps 2-4 (e.g. a shared ?step=4 link, or a step
+  // reached with missing data). Each sends the user back to the step that
+  // fixes it, and can't be dismissed:
+  //   - "friends": fewer than 2 people (steps 2-4) -> step 1
+  //   - "total":   assigned bill total is 0 or less (steps 3-4) -> step 2
+  //   - "incomplete": total is fine but a row still misses who shares it or
+  //     who paid, the same isIncomplete rule step 2's Lanjut checks (steps 3-4) -> step 2
+  // Not on the step 4 success card (isSaved): saving clears the draft on
+  // purpose, and that card reads from its own snapshot.
+  // Checked once per visit to the step, after the persisted store has loaded,
+  // so a returning user with a complete draft never sees it flash.
+  const [isGuardOpen, setIsGuardOpen] = useState(false);
+  // Kept after closing so the sheet's content stays put while it animates out
+  const [guardKind, setGuardKind] = useState<BillIssue>("friends");
+  const guardCheckedStepRef = useRef<number | null>(null);
+  // The step whose guard check has run (state, not the ref, so the step 4 ad
+  // effect below re-runs once the check is done)
+  const [guardResolvedStep, setGuardResolvedStep] = useState<number | null>(null);
+  useEffect(() => {
+    const isGuardedStep = step === 2 || step === 3 || (step === 4 && !isSaved);
+    if (!isGuardedStep) {
+      guardCheckedStepRef.current = null;
+      setGuardResolvedStep(null);
+      setIsGuardOpen(false);
+      return;
+    }
+    if (guardCheckedStepRef.current === step) return;
+    const check = () => {
+      guardCheckedStepRef.current = step;
+      // Shared with every save path (see validateBill). Step 2 is where items
+      // get added, so only the friends check applies there.
+      const issue = getBillIssue(useSplitBillStore.getState());
+      const kind = step === 2 && issue !== "friends" ? null : issue;
+      setGuardResolvedStep(step);
+      if (!kind) {
+        setIsGuardOpen(false);
+        return;
+      }
+      setGuardKind(kind);
+      setIsGuardOpen(true);
+      trackSplitBill.validationError(
+        step,
+        kind === "friends"
+          ? `Guard step ${step}: belum ada teman`
+          : kind === "total"
+            ? `Guard step ${step}: total 0 atau minus`
+            : `Guard step ${step}: item belum lengkap`,
+      );
+    };
+    if (useSplitBillStore.persist.hasHydrated()) {
+      check();
+      return;
+    }
+    return useSplitBillStore.persist.onFinishHydration(check);
+  }, [step, isSaved]);
+
+  // Copy for the entry guard sheet (set by the guard effect above)
+  const guardCopy = (() => {
+    if (guardKind === "friends") {
+      return {
+        title: "Tambahin teman dulu, ya",
+        description:
+          people.length === 0
+            ? "Belum ada teman di split bill ini. Tambah minimal 2 orang dulu, baru bisa isi item dan bagi tagihannya."
+            : `Split bill butuh minimal 2 orang. Sekarang baru ${people.length}, tambah 1 lagi dulu, ya.`,
+        cta: "Tambah teman",
+        href: "/split-bill?step=1",
+      };
+    }
+    if (guardKind === "incomplete") {
+      return {
+        title: "Ada item yang belum lengkap",
+        description: `${incompleteRowCount} item belum ditentukan siapa yang ikut atau siapa yang bayar. Lengkapi dulu yang ditandai kuning, baru hasilnya bisa dihitung.`,
+        cta: "Lengkapi item",
+        href: "/split-bill?step=2",
+      };
+    }
+    return {
+      title: totalSpent < 0 ? "Total tagihannya minus" : "Total tagihannya masih Rp0",
+      description:
+        expenses.length > 0 && totalSpent === 0
+          ? "Item-nya udah ada, tapi belum dibagi ke siapa pun, jadi totalnya masih Rp0. Pilih siapa aja yang ikut di tiap item dulu, ya."
+          : "Total item dan biaya tambahan harus lebih dari Rp0, gak bisa nol atau minus. Tambah item atau cek lagi nominal diskonnya.",
+      cta: "Cek item",
+      href: "/split-bill?step=2",
+    };
+  })();
   // Snapshot of the just-saved bill, since clearDraftAfterFinalize() wipes
   // the store — without this, hitting back to this success card renders zeros.
   const [savedSummary, setSavedSummary] = useState<{
@@ -364,6 +456,37 @@ const SplitBillContent = () => {
   const { isAuthenticated, user } = useAuthStore();
   const isScanQuotaExhausted = useAIScanQuotaExhausted();
   const isVip = user?.subscriptionStatus === "active";
+  // Auth has finished loading, so isVip is final (a VIP must not get an ad
+  // while their profile is still loading)
+  const isAuthReady = useAuthStore((state) => state.isInitialized && !state.isLoading);
+  const hasSeenResultAd = useSplitBillStore((state) => state.hasSeenResultAd);
+
+  // Opening ?step=4 directly skips the step 3 -> 4 ad. Show it here instead,
+  // once per visit, when: not VIP, not on the saved success card, the entry
+  // guard passed (no guard sheet), and this bill hasn't shown the ad yet.
+  // Closing it just stays on step 4.
+  const directResultAdCheckedRef = useRef(false);
+  useEffect(() => {
+    if (step !== 4 || isSaved) {
+      directResultAdCheckedRef.current = false;
+      return;
+    }
+    if (directResultAdCheckedRef.current) return;
+    if (guardResolvedStep !== 4 || isGuardOpen || !isAuthReady || showAdModal) return;
+    directResultAdCheckedRef.current = true;
+    if (isVip || useSplitBillStore.getState().hasSeenResultAd) return;
+    let cancelled = false;
+    getRandomAdCampaign().then((selectedAd) => {
+      if (cancelled) return;
+      setCurrentAd(selectedAd);
+      setOnAdFinishedCallback(null);
+      setAdPlacement("wizard_step4_direct");
+      setShowAdModal(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, isSaved, guardResolvedStep, isGuardOpen, isAuthReady, isVip, showAdModal]);
   const { isPWABannerVisible } = useUIStore();
 
   // Keyed on the ?tab= value, not the searchParams object: any history change
@@ -592,6 +715,18 @@ const SplitBillContent = () => {
   const handleFinalize = async () => {
     if (isFinalizingRef.current) return;
 
+    // Last gate before anything is saved: every save path ends here (the
+    // step 3/4 buttons, ?finalize=true after login or from the home card), and
+    // the backend accepts Rp0 / negative / 1-person bills. Reuses the guard
+    // sheet so the user gets the same way back to the step that fixes it.
+    const issue = getBillIssue(useSplitBillStore.getState());
+    if (issue) {
+      setGuardKind(issue);
+      setIsGuardOpen(true);
+      trackSplitBill.validationError(step, `Simpan diblok: ${issue}`);
+      return;
+    }
+
     if (!isAuthenticated) {
       setShowAuthModal(true);
       return;
@@ -730,14 +865,26 @@ const SplitBillContent = () => {
     }
   };
 
-  // Auto-finalize after login
+  // Auto-finalize after login, or from the home card's "Simpan split bill"
+  // (?step=4&finalize=true). Waits until:
+  //   - the entry guard has checked this step (the persisted draft is loaded)
+  //     and found nothing; handleFinalize re-checks and blocks anyway
+  //   - auth is final, so isVip is known
+  //   - a non-VIP on step 4 has seen the result ad (the direct-step-4 ad
+  //     effect shows it; closing it flips hasSeenResultAd and re-runs this).
+  //     Step 3 is only reached here after the login the save button asked
+  //     for, and that button already showed the ad.
   useEffect(() => {
     const finalizeParam = searchParams.get("finalize") === "true";
     if (
       finalizeParam &&
       isAuthenticated &&
+      isAuthReady &&
       (step === 3 || step === 4) &&
       !isSaved &&
+      guardResolvedStep === step &&
+      !isGuardOpen &&
+      (isVip || hasSeenResultAd || step === 3) &&
       !isFinalizingRef.current
     ) {
       if (step === 3) {
@@ -746,7 +893,7 @@ const SplitBillContent = () => {
         handleFinalize();
       }
     }
-  }, [isAuthenticated, searchParams, step, isSaved]);
+  }, [isAuthenticated, isAuthReady, searchParams, step, isSaved, guardResolvedStep, isGuardOpen, isVip, hasSeenResultAd]);
 
   const proceedToStep4 = async () => {
     setIsCalculating(true);
@@ -848,6 +995,14 @@ const SplitBillContent = () => {
         );
         return;
       }
+      // All rows complete but the total is Rp0 or minus (a discount bigger
+      // than the items): step 3 would only bounce the user back here
+      if (getBillIssue({ people, expenses, additionalExpenses }) === "total") {
+        haptic("error");
+        toast.error("Total tagihan harus lebih dari Rp0. Cek lagi nominal diskonnya, ya");
+        trackSplitBill.validationError(step, "Total 0 atau minus");
+        return;
+      }
       if (!activityName.trim()) {
         setActivityName(getDefaultActivityName());
       }
@@ -884,6 +1039,11 @@ const SplitBillContent = () => {
 
   const handleAdClose = () => {
     setShowAdModal(false);
+    // Any wizard ad counts: the step 3 -> 4 one (set before proceedToStep4
+    // navigates, so step 4 doesn't show a second one), the direct step 4
+    // one, and the save one (the draft is cleared right after anyway)
+    useSplitBillStore.getState().setHasSeenResultAd(true);
+    setAdPlacement("wizard_step3_to_4");
     if (onAdFinishedCallback) {
       onAdFinishedCallback();
       setOnAdFinishedCallback(null);
@@ -976,20 +1136,6 @@ const SplitBillContent = () => {
 
             <div className={cn("space-y-6", FLAT_GAP)}>
               <SectionCard className="overflow-hidden">
-                {/* Not enough friends yet: attached to the top of the input section */}
-                {people.length < 2 && (
-                  <NoticeBanner
-                    icon={<FriendsMiniIcon className="h-9 w-9" hue="amber" />}
-                    title="Tambahin teman dulu, ya"
-                    description={`Split bill butuh minimal 2 orang. Sekarang baru ${people.length}.`}
-                    actionLabel="Tambah"
-                    actionChevron
-                    // Straight to step 1: prevStep could open the drop-off survey
-                    onClick={() => router.replace("/split-bill?step=1")}
-                    className="border-b border-amber-200 py-3.5"
-                  />
-                )}
-
                 {/* Quota card — attached directly below Scan AI tab */}
                 {activeTab === "ai" && (
                   <div>
@@ -1374,15 +1520,17 @@ const SplitBillContent = () => {
           return (
             <SuccessSection
               title="Split bill tersimpan"
-              illustration="/img/success-save-split-bill.png"
-              illustrationAlt="Split bill berhasil disimpan"
+              illustrationNode={<SavedBillSpot className="h-28 w-28" />}
               subtitle="Rinciannya aman di riwayat. Buka detailnya buat bagikan gambar atau link ke teman."
               actions={[]}
-              className="duration-300 max-sm:px-4 max-sm:pt-6"
+              className="duration-300 max-sm:pt-6"
             >
-              <SectionCard className="w-full p-4 text-left">
-                <div className="space-y-1 min-w-0">
-                  <h3 className="truncate text-lg font-bold text-foreground">
+              {/* Mobile: full-bleed like the other steps' sections. In a centered
+                  flex column, w-full + -mx-4 would only shift the card, so it
+                  stretches with auto width instead */}
+              <SectionCard className="w-full p-4 text-left max-sm:w-auto max-sm:self-stretch">
+                <div className="min-w-0 space-y-1">
+                  <h3 className="line-clamp-2 break-words text-lg font-bold leading-snug text-foreground">
                     {displayActivityName}
                   </h3>
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -1395,20 +1543,21 @@ const SplitBillContent = () => {
                   </p>
                 </div>
 
-                <div className="mt-4 flex items-end justify-between gap-3 border-t border-slate-100 pt-4">
-                  <div className="min-w-0">
+                {/* Wraps instead of overlapping when the amount is long or the screen narrow */}
+                <div className="mt-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-dashed border-slate-200 pt-3">
+                  <div>
                     <p className="text-xs font-semibold text-muted-foreground">Total tagihan</p>
-                    <p className="text-2xl font-bold tracking-tight text-primary tabular-nums">
+                    <p className="text-[28px] font-bold leading-tight tracking-tight text-primary tabular-nums">
                       {formatToIDR(displayTotalSpent)}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <FriendsMiniIcon className="h-6 w-6" />
-                    <span className="text-sm font-bold text-foreground">{displayPeopleCount} orang</span>
-                  </div>
+                  <span className="mb-1 flex shrink-0 items-center gap-1 rounded-full bg-slate-100 py-1 pl-1.5 pr-2.5 text-xs font-bold text-foreground">
+                    <FriendsMiniIcon className="h-5 w-5" />
+                    {displayPeopleCount} orang
+                  </span>
                 </div>
 
-                <div className="mt-4 flex flex-col gap-2">
+                <div className="mt-4 flex flex-col gap-1">
                   <Button
                     className="h-12 w-full font-bold"
                     href={`/history/split-bill/${lastSavedId}?new=true`}
@@ -1416,13 +1565,15 @@ const SplitBillContent = () => {
                     <Share2 className="mr-2 h-5 w-5" />
                     Lihat detail & bagikan
                   </Button>
+                  {/* Home is already in the header; the useful next step here is a new bill */}
                   <Button
-                    variant="outline"
-                    className="h-12 w-full border-slate-200 font-bold shadow-none"
-                    href="/"
+                    variant="ghost"
+                    className="h-11 w-full font-bold text-primary shadow-none hover:bg-primary/5"
+                    href="/split-bill?step=1"
+                    onClick={() => trackSplitBill.reEntry()}
                   >
-                    <Home className="mr-2 h-4 w-4" />
-                    Ke beranda
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Bikin split bill baru
                   </Button>
                 </div>
               </SectionCard>
@@ -1544,7 +1695,8 @@ const SplitBillContent = () => {
         </main>
       </div>
 
-      {/* Sticky CTA Footer */}
+      {/* Sticky CTA Footer. Not on the saved success card: its actions live in the card, so the bar would be an empty strip */}
+      {!(step === 4 && isSaved) && (
       <div className="sticky bottom-0 w-full z-50 pointer-events-none flex justify-center mt-auto">
         <div className="w-full max-w-[600px] relative pointer-events-auto flex flex-col">
           {/* Solid background area for the actions */}
@@ -1552,13 +1704,15 @@ const SplitBillContent = () => {
             {step === 1 && (
               <Button
                 onClick={nextStep}
+                // Enabled only once the 2-person minimum is met
+                disabled={people.length < 2}
                 loading={isSavingDraft}
                 loadingText="Menyimpan..."
                 className={cn(
-                  "w-full h-14 text-lg font-bold transition-all duration-300 active:scale-95 flex items-center justify-center",
+                  "w-full h-14 text-lg font-bold transition-all duration-300 flex items-center justify-center",
                   people.length >= 2
-                    ? "bg-primary text-white"
-                    : "bg-primary/10 text-primary shadow-none opacity-80",
+                    ? "bg-primary text-white active:scale-95"
+                    : "opacity-100 bg-primary/10 text-primary/40 shadow-none",
                 )}
               >
                 {people.length < 2
@@ -1703,6 +1857,7 @@ const SplitBillContent = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Auth Modal */}
       <AuthModal
@@ -1718,7 +1873,7 @@ const SplitBillContent = () => {
           "Riwayat split bill tersimpan di akun",
           "Buka lagi dari HP mana aja",
         ]}
-        iconSrc="/img/success-save-split-bill.png"
+        illustration={<SavedBillSpot className="h-24 w-24" />}
         redirectPath={(() => {
           const currentParams = new URLSearchParams(searchParams.toString());
           currentParams.set("step", step.toString());
@@ -1726,6 +1881,40 @@ const SplitBillContent = () => {
           return `${pathname}?${currentParams.toString()}`;
         })()}
       />
+
+      <BottomSheet
+        isOpen={isGuardOpen}
+        // Not dismissible: the step can't be finished as is, so the CTA back
+        // to the step that fixes it is the only way out
+        onClose={() => {}}
+        dismissible={false}
+        title={guardCopy.title}
+        footer={
+          <Button
+            onClick={() => {
+              setIsGuardOpen(false);
+              // Straight to the step: prevStep could open the drop-off survey
+              router.replace(guardCopy.href);
+            }}
+            className="h-12 w-full font-bold cursor-pointer"
+          >
+            {guardCopy.cta}
+          </Button>
+        }
+      >
+        <div className="flex flex-col items-center text-center">
+          {guardKind === "friends" ? (
+            <NoFriendsSpot className="h-24 w-24" />
+          ) : guardKind === "incomplete" ? (
+            <ReceiptMismatchSpot className="h-24 w-24" />
+          ) : (
+            <EmptyReceiptSpot className="h-24 w-24" />
+          )}
+          <p className="mt-2 max-w-[320px] text-sm leading-relaxed text-muted-foreground">
+            {guardCopy.description}
+          </p>
+        </div>
+      </BottomSheet>
 
       <BottomSheet
         isOpen={showTotalMismatchModal}
@@ -1838,7 +2027,7 @@ const SplitBillContent = () => {
         isOpen={showAdModal}
         ad={currentAd}
         onClose={handleAdClose}
-        placement="wizard_step3_to_4"
+        placement={adPlacement}
       />
 
       {/* SplitBill Chat Agent: no floating FAB in the wizard */}

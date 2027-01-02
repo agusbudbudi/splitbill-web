@@ -7,6 +7,7 @@ import { useWalletStore } from "@/store/useWalletStore";
 import { useBillCalculations } from "@/hooks/useBillCalculations";
 import { splitBillApi, mapFrontendToBackend } from "@/lib/api/split-bills";
 import { toast } from "sonner";
+import { getBillIssue, BILL_ISSUE_MESSAGE } from "@/lib/utils/validateBill";
 
 export function useSaveChatBill() {
   const router = useRouter();
@@ -30,6 +31,15 @@ export function useSaveChatBill() {
 
   const handleSaveBill = useCallback(async () => {
     if (isSaving) return;
+
+    // Same gate as the wizard (the backend accepts these bills). Covers the
+    // summary card button and the ?finalizeChat=true auto-save after login.
+    const issue = getBillIssue({ people: participants, expenses, additionalExpenses });
+    if (issue) {
+      toast.error(BILL_ISSUE_MESSAGE[issue], { id: "save-chat-bill" });
+      return;
+    }
+
     setIsSaving(true);
 
     try {

@@ -47,6 +47,8 @@ import {
   WalletMiniIcon,
 } from "./icons/MiniIcons";
 import { EmptyReceiptSpot } from "./spot/EmptyReceiptSpot";
+import { NoFriendsSpot } from "./spot/NoFriendsSpot";
+import { SavedBillSpot } from "./spot/SavedBillSpot";
 import { NewGoalSpot } from "./spot/NewGoalSpot";
 import { EmptyWalletSpot } from "./spot/EmptyWalletSpot";
 import { ReceiptPocketSpot } from "./spot/ReceiptPocketSpot";
@@ -199,7 +201,6 @@ export const ICONS: IconEntry[] = [
     description: "Dua orang (yang belakang lebih muda warnanya): teman, peserta, atau grup split bill.",
     tags: ["teman", "friends", "peserta", "participant", "orang", "people", "grup", "group", "anggota", "member"],
     usedIn: [
-      "Split bill step 2: banner peserta kurang dari 2 (amber)",
       "Split bill step 1: Teman Tersimpan (blue)",
       "Tutorial split bill step 1 (blue)",
       "Home member: strip ringkasan (HomeHero) (amber)",
@@ -540,9 +541,33 @@ export const ICONS: IconEntry[] = [
     importPath: "@/components/illustrations/spot/EmptyReceiptSpot",
     description: "Struk biru dengan slot dashed putih dan badge plus hijau: belum ada item, tambah yang pertama. Solid gradient multi-warna (biru, hijau, amber, ungu).",
     tags: ["kosong", "empty", "empty state", "struk", "receipt", "item", "tambah", "add", "list"],
-    usedIn: ["Split bill step 2: empty state Rincian Belanja", "Panel member Split Bill: empty state Split bill terbaru", "Aktivitas (/member/history): belum ada split bill", "Pesanan saya (/member/orders): belum ada pesanan", "Paket VIP (/subscription): belum ada paket", "Level (/member/level): belum ada level", "Wizard invoice: belum ada item"],
+    usedIn: ["Split bill step 2: empty state Rincian Belanja", "Split bill step 3-4: sheet guard total 0 atau minus", "Panel member Split Bill: empty state Split bill terbaru", "Aktivitas (/member/history): belum ada split bill", "Pesanan saya (/member/orders): belum ada pesanan", "Paket VIP (/subscription): belum ada paket", "Level (/member/level): belum ada level", "Wizard invoice: belum ada item"],
     addedOn: "2026-12-27",
     render: (c) => <EmptyReceiptSpot className={c} />,
+  },
+  {
+    id: "sb-spot-no-friends",
+    name: "Belum ada teman",
+    tier: "spot",
+    component: "NoFriendsSpot",
+    importPath: "@/components/illustrations/spot/NoFriendsSpot",
+    description: "Satu orang biru solid dengan kursi kosong dashed di sebelahnya dan badge plus hijau: belum ada teman, tambah dulu. Solid gradient multi-warna (biru, hijau, amber, ungu).",
+    tags: ["teman", "friends", "peserta", "participants", "orang", "people", "kosong", "empty", "tambah", "add", "guard"],
+    usedIn: ["Split bill step 2: sheet guard peserta kurang dari 2"],
+    addedOn: "2027-01-02",
+    render: (c) => <NoFriendsSpot className={c} />,
+  },
+  {
+    id: "sb-spot-saved-bill",
+    name: "Split bill tersimpan",
+    tier: "spot",
+    component: "SavedBillSpot",
+    importPath: "@/components/illustrations/spot/SavedBillSpot",
+    description: "Kartu split bill biru berisi tiga baris peserta dan total, koin amber di belakang, badge centang hijau: split bill tersimpan aman di akun. Solid gradient multi-warna (biru, hijau, amber, ungu).",
+    tags: ["simpan", "save", "tersimpan", "saved", "split bill", "bill", "akun", "account", "login", "masuk", "aman"],
+    usedIn: ["Split bill step 4: sheet Simpan split bill kamu (AuthModal)"],
+    addedOn: "2027-01-02",
+    render: (c) => <SavedBillSpot className={c} />,
   },
   {
     id: "sb-spot-empty-wallet",
@@ -648,7 +673,7 @@ export const ICONS: IconEntry[] = [
     importPath: "@/components/illustrations/spot/ReceiptMismatchSpot",
     description: "Struk biru dengan baris total ditandai amber dan badge tanda seru: total belum cocok, cek lagi dengan struk.",
     tags: ["selisih", "mismatch", "tidak cocok", "beda", "warning", "peringatan", "cek", "total", "struk", "receipt", "error"],
-    usedIn: ["Split bill step 2: sheet Total belum cocok sama struk"],
+    usedIn: ["Split bill step 2: sheet Total belum cocok sama struk", "Split bill step 3-4: sheet guard item belum lengkap"],
     addedOn: "2026-12-27",
     render: (c) => <ReceiptMismatchSpot className={c} />,
   },

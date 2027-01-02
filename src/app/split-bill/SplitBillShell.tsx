@@ -104,7 +104,7 @@ export function SplitBillShell() {
 
       <div className="sticky bottom-0 w-full z-50 flex justify-center mt-auto">
         <div className="w-full max-w-[600px] bg-background px-4 pb-4 pb-safe max-sm:bg-white max-sm:pt-3 max-sm:border-t max-sm:border-slate-200/70">
-          <div className="w-full h-14 rounded-sm bg-primary/10 text-primary text-lg font-bold flex items-center justify-center opacity-80">
+          <div className="w-full h-14 rounded-sm bg-primary/10 text-primary/40 text-lg font-bold flex items-center justify-center">
             Tambah 2 Orang Lagi
           </div>
         </div>

@@ -36,6 +36,11 @@ interface BottomSheetProps {
    * Desktop still renders as a capped-height centered modal either way.
    */
   fullScreen?: boolean;
+  /**
+   * false = the user cannot dismiss it: no X, no overlay tap, no Escape, no
+   * pull-down. The only way out is an action inside (e.g. the footer CTA).
+   */
+  dismissible?: boolean;
 }
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -75,6 +80,7 @@ export const BottomSheet = ({
   headerAction,
   subHeader,
   fullScreen = false,
+  dismissible = true,
   showBackButton = fullScreen || !!onBack || !!headerAction,
 }: BottomSheetProps) => {
   const isHydrated = useIsHydrated();
@@ -88,6 +94,10 @@ export const BottomSheet = ({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+  const dismissibleRef = useRef(dismissible);
+  useEffect(() => {
+    dismissibleRef.current = dismissible;
+  }, [dismissible]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -108,7 +118,7 @@ export const BottomSheet = ({
     if (panel && !panel.contains(opener)) panel.focus({ preventScroll: true });
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || !dismissibleRef.current) return;
       // Only the one on top: a sheet or modal opened from here comes later in the page
       const dialogs = document.querySelectorAll('[aria-modal="true"]');
       if (dialogs[dialogs.length - 1] === panelRef.current) onCloseRef.current();
@@ -126,7 +136,7 @@ export const BottomSheet = ({
 
   if (!isHydrated) return null;
 
-  const canDrag = !fullScreen && !isDesktop;
+  const canDrag = !fullScreen && !isDesktop && dismissible;
   const startDrag = canDrag ? (e: React.PointerEvent) => dragControls.start(e) : undefined;
   const handleDragEnd = (_: unknown, { offset, velocity }: PanInfo) => {
     if (offset.y > CLOSE_OFFSET || (offset.y > 0 && velocity.y > CLOSE_VELOCITY)) onClose();
@@ -173,7 +183,7 @@ export const BottomSheet = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="absolute inset-0 bg-black/50"
-            onClick={onClose}
+            onClick={dismissible ? onClose : undefined}
           />
 
           {/* Sheet / Modal Content */}
@@ -201,7 +211,7 @@ export const BottomSheet = ({
           >
             {/* Handle and header: pull down to close */}
             <div onPointerDown={startDrag} className={cn("shrink-0", canDrag && "touch-none")}>
-              {!fullScreen && (
+              {!fullScreen && dismissible && (
                 <div aria-hidden className={cn("flex justify-center pt-2 lg:hidden", !hasHeader && "pb-2")}>
                   <div className="h-1 w-10 rounded-full bg-slate-300" />
                 </div>
@@ -231,7 +241,7 @@ export const BottomSheet = ({
                       </p>
                     )}
                   </div>
-                  {(headerAction || !showBackButton) && (
+                  {(headerAction || (!showBackButton && dismissible)) && (
                     <div className="-mr-3 flex shrink-0">{headerAction ?? closeButton}</div>
                   )}
                 </div>
@@ -239,7 +249,7 @@ export const BottomSheet = ({
             </div>
 
             {/* No header, still a way out */}
-            {!hasHeader && <div className="absolute right-1 top-1 z-10">{closeButton}</div>}
+            {!hasHeader && dismissible && <div className="absolute right-1 top-1 z-10">{closeButton}</div>}
 
             {/* Sub-header (e.g. step progress) — flush under header, full width */}
             {subHeader && <div className="shrink-0 border-b border-slate-200/70">{subHeader}</div>}

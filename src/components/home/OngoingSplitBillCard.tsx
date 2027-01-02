@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { DraftProgress } from "@/components/ui/DraftProgress";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { isIncomplete } from "@/components/splitbill/IncompleteBadge";
+import { calculateBill } from "@/hooks/useBillCalculations";
 
 const MAX_AVATARS = 3;
 
@@ -36,11 +37,16 @@ export const OngoingSplitBillCard = () => {
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
   // Same rule as the wizard: a row needs a payer and people to split with
   const incompleteCount = rows.filter(isIncomplete).length;
+  // What the wizard would actually split (a discount bigger than the items
+  // leaves it at Rp0 or minus); the save button stays off until it's positive
+  const hasPositiveTotal =
+    calculateBill({ people, expenses, additionalExpenses }).totalSpent > 0;
 
   const checks = [
     people.length >= 2,
     hasExpenses,
-    hasExpenses && incompleteCount === 0,
+    // Items done = all complete and adding up to more than Rp0
+    hasExpenses && incompleteCount === 0 && hasPositiveTotal,
     !!name,
     selectedPaymentMethodIds.length > 0,
   ];
@@ -60,6 +66,8 @@ export const OngoingSplitBillCard = () => {
               cta: `Atur ${incompleteCount} item lagi`,
               href: "/split-bill?step=2",
             }
+          : !hasPositiveTotal
+            ? { hint: "Total masih Rp0 atau minus", cta: "Cek item", href: "/split-bill?step=2" }
           : !name
             ? { hint: "Tinggal kasih nama", cta: "Kasih nama", href: "/split-bill?step=3" }
             : !isReady

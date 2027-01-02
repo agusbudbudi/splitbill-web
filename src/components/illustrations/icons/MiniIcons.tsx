@@ -386,6 +386,31 @@ export function WalletMiniIcon(props: MiniIconProps) {
   );
 }
 
+/**
+ * Goal: a dartboard with an arrow in the bullseye. The shaft is white over the
+ * board; the fletching sticks out past the rim in the hue, so the silhouette
+ * still reads as one shape.
+ */
+export function GoalMiniIcon(props: MiniIconProps) {
+  return (
+    <MiniIcon {...props} iconId="sb-mini-goal">
+      {(fill) => (
+        <>
+          <circle cx="10.5" cy="13.5" r="8.5" fill={fill} />
+          <circle cx="10.5" cy="13.5" r="4.9" stroke={WHITE} strokeOpacity="0.85" strokeWidth="1.6" />
+          <circle cx="10.5" cy="13.5" r="1.6" fill={WHITE} />
+          {/* shaft from the bullseye to the rim */}
+          <path d="M10.5 13.5 L16.4 7.6" stroke={WHITE} strokeWidth="1.7" />
+          {/* fletching past the rim */}
+          <path d="M16 8 L16.9 3.3 L18.6 5.4 L20.7 7.1 Z" fill={fill} />
+          {/* gloss on the board */}
+          <path d="M5.2 10.6 Q6.2 8.2 8.6 7.3" stroke={WHITE} strokeOpacity="0.55" strokeWidth="1.4" />
+        </>
+      )}
+    </MiniIcon>
+  );
+}
+
 /** All features: a 2x2 grid of feature tiles, the last one carries a "see more" arrow. */
 export function AllFeaturesMiniIcon(props: MiniIconProps) {
   return (

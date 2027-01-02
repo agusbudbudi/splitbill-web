@@ -1,14 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { useSharedGoalsStore } from "@/store/useSharedGoalsStore";
-import { Save, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { CurrencyInput } from "@/components/ui/CurrencyInput";
-import { getFriendAvatarUrl } from "@/lib/utils";
+import { DatePicker, addMonthsValue, toDateValue } from "@/components/ui/DatePicker";
+import { Field, fieldErrorProps } from "@/components/ui/Field";
+import { FLAT_BACKDROP, FLAT_GAP, FlatSectionsProvider, SectionCard } from "@/components/ui/SectionCard";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { ParticipantsFormCard } from "@/components/splitbill/ParticipantsFormCard";
+import { SavedBestiesSelection } from "@/components/splitbill/SavedBestiesSelection";
+import { useFriendStore } from "@/lib/stores/friendStore";
+import { cn } from "@/lib/utils";
+import { haptic } from "@/lib/utils/haptics";
+import { useSharedGoalsStore } from "@/store/useSharedGoalsStore";
 
 interface GoalFormBottomSheetProps {
   isOpen: boolean;
@@ -17,80 +24,79 @@ interface GoalFormBottomSheetProps {
   onDone?: () => void;
 }
 
-export const GoalFormBottomSheet = ({
-  isOpen,
-  onClose,
-  editGoalId,
-  onDone,
-}: GoalFormBottomSheetProps) => {
-  const { addGoal, updateGoal, goals } = useSharedGoalsStore();
+type Tab = "detail" | "members";
+type Errors = { name?: string; target?: string };
 
+const MIN_MEMBERS = 1;
+
+/**
+ * Create or edit a shared goal. Same shape as the Split Later edit sheet:
+ * full screen, Detail / Anggota tabs, flat sections, and the global
+ * add-friend card for members.
+ */
+export const GoalFormBottomSheet = ({ isOpen, onClose, editGoalId, onDone }: GoalFormBottomSheetProps) => {
+  const { addGoal, updateGoal, goals } = useSharedGoalsStore();
+  const { friends, addFriend, trackFriendUsage, getFriendsInGroup } = useFriendStore();
+  const editing = editGoalId ? goals.find((g) => g.id === editGoalId) : undefined;
+
+  const [tab, setTab] = useState<Tab>("detail");
   const [name, setName] = useState("");
   const [targetAmount, setTargetAmount] = useState(0);
   const [deadline, setDeadline] = useState("");
-  const [newMember, setNewMember] = useState("");
   const [members, setMembers] = useState<string[]>([]);
-  const [membersError, setMembersError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
 
-  React.useEffect(() => {
-    if (editGoalId && isOpen) {
-      const goal = goals.find((g) => g.id === editGoalId);
-      if (goal) {
-        setName(goal.name);
-        setTargetAmount(goal.targetAmount);
-        setDeadline(goal.deadline ? goal.deadline.split("T")[0] : "");
-        setMembers(goal.members);
-      }
-    } else if (!editGoalId && isOpen) {
-      resetForm();
+  // Start from the saved goal (or blank) every time the sheet opens
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setTab("detail");
+      setName(editing?.name ?? "");
+      setTargetAmount(editing?.targetAmount ?? 0);
+      setDeadline(editing?.deadline ? editing.deadline.split("T")[0] : "");
+      setMembers(editing?.members ?? []);
+      setErrors({});
     }
-  }, [editGoalId, isOpen, goals]);
+  }
 
-  const handleAddMember = () => {
-    setMembersError(null);
-    if (newMember.trim()) {
-      const inputNames = newMember
-        .split(",")
-        .map((n) => n.trim())
-        .filter((n) => n !== "");
-
-      const alreadyAdded = inputNames.filter((n) => members.includes(n));
-      const duplicatesInInput = inputNames.filter(
-        (n, index) => inputNames.indexOf(n) !== index,
-      );
-
-      if (alreadyAdded.length > 0 || duplicatesInInput.length > 0) {
-        setMembersError("Ada nama yang sudah ditambahkan atau duplikat.");
-      }
-
-      const namesToAdd = Array.from(new Set(inputNames)).filter(
-        (n) => !members.includes(n),
-      );
-
-      if (namesToAdd.length > 0) {
-        setMembers([...members, ...namesToAdd]);
-        setNewMember("");
-      }
-    }
+  const syncFriend = (friendName: string) => {
+    const existing = friends.find((f) => f.name.toLowerCase() === friendName.toLowerCase());
+    if (existing) trackFriendUsage(existing.id);
+    else addFriend({ name: friendName });
   };
 
-  const handleRemoveMember = (member: string) => {
-    setMembers(members.filter((m) => m !== member));
+  const toggleFriend = (friendName: string) =>
+    setMembers(members.includes(friendName) ? members.filter((m) => m !== friendName) : [...members, friendName]);
+
+  const toggleGroup = (groupId: string) => {
+    const names = getFriendsInGroup(groupId).map((m) => m.name);
+    if (names.length > 0 && names.every((n) => members.includes(n))) {
+      setMembers(members.filter((m) => !names.includes(m)));
+      return;
+    }
+    setMembers([...members, ...names.filter((n) => !members.includes(n))]);
   };
 
   const handleSave = () => {
-    if (!name || targetAmount <= 0) {
-      toast.error("Mohon isi nama goal dan target nominal");
+    const next: Errors = {};
+    if (!name.trim()) next.name = "Isi nama goal-nya dulu";
+    if (targetAmount <= 0) next.target = "Isi target nominalnya";
+    setErrors(next);
+    if (next.name || next.target) {
+      haptic("error");
+      setTab("detail");
       return;
     }
-
-    if (members.length === 0) {
-      toast.error("Minimal ada 1 member (biasanya kamu sendiri)");
+    if (members.length < MIN_MEMBERS) {
+      haptic("error");
+      setTab("members");
+      toast.error("Tambah minimal 1 anggota, biasanya kamu sendiri");
       return;
     }
 
     const goalData = {
-      name,
+      name: name.trim(),
       targetAmount,
       deadline: deadline ? new Date(deadline).toISOString() : undefined,
       members,
@@ -98,151 +104,126 @@ export const GoalFormBottomSheet = ({
 
     if (editGoalId) {
       updateGoal(editGoalId, goalData);
-      toast.success("Shared Goal berhasil diupdate! 🎯");
+      toast.success("Perubahan tersimpan");
     } else {
       addGoal(goalData);
-      toast.success("Shared Goal berhasil dibuat! 🎯");
+      toast.success("Goal dibuat");
     }
+    members.filter((m) => !editing?.members.includes(m)).forEach(syncFriend);
+    haptic("medium");
 
-    if (onDone) onDone();
-    resetForm();
+    onDone?.();
     onClose();
   };
 
-  const resetForm = () => {
-    setName("");
-    setTargetAmount(0);
-    setDeadline("");
-    setMembers([]);
-    setNewMember("");
-    setMembersError(null);
-  };
+  const tabs = [
+    { id: "detail", label: "Detail" },
+    { id: "members", label: members.length > 0 ? `Anggota (${members.length})` : "Anggota" },
+  ];
 
   return (
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={editGoalId ? "Edit Shared Goal" : "New Shared Goal"}
+      title={editGoalId ? "Ubah goal" : "Buat goal"}
+      fullScreen
+      subHeader={
+        <SegmentedControl options={tabs} activeId={tab} onChange={(id) => setTab(id as Tab)} className="px-4" />
+      }
       footer={
-        <Button
-          onClick={handleSave}
-          className="w-full h-12 text-base font-bold shadow-lg shadow-primary/20"
-        >
-          {editGoalId ? (
-            <>
-              <Save className="w-5 h-5 mr-2" /> Save Changes
-            </>
-          ) : (
-            <>
-              <Plus className="w-5 h-5 mr-2" /> Create Goal
-            </>
-          )}
+        <Button type="button" onClick={handleSave} className="h-12 w-full font-bold shadow-none">
+          {editGoalId ? "Simpan perubahan" : "Buat goal"}
         </Button>
       }
     >
-      <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground px-1">
-                Nama Goal
-              </label>
-              <Input
-                placeholder="Ex: Liburan Bali, Kado Ultah Budi"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoFocus
-                className="bg-white"
-              />
-            </div>
+      <FlatSectionsProvider>
+        {/* The gray backdrop fills the sheet's own p-4 on phones */}
+        <div className={cn("max-sm:-m-4 max-sm:min-h-[calc(100%+2rem)] max-sm:px-4 max-sm:pb-4", FLAT_BACKDROP)}>
+          {tab === "detail" ? (
+            <div className={cn("space-y-4", FLAT_GAP)}>
+              <SectionCard className="p-4">
+                <Field id="goal-name" label="Nama goal" error={errors.name}>
+                  <Input
+                    id="goal-name"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setErrors((er) => ({ ...er, name: undefined }));
+                    }}
+                    placeholder="Contoh: Liburan Bali"
+                    autoComplete="off"
+                    enterKeyHint="next"
+                    className={cn("h-12", errors.name && "border-destructive")}
+                    {...fieldErrorProps("goal-name", errors.name)}
+                  />
+                </Field>
+              </SectionCard>
 
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground px-1">
-                Target Nominal
-              </label>
-              <CurrencyInput
-                value={targetAmount}
-                onChange={(val) => setTargetAmount(val || 0)}
-                placeholder="Rp 0"
-                className="bg-white"
-              />
-            </div>
+              <SectionCard className="p-4">
+                <Field id="goal-target" label="Target nominal" error={errors.target}>
+                  <CurrencyInput
+                    id="goal-target"
+                    value={targetAmount}
+                    onChange={(val) => {
+                      setTargetAmount(val || 0);
+                      setErrors((er) => ({ ...er, target: undefined }));
+                    }}
+                    placeholder="Rp 0"
+                    inputMode="numeric"
+                    enterKeyHint="next"
+                    autoComplete="off"
+                    className={cn("font-bold", errors.target && "border-destructive")}
+                    {...fieldErrorProps("goal-target", errors.target)}
+                  />
+                </Field>
+              </SectionCard>
 
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground px-1">
-                Deadline (Opsional)
-              </label>
-              <Input
-                type="date"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                className="bg-white"
-              />
-            </div>
-
-            <div className="space-y-3">
-              <label className="text-sm font-bold text-foreground px-1">
-                Members
-              </label>
-              <div className="flex items-center gap-2">
-                <Input
-                  placeholder="Ketik nama, pisahkan dengan koma..."
-                  value={newMember}
-                  onChange={(e) => {
-                    setNewMember(e.target.value);
-                    if (membersError) setMembersError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddMember();
-                    }
-                  }}
-                  className="flex-1 bg-white"
-                />
-                <Button
-                  onClick={handleAddMember}
-                  disabled={!newMember.trim()}
-                  size="icon"
-                  className="shrink-0"
+              <SectionCard className="p-4">
+                <Field
+                  id="goal-deadline"
+                  label="Tenggat"
+                  optional
+                  hint="Dipakai buat hitung berapa yang perlu disetor tiap bulan."
                 >
-                  <Plus className="w-5 h-5" />
-                </Button>
-              </div>
-
-              {membersError && (
-                <p className="text-[10px] text-destructive px-1 animate-in slide-in-from-top-1">
-                  {membersError}
-                </p>
-              )}
-
-              {members.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {members.map((member, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center gap-2 bg-muted/30 px-2 py-1.5 rounded-full border border-primary/5 group animate-in zoom-in-95"
-                    >
-                      <div className="w-6 h-6 rounded-full border border-white shadow-sm overflow-hidden bg-white shrink-0">
-                        <img
-                          src={getFriendAvatarUrl(member)}
-                          alt={member}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <span className="text-xs font-bold text-foreground">
-                        {member}
-                      </span>
-                      <button
-                        onClick={() => handleRemoveMember(member)}
-                        className="hover:text-red-500 transition-colors"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                  <DatePicker
+                    id="goal-deadline"
+                    value={deadline}
+                    onChange={setDeadline}
+                    title="Tenggat"
+                    placeholder="Pilih tenggat"
+                    min={toDateValue(new Date())}
+                    clearable
+                    presets={[
+                      { label: "1 bulan lagi", value: addMonthsValue(1) },
+                      { label: "3 bulan lagi", value: addMonthsValue(3) },
+                      { label: "6 bulan lagi", value: addMonthsValue(6) },
+                      { label: "1 tahun lagi", value: addMonthsValue(12) },
+                    ]}
+                  />
+                </Field>
+              </SectionCard>
             </div>
-          </div>
+          ) : (
+            <div className={cn("space-y-4", FLAT_GAP)}>
+              <ParticipantsFormCard
+                people={members}
+                onAdd={(n) => setMembers([...members, n])}
+                onDuplicate={(n) => toast.info(`${n} udah ada di daftar`)}
+                onRemove={(n) => setMembers(members.filter((m) => m !== n))}
+                minCount={MIN_MEMBERS}
+                addLabel="Tambah anggota"
+                participantsLabel="Yang ikut nabung"
+              />
+              <SavedBestiesSelection
+                selectedNames={members}
+                onToggleFriend={toggleFriend}
+                onToggleGroup={toggleGroup}
+                context="goal"
+              />
+            </div>
+          )}
+        </div>
+      </FlatSectionsProvider>
     </BottomSheet>
   );
 };

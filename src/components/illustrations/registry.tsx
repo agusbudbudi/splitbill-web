@@ -40,12 +40,14 @@ import {
   CopyMiniIcon,
   TrashMiniIcon,
   SplitLaterMiniIcon,
+  GoalMiniIcon,
   TaxMiniIcon,
   TransferMiniIcon,
   VipMiniIcon,
   WalletMiniIcon,
 } from "./icons/MiniIcons";
 import { EmptyReceiptSpot } from "./spot/EmptyReceiptSpot";
+import { NewGoalSpot } from "./spot/NewGoalSpot";
 import { EmptyWalletSpot } from "./spot/EmptyWalletSpot";
 import { ReceiptPocketSpot } from "./spot/ReceiptPocketSpot";
 import { NewInvoiceSpot } from "./spot/NewInvoiceSpot";
@@ -201,6 +203,7 @@ export const ICONS: IconEntry[] = [
       "Split bill step 1: Teman Tersimpan (blue)",
       "Tutorial split bill step 1 (blue)",
       "Home member: strip ringkasan (HomeHero) (amber)",
+      "Shared Goals: daftar Yang kamu dapat (blue)",
     ],
     addedOn: "2026-12-27",
     render: (c) => <FriendsMiniIcon className={c} hue="amber" />,
@@ -310,7 +313,7 @@ export const ICONS: IconEntry[] = [
     hue: "green",
     description: "Kartu gambar dengan panah keluar di pojok: bagikan rincian sebagai gambar atau link.",
     tags: ["bagikan", "share", "kirim", "send", "gambar", "image", "link", "export", "sosmed", "whatsapp"],
-    usedIn: ["Split bill step 4: banner di atas tombol Simpan & bagikan", "Dompet saya (/member/wallet): tombol Bagikan di kartu", "Profil member: baris Bagikan SplitBill", "Halaman invoice (InvoiceLanding): daftar Yang kamu dapat"],
+    usedIn: ["Split bill step 4: banner di atas tombol Simpan & bagikan", "Dompet saya (/member/wallet): tombol Bagikan di kartu", "Profil member: baris Bagikan SplitBill", "Halaman invoice (InvoiceLanding): daftar Yang kamu dapat", "Shared Goals detail: section Bagikan progress; Shared Goals: daftar Yang kamu dapat"],
     addedOn: "2026-12-28",
     render: (c) => <ShareMiniIcon className={c} hue="green" />,
   },
@@ -514,6 +517,22 @@ export const ICONS: IconEntry[] = [
     render: (c) => <HeartMiniIcon className={c} hue="violet" />,
   },
   {
+    id: "sb-mini-goal",
+    name: "Goal",
+    tier: "mini",
+    component: "GoalMiniIcon",
+    importPath: MINI,
+    hue: "blue",
+    description: "Papan target dengan anak panah di tengah: target tabungan bersama (shared goal).",
+    tags: ["goal", "target", "tabungan", "savings", "nabung", "patungan", "impian", "shared goals", "sasaran"],
+    usedIn: [
+      "Shared Goals (/shared-goals): tile baris goal (blue berjalan, green tercapai, amber lewat tenggat)",
+      "Shared Goals (/shared-goals): daftar Yang kamu dapat",
+    ],
+    addedOn: "2027-01-01",
+    render: (c) => <GoalMiniIcon className={c} hue="blue" />,
+  },
+  {
     id: "sb-spot-empty-receipt",
     name: "Struk kosong",
     tier: "spot",
@@ -533,7 +552,7 @@ export const ICONS: IconEntry[] = [
     importPath: "@/components/illustrations/spot/EmptyWalletSpot",
     description: "Dompet biru dengan kartu amber yang mengintip dan badge plus hijau: belum ada rekening atau e-wallet, tambah yang pertama. Solid gradient multi-warna (biru, hijau, amber, ungu).",
     tags: ["kosong", "empty", "empty state", "dompet", "wallet", "rekening", "e-wallet", "tambah", "add"],
-    usedIn: ["Dompet saya (/member/wallet): belum ada dompet", "Wizard invoice: belum ada rekening tersimpan"],
+    usedIn: ["Dompet saya (/member/wallet): belum ada dompet", "Wizard invoice: belum ada rekening tersimpan", "Shared Goals detail: belum ada setoran"],
     addedOn: "2026-12-30",
     render: (c) => <EmptyWalletSpot className={c} />,
   },
@@ -560,6 +579,18 @@ export const ICONS: IconEntry[] = [
     usedIn: ["Halaman invoice (InvoiceLanding): kartu Buat invoice baru", "Aktivitas (/member/history): belum ada invoice"],
     addedOn: "2026-12-30",
     render: (c) => <NewInvoiceSpot className={c} />,
+  },
+  {
+    id: "sb-spot-new-goal",
+    name: "Goal baru",
+    tier: "spot",
+    component: "NewGoalSpot",
+    importPath: "@/components/illustrations/spot/NewGoalSpot",
+    description: "Papan target biru dengan anak panah di tengah dan badge plus hijau: buat target tabungan bersama. Solid gradient multi-warna (biru, hijau, amber, ungu).",
+    tags: ["goal", "target", "tabungan", "savings", "nabung", "patungan", "shared goals", "buat", "tambah", "add", "kosong", "empty", "empty state"],
+    usedIn: ["Shared Goals (/shared-goals): kartu Buat goal baru"],
+    addedOn: "2027-01-01",
+    render: (c) => <NewGoalSpot className={c} />,
   },
   {
     id: "sb-spot-scan-receipt",

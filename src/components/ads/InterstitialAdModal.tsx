@@ -116,7 +116,7 @@ export const InterstitialAdModal = ({
     };
   }, [isVisible]);
 
-  // ad_impression once per showing, plus ad_abandoned if the user hides the tab
+  // interstitial_shown once per showing, plus ad_abandoned if the user hides the tab
   // or leaves while the ad is still up (the drop we can't see from step events)
   useEffect(() => {
     if (!isVisible || !ad) return;

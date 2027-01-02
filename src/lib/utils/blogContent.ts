@@ -71,15 +71,28 @@ const ID_ATTR = /\sid=["']([^"']+)["']/i;
 const idsIn = (html: string) =>
   Array.from(html.matchAll(/\sid=["']([^"']+)["']/gi), (m) => decodeEntities(m[1]));
 
+// A wide table would push the whole article sideways on a phone: the wrapper
+// scrolls instead (styled by .blog-table in globals.css). Tables already inside
+// one are left alone, so running this twice changes nothing.
+const wrapTables = (html: string) =>
+  html.replace(/(<div class="blog-table">\s*)?<table\b[\s\S]*?<\/table>/gi, (table, wrapped?: string) =>
+    wrapped ? table : `<div class="blog-table">${table}</div>`,
+  );
+
+// "Rp 185.000" must never break between "Rp" and the number, least of all in
+// a narrow table cell on a phone
+const keepRupiahTogether = (html: string) => html.replace(/\bRp (?=\d)/g, "Rp\u00A0");
+
 /**
  * Normalises CMS HTML for the article page: makes same-site links relative,
- * demotes H1s and gives every H2/H3 a unique id so the table of contents can
- * link to it. A CMS-set heading id is kept unless an earlier heading or any
+ * demotes H1s, wraps tables so they scroll sideways on phones, keeps "Rp" on
+ * the same line as its number, and gives every
+ * H2/H3 a unique id so the table of contents can link to it. A CMS-set heading id is kept unless an earlier heading or any
  * non-heading element already uses it; generated ids also avoid every id that
  * appears anywhere in the body.
  */
 export const prepareBlogContent = (content: string): { html: string; headings: BlogHeading[] } => {
-  const source = normalizeSiteLinks(demoteH1(content));
+  const source = keepRupiahTogether(wrapTables(normalizeSiteLinks(demoteH1(content))));
   const headings: BlogHeading[] = [];
   const reserved = new Set(idsIn(source));
   const nonHeadingIds = new Set(idsIn(source.replace(/<h[23](?=[\s>])[^>]*>/gi, "")));

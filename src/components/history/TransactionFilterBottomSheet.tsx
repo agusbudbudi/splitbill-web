@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useEffect, useId, useState } from "react";
-import { Calendar } from "lucide-react";
+import React, { useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { DatePicker, addDaysValue, toDateValue, type DatePreset } from "@/components/ui/DatePicker";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { FilterState } from "@/hooks/useTransactionFilter";
 
@@ -20,31 +19,30 @@ interface DateFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  min?: string;
+  max?: string;
+  presets?: DatePreset[];
   errorId?: string;
 }
 
-function DateField({ id, label, value, onChange, errorId }: DateFieldProps) {
+function DateField({ id, label, value, onChange, min, max, presets, errorId }: DateFieldProps) {
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="block px-1 text-sm font-bold text-foreground">
         {label}
       </label>
-      <div className="relative">
-        <Input
-          id={id}
-          type="date"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          aria-invalid={Boolean(errorId)}
-          aria-describedby={errorId}
-          // The browser's own picker button sits invisibly on top of our icon
-          className="relative pl-11 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:left-0 [&::-webkit-calendar-picker-indicator]:m-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-11 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-calendar-picker-indicator]:opacity-0"
-        />
-        <Calendar
-          aria-hidden
-          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-        />
-      </div>
+      <DatePicker
+        id={id}
+        value={value}
+        onChange={onChange}
+        title={label}
+        min={min}
+        max={max}
+        presets={presets}
+        clearable
+        aria-invalid={Boolean(errorId)}
+        aria-describedby={errorId}
+      />
     </div>
   );
 }
@@ -61,14 +59,16 @@ export const TransactionFilterBottomSheet = ({
   const [dateTo, setDateTo] = useState(currentFilters.dateTo);
   const [error, setError] = useState("");
 
-  // Sync with current filters when opened
-  useEffect(() => {
+  // Start from the applied filters every time the sheet opens
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
     if (isOpen) {
       setDateFrom(currentFilters.dateFrom);
       setDateTo(currentFilters.dateTo);
       setError("");
     }
-  }, [isOpen, currentFilters]);
+  }
 
   // Also true for a filter that is on but whose dates were just cleared by hand
   const hasSomething = Boolean(
@@ -84,6 +84,8 @@ export const TransactionFilterBottomSheet = ({
   };
 
   const errorId = error ? `${id}-error` : undefined;
+  // History has nothing after today
+  const today = toDateValue(new Date());
 
   return (
     <BottomSheet
@@ -115,6 +117,12 @@ export const TransactionFilterBottomSheet = ({
           id={`${id}-from`}
           label="Dari tanggal"
           value={dateFrom}
+          max={dateTo || today}
+          presets={[
+            { label: "7 hari lalu", value: addDaysValue(-7) },
+            { label: "30 hari lalu", value: addDaysValue(-30) },
+            { label: "Awal bulan ini", value: toDateValue(new Date(new Date().getFullYear(), new Date().getMonth(), 1)) },
+          ]}
           onChange={(value) => {
             setDateFrom(value);
             setError("");
@@ -125,6 +133,9 @@ export const TransactionFilterBottomSheet = ({
           id={`${id}-to`}
           label="Sampai tanggal"
           value={dateTo}
+          min={dateFrom || undefined}
+          max={today}
+          presets={[{ label: "Hari ini", value: today }]}
           onChange={(value) => {
             setDateTo(value);
             setError("");

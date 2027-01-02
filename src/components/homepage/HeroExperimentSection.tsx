@@ -2,14 +2,16 @@
 
 import React from "react";
 import Image, { getImageProps } from "next/image";
-import { ArrowRight, Camera, CheckCheck } from "lucide-react";
+import { ArrowRight, Camera, CheckCheck, Star } from "lucide-react";
 import { LandingLink } from "./LandingLink";
 import { LandingEyebrow } from "./LandingEyebrow";
 import { ScanFlow } from "./ScanFlow";
 import { LandingIcon } from "@/lib/landing/icons";
 import { getTone } from "@/lib/landing/tones";
 import { isUnoptimizableSrc } from "@/lib/landing/image";
+import { getDicebearAvatarUrl } from "@/lib/utils";
 import type { LandingContent, LandingImage } from "@/lib/landing/types";
+import type { TrustStat } from "@/lib/landing/trustStats";
 import { LandingTitle } from "./LandingTitle";
 
 // Centered hero.
@@ -139,11 +141,32 @@ const HeroImage = ({ image, imageMobile }: { image: LandingImage; imageMobile?: 
   );
 };
 
+// Decorative faces in front of the registered-users count (same DiceBear style as the auth pages)
+const USER_AVATAR_SEEDS = ["Aria", "Bobi", "Cika"];
+
+const UserAvatarStack = () => (
+  <div aria-hidden="true" className="flex shrink-0 -space-x-2">
+    {USER_AVATAR_SEEDS.map((seed) => (
+      // eslint-disable-next-line @next/next/no-img-element -- tiny DiceBear SVGs, no optimization to gain
+      <img
+        key={seed}
+        src={getDicebearAvatarUrl(seed)}
+        alt=""
+        width={24}
+        height={24}
+        decoding="async"
+        className="h-6 w-6 rounded-full border-2 border-white bg-secondary"
+      />
+    ))}
+  </div>
+);
+
 interface HeroExperimentSectionProps {
   content: LandingContent["hero"];
+  trustStats?: TrustStat[];
 }
 
-export const HeroExperimentSection = ({ content }: HeroExperimentSectionProps) => {
+export const HeroExperimentSection = ({ content, trustStats = [] }: HeroExperimentSectionProps) => {
   const title = content.title.split("\n").map((line) => line.trim()).filter(Boolean).join(" ");
 
   return (
@@ -203,6 +226,29 @@ export const HeroExperimentSection = ({ content }: HeroExperimentSectionProps) =
             {content.secondaryCta.label}
           </LandingLink>
         </div>
+
+        {/* Live trust numbers (splitbill-be /api/stats/public), floored and hidden when weak */}
+        {trustStats.length > 0 && (
+          <dl className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-3 gap-y-2 mt-7 text-sm">
+            {trustStats.map((stat, idx) => (
+              <div key={stat.id} className="flex items-center gap-3">
+                {/* Dividers only on one-line widths; on phones the row wraps and a leading divider looks stray */}
+                {idx > 0 && <span aria-hidden="true" className="hidden sm:block h-4 w-px bg-slate-200" />}
+                {stat.id === "users" && <UserAvatarStack />}
+                <div className="flex items-baseline gap-1.5">
+                  <dt className="sr-only">{stat.label}</dt>
+                  <dd className="flex items-center gap-1 font-black text-slate-900 tabular-nums">
+                    {stat.id === "rating" && (
+                      <Star aria-hidden="true" className="w-3.5 h-3.5 fill-amber-400 text-amber-400 self-center" />
+                    )}
+                    {stat.value}
+                  </dd>
+                  <span aria-hidden="true" className="text-slate-500 font-medium">{stat.label}</span>
+                </div>
+              </div>
+            ))}
+          </dl>
+        )}
 
         {content.trustItems.length > 0 && (
           <div

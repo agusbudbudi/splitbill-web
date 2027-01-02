@@ -21,6 +21,7 @@ import { LazyMount } from "@/components/ui/LazyMount";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { Blog } from "@/lib/types/blog";
 import type { Review } from "@/hooks/useReview";
+import type { TrustStat } from "@/lib/landing/trustStats";
 import type { LandingSectionKey } from "@/lib/landing/types";
 import type { HomepageClientContent, StaticSections } from "./staticSections";
 import { getPromoTone } from "@/lib/landing/tones";
@@ -66,11 +67,13 @@ interface HomepagePageClientProps {
   faqs: FAQItem[];
   initialReviews?: Review[];
   initialBlogs?: Blog[];
+  /** Live trust numbers for the hero (empty = row hidden). */
+  trustStats?: TrustStat[];
   /** Sections with no client state (see staticSections.tsx), rendered by the caller. */
   staticSections: StaticSections;
 }
 
-export const HomepagePageClient = ({ content, faqs, initialReviews, initialBlogs, staticSections }: HomepagePageClientProps) => {
+export const HomepagePageClient = ({ content, faqs, initialReviews, initialBlogs, trustStats = [], staticSections }: HomepagePageClientProps) => {
   const { isAuthenticated } = useAuthStore();
   const isMounted = useIsHydrated();
   const [isChatReady, setIsChatReady] = useState(false);
@@ -178,7 +181,7 @@ export const HomepagePageClient = ({ content, faqs, initialReviews, initialBlogs
       {/* Main Content */}
       <main>
         {/* Hero Section */}
-        <HeroExperimentSection content={content.hero} />
+        <HeroExperimentSection content={content.hero} trustStats={trustStats} />
 
         {/* Everything below the hero, in the CMS layout's order. Comparison,
             Testimonials, Blog, FAQ and CTA stay eager (not lazy-mounted) so their

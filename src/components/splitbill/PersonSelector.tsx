@@ -8,7 +8,9 @@ interface PersonSelectorProps {
   name: string;
   isSelected: boolean;
   onClick: (name: string) => void;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
+  /** Fade unselected avatars (toggle lists). Off for pick-one pickers */
+  dimUnselected?: boolean;
 }
 
 export const PersonSelector = ({
@@ -16,9 +18,12 @@ export const PersonSelector = ({
   isSelected,
   onClick,
   size = "md",
+  dimUnselected = true,
 }: PersonSelectorProps) => {
-  const containerSize = size === "sm" ? "w-8 h-8" : "w-10 h-10";
-  const iconSize = size === "sm" ? "w-3 h-3" : "w-4 h-4";
+  const containerSize =
+    size === "sm" ? "w-8 h-8" : size === "lg" ? "w-16 h-16" : "w-10 h-10";
+  const iconSize =
+    size === "sm" ? "w-3 h-3" : size === "lg" ? "w-5 h-5" : "w-4 h-4";
 
   return (
     <button
@@ -31,11 +36,13 @@ export const PersonSelector = ({
           containerSize,
           isSelected
             ? "border-primary bg-primary/5 shadow-sm"
-            : "border-primary/5 opacity-40 grayscale-[50%]",
+            : dimUnselected
+              ? "border-primary/5 opacity-40 grayscale-[50%]"
+              : "border-border group-hover:border-primary/40 group-active:scale-95",
         )}
       >
         <img
-          src={getFriendAvatarUrl(name, 48)}
+          src={getFriendAvatarUrl(name, size === "lg" ? 128 : 48)}
           alt={name}
           className="w-full h-full rounded-full"
         />
@@ -52,8 +59,13 @@ export const PersonSelector = ({
       </div>
       <span
         className={cn(
-          "text-[10px] transition-colors truncate max-w-[60px]",
-          isSelected ? "text-primary" : "text-muted-foreground/50",
+          "transition-colors truncate",
+          size === "lg" ? "text-xs max-w-[80px]" : "text-[10px] max-w-[60px]",
+          isSelected
+            ? "text-primary"
+            : dimUnselected
+              ? "text-muted-foreground/50"
+              : "font-medium text-foreground",
         )}
       >
         {name}

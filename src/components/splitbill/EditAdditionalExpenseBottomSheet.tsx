@@ -293,7 +293,7 @@ export const EditAdditionalExpenseBottomSheet = ({
 
         {isInputNegative() ? (
           <div className="space-y-2 border-t border-slate-100 pt-4">
-            <label className="px-1 text-sm font-bold">Dibayar oleh</label>
+            <label className="px-1 text-sm font-bold">Dibayar oleh <span className="font-normal text-muted-foreground">(yang nalangin bayar)</span></label>
             <div className="flex items-start gap-2 rounded-sm bg-success/10 p-3 text-success">
               <Tag className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="text-xs font-semibold leading-relaxed">
@@ -303,7 +303,7 @@ export const EditAdditionalExpenseBottomSheet = ({
           </div>
         ) : (
           <div className="space-y-3 border-t border-slate-100 pt-4">
-            <label className="px-1 text-sm font-bold">Dibayar oleh</label>
+            <label className="px-1 text-sm font-bold">Dibayar oleh <span className="font-normal text-muted-foreground">(yang nalangin bayar)</span></label>
             <div className="flex flex-wrap gap-4">
               {people.map((person) => (
                 <PersonSelector

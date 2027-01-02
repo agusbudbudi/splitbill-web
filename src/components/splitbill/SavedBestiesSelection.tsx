@@ -18,12 +18,15 @@ interface SavedBestiesSelectionProps {
   selectedNames: string[];
   onToggleFriend: (friendName: string, friendId?: string) => void;
   onToggleGroup: (groupId: string) => void;
+  /** What the friends are being added to, for the hint text. */
+  context?: string;
 }
 
 export const SavedBestiesSelection = ({
   selectedNames,
   onToggleFriend,
   onToggleGroup,
+  context = "split bill",
 }: SavedBestiesSelectionProps) => {
   const { friends, groups, getFriendsInGroup, removeFriend, removeGroup } = useFriendStore();
 
@@ -140,8 +143,8 @@ export const SavedBestiesSelection = ({
               <Info className="w-3.5 h-3.5 text-primary/60 shrink-0" />
               <p className="flex-1 text-[11px] text-muted-foreground">
                 {isManaging
-                  ? "Edit atau hapus teman dan circle. Split bill yang lagi kamu isi gak berubah."
-                  : "Tap circle atau nama teman buat langsung ikutkan ke split bill."}
+                  ? `Edit atau hapus teman dan circle. ${context.charAt(0).toUpperCase()}${context.slice(1)} yang lagi kamu isi gak berubah.`
+                  : `Tap circle atau nama teman buat langsung ikutkan ke ${context}.`}
               </p>
               <button
                 type="button"

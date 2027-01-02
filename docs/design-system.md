@@ -237,6 +237,7 @@ Semuanya dari [MiniIcons.tsx](../src/components/illustrations/icons/MiniIcons.ts
 | Bill | `ScanAi`, `ManualInput`, `ReceiptItems`, `SplitLater`, `Transfer`, `PaymentStatus` |
 | Akun | `Friends`, `Wallet`, `Email`, `CloudSave`, `Order`, `Lock`, `Vip` |
 | Aksi | `Share`, `Copy`, `Trash`, `Check`, `Help` |
+| Tabungan | `Goal` |
 | Ajakan | `Gift`, `Star`, `Heart`, `AllFeatures` |
 | Navigasi | `NavHome`, `NavSplitBill`, `NavInvoice`, `NavActivity`, `NavScan` |
 
@@ -244,7 +245,7 @@ Semuanya dari [MiniIcons.tsx](../src/components/illustrations/icons/MiniIcons.ts
 
 | Kelompok | Komponen |
 |---|---|
-| Kosong atau mulai | `EmptyReceiptSpot`, `EmptyWalletSpot`, `ReceiptPocketSpot`, `NewInvoiceSpot` |
+| Kosong atau mulai | `EmptyReceiptSpot`, `EmptyWalletSpot`, `ReceiptPocketSpot`, `NewInvoiceSpot`, `NewGoalSpot` |
 | Scan | `ScanReceiptSpot`, `ScanLockedSpot`, `ScanUnreadableSpot`, `ScanOfflineSpot` |
 | Masalah | `BillNotFoundSpot`, `ReceiptMismatchSpot` |
 | Verifikasi email | `EmailPendingSpot`, `EmailVerifiedSpot`, `EmailInvalidSpot`, `EmailOfflineSpot` |
@@ -291,6 +292,7 @@ Di halaman aplikasi tingginya biasanya ditulis langsung: `h-12`, atau `h-14` unt
 | [Field](../src/components/ui/Field.tsx) | Label, `hint`, dan `error`. Label "(opsional)" lewat `optional`. Input-nya diberi `fieldErrorProps(id, error)` |
 | [Input](../src/components/ui/Input.tsx) | Tinggi 48px. Saat error, tambahkan `border-destructive` |
 | [CurrencyInput](../src/components/ui/CurrencyInput.tsx) | Nilainya angka, tampilannya "Rp 50.000". Isi `inputMode="numeric"` sendiri |
+| [DatePicker](../src/components/ui/DatePicker.tsx) | Pengganti `<input type="date">`. Pemicu setinggi `Input`, kalender di `BottomSheet`, nilai `YYYY-MM-DD`. Ada `min`, `max`, `presets`, dan `clearable` untuk field opsional |
 | [Checkbox](../src/components/ui/Checkbox.tsx) | 24px. Bungkus dengan `<label>` supaya seluruh baris bisa ditekan |
 | [SegmentedControl](../src/components/ui/SegmentedControl.tsx) | 2–3 pilihan tampilan. Bisa digeser dengan panah keyboard |
 | [StarRating](../src/components/review/StarRating.tsx) | Lima bintang dengan kata, dari "Kecewa" sampai "Suka banget". Taruh di dalam `fieldset` |
@@ -392,7 +394,7 @@ Yang tidak disebut di sini boleh dipakai.
 
 | Komponen | Status | Ganti dengan |
 |---|---|---|
-| `EmptyState`, `IllustratedEmptyState` | Lama, masih dipakai di FAQ, blog, collect money, shared goals, dan form circle | `SectionMessage`, atau ilustrasi spot dengan tombol |
+| `EmptyState`, `IllustratedEmptyState` | Lama, masih dipakai di FAQ, blog, collect money, dan form circle | `SectionMessage`, atau ilustrasi spot dengan tombol |
 | `TabsUnderline` | Lama, tersisa di collect money | `SegmentedControl` |
 | `AddButton` | Lama, masih membawa bayangan berwarna | `Button` |
 | `SuccessSection` | Dipakai di akhir split bill, tombolnya masih berbayangan biru | Tetap, bayangannya dihapus |

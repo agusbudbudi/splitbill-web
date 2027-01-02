@@ -85,6 +85,7 @@ Alasan urutan: T1 dan T2 duluan karena murah dan dibutuhkan untuk mengukur dampa
   - Iklan tidak bisa di-skip sebelum countdown habis, jadi param `skipped` diganti cara tutup (`method`).
   - `ad_abandoned` terkirim saat tab tersembunyi atau halaman ditinggal ketika iklan masih tampil, kecuali karena klik CTA (CTA membuka tab baru; setelah user kembali, pergi berikutnya dihitung abandon lagi). User yang pindah app lalu kembali tetap mengirim `ad_closed` setelahnya. Jadi drop sebenarnya = user dengan `ad_abandoned` tanpa `ad_closed`.
   - **Bug UI yang ikut diperbaiki**: countdown di-reset lewat effect, sehingga frame pertama iklan selalu menampilkan state "selesai" (tombol Lanjut / Skip ad). Sekarang di-reset saat render.
+  - **Koreksi 1 Jan 2027**: `ad_impression` tidak pernah masuk GA (0 baris di BigQuery 30–31 Des, padahal `ad_closed` ada 11 user). Nama itu di-reserve GA4 untuk ad revenue dan dibuang diam-diam. Diganti `interstitial_shown` (param sama). Data impression baru terkumpul mulai deploy perbaikan ini; sebelum itu, pakai `ad_closed` + `ad_abandoned` sebagai pengganti jumlah tayang.
 
 ### T2. Pisahkan jenis error AI scan
 
@@ -144,7 +145,7 @@ Param yang memakai dimension/metric yang sudah ada (deskripsinya sudah diperbaru
 
 | Event | Param dikirim | Isi |
 |---|---|---|
-| `ad_impression` / `ad_closed` / `ad_abandoned` | `placement` | `wizard_step3_to_4`, `chat_summary` |
+| `interstitial_shown` / `ad_closed` / `ad_abandoned` | `placement` | `wizard_step3_to_4`, `chat_summary` |
 | `ad_closed` | `method` | `skip_pill`, `continue_button` (cara tutup iklan) |
 | `bill_input_method` | `method`, `entry_point` | metode baru; `tab` / `scan_form` (pemicu) |
 | `bill_step_completed` | `method` | `ai` / `manual` (step 3) |
@@ -214,9 +215,9 @@ Lalu tunggu sekitar 2 minggu data sebelum mengerjakan I3 dan I4.
 - **Bergantung pada**: T1
 - **Data**: 347 user sampai step 3, 102 sampai Hasil (−71%). Ad muncul tepat di transisi ini untuk non-VIP.
 - **Langkah**:
-  1. Setelah T1 jalan 2 minggu, hitung: `ad_impression` → `bill_calculated`. Bandingkan VIP vs non-VIP.
+  1. Setelah T1 jalan 2 minggu, hitung: `interstitial_shown` → `bill_calculated`. Bandingkan VIP vs non-VIP.
   2. Kalau ad terbukti penyebab drop besar: pindahkan iklan ke setelah hasil tampil (misalnya banner di halaman Hasil), atau tampilkan hasil dulu lalu iklan saat share/simpan.
-- **Metric sukses**: step 3 → 4 di atas 50%, tanpa menurunkan `ad_impression` secara drastis.
+- **Metric sukses**: step 3 → 4 di atas 50%, tanpa menurunkan `interstitial_shown` secara drastis.
 - **Hasil**: belum dikerjakan. Menunggu ±2 minggu data event iklan setelah #212 deploy. Cara baca: user dengan `ad_abandoned` **tanpa** `ad_closed` = benar-benar pergi saat iklan; filter `placement = wizard_step3_to_4`.
 
 ### I4. Fallback manual setelah scan gagal
@@ -350,6 +351,44 @@ Checklist umum untuk setiap fitur yang dihapus:
 - **Data**: `/invoice/create` 51 views (31 user), rata-rata 14 detik. `/invoice` 20, `/member/invoice` 63. Detail history invoice total 4 views.
 - **Pertanyaan**: apakah invoice termasuk arah produk? Kalau tidak, freeze (keluarkan dari navigasi utama). Kalau ya, perlu event per step wizard (6 step) dulu supaya tahu di mana user berhenti.
 - **Hasil**:
+
+---
+
+## Ukur awal setelah #212 (BigQuery, 30–31 Des 2026)
+
+Baru 2 hari dan musim liburan; sampel kecil, hanya arah. Ukur ulang penuh tetap ±13 Jan 2027.
+
+| Metric | Baseline 90 hari | 30–31 Des |
+|---|---|---|
+| Step Bill → Detail | 39% | 72% (13/18 user) |
+| Step Detail → Hasil | 29% | 54% (7/13) |
+| Mulai wizard → Hasil | 8% | ~27% |
+| Import / scan sukses (I1) | ~25% | 7/7 user (3 tamu) |
+| Error "item belum di-assign" (I2) | 124 user, 3,5x/user | 1 user |
+| Dompet tersimpan / mulai (I6) | 56% | 3/3 user |
+| Iklan: tutup lalu lanjut vs pergi (I3) | n/a | 11 user `ad_closed`, 1 user `ad_abandoned` |
+| `checkout_initiated` (`subscription_page`) | 0 | 0 |
+
+Temuan lain:
+- **Bot**: ±22 dari 88 user baru adalah desktop direct dari Singapore/China dengan engagement 0 detik. Kecualikan di query (`geo.country != 'Indonesia'` dan engagement 0) dan pakai comparison di GA4 UI.
+- **Landing SEO `/split-bill`**: 17 user dari Google mendarat langsung di `/split-bill`, 10 pergi dalam <10 detik, 7 mulai wizard. Dari Google ke `/`: 9 dari 11 mulai.
+- **Step 1**: "Minimal harus ada 2 orang" sekarang validation error teratas (7 event, 5 user).
+- **AI scan**: `ai_failed` 4 user vs sukses 7 user. `bill_scan_fallback_manual` 1 user. Saat lanjut dari step 2, manual (8 user) lebih banyak dari AI (6).
+- **Halaman bill publik**: 6 entrance dari link share, 4 pergi <10 detik, `bill_public_cta_click` 0.
+- **Fitur sepi tetap sepi** (3 hari): `/collect-money` 2 user, `/donate` 1, `/invoice/create` 5. Mendukung D3, D6, D7.
+
+### Backlog baru dari ukur awal
+
+| ID | Item | Tipe | Status |
+|---|---|---|---|
+| T6 | Ganti `ad_impression` → `interstitial_shown` (nama reserved GA4) | Tracking | [x] (1 Jan 2027, belum deploy) |
+| T7 | Filter bot standar untuk query BigQuery + comparison GA4 | Tracking | [ ] |
+| I7 | Step 1: ganti toast "minimal 2 orang" dengan ajakan inline (tambah teman / chip nama cepat) | Improve | [ ] |
+| I8 | Rincikan penyebab `ai_failed` (tidak terbaca, timeout, 5xx Gemini), pertimbangkan kompres/resize gambar | Improve | [ ] |
+| I9 | Intro first-visit di `/split-bill` untuk pengunjung organic | Improve | [ ] |
+| I10 | Perkuat CTA akuisisi di halaman bill publik | Improve | [ ] |
+
+I3 turun prioritas: data awal menunjukkan iklan bukan penyebab utama drop. Pastikan dengan data `interstitial_shown` 2 minggu.
 
 ---
 

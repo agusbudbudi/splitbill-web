@@ -202,6 +202,7 @@ Elemen mengambang menempel di tepi layar dan tidak boleh menutupi nominal. Di HP
 | Section | [SectionCard](src/components/ui/SectionCard.tsx) |
 | Tombol | [Button](src/components/ui/Button.tsx): `default` untuk aksi utama, `outline` untuk alternatif, `ghost` untuk aksi ringan |
 | Input | [Input](src/components/ui/Input.tsx), [CurrencyInput](src/components/ui/CurrencyInput.tsx) |
+| Tanggal | [DatePicker](src/components/ui/DatePicker.tsx). Jangan pakai `<input type="date">` bawaan browser |
 | Centang satu pilihan | [Checkbox](src/components/ui/Checkbox.tsx), dibungkus `<label>` supaya seluruh barisnya bisa ditekan |
 | Rating bintang | [StarRating](src/components/review/StarRating.tsx), di dalam `fieldset` |
 | Pilih 1 dari 2–3 tampilan | [SegmentedControl](src/components/ui/SegmentedControl.tsx) |

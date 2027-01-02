@@ -291,7 +291,8 @@ const adParams = (p: AdEventBase) => ({
 
 export const trackAds = {
   /** Interstitial became visible */
-  impression: (params: AdEventBase) => trackEvent("ad_impression", adParams(params)),
+  // Not "ad_impression": GA4 reserves that name and drops it silently (0 rows in BigQuery export)
+  impression: (params: AdEventBase) => trackEvent("interstitial_shown", adParams(params)),
   /** User dismissed it through Skip ad / Lanjut and continued the flow */
   closed: (params: AdEventBase & { watchedMs: number; closeMethod: "skip_pill" | "continue_button" }) =>
     trackEvent("ad_closed", {

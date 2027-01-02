@@ -1,40 +1,34 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { SharedGoal, useSharedGoalsStore } from "@/store/useSharedGoalsStore";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
-import { Button } from "@/components/ui/Button";
-import {
-  ArrowLeft,
-  Trash2,
-  Plus,
-  Calendar,
-  Users,
-  History,
-  TrendingUp,
-  Zap,
-  Info,
-  LineChart,
-  ChevronDown,
-  ChevronUp,
-  Trophy,
-  Sparkles,
-  Share2,
-  Download,
-  Pencil,
-} from "lucide-react";
-import { Spinner } from "@/components/ui/Spinner";
-import { cn, getFriendAvatarUrl } from "@/lib/utils";
-import { toast } from "sonner";
-import { ShareGoalReceipt } from "@/components/goals/ShareGoalReceipt";
 import * as htmlToImage from "html-to-image";
-import { ContributionInputBottomSheet } from "@/components/goals/ContributionInputBottomSheet";
-import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
-import { Card, CardContent } from "@/components/ui/Card";
-import { IllustratedEmptyState } from "@/components/ui/IllustratedEmptyState";
-
+import { ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Header } from "@/components/layout/Header";
-import { Container } from "@/components/layout/Container";
+import { Button } from "@/components/ui/Button";
+import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
+import {
+  FLAT_BACKDROP,
+  FLAT_GAP,
+  FlatSectionsProvider,
+  SectionCard,
+} from "@/components/ui/SectionCard";
+import { SectionHeader } from "@/components/ui/SectionHeader";
+import { SectionMessage } from "@/components/ui/SectionMessage";
+import { ShareMiniIcon } from "@/components/illustrations/icons/MiniIcons";
+import { EmptyWalletSpot } from "@/components/illustrations/spot/EmptyWalletSpot";
+import { ShareGoalReceipt } from "@/components/goals/ShareGoalReceipt";
+import { ContributionInputBottomSheet } from "@/components/goals/ContributionInputBottomSheet";
+import { cn, formatToIDR, getFriendAvatarUrl } from "@/lib/utils";
+import { type Contribution, useSharedGoalsStore } from "@/store/useSharedGoalsStore";
+import {
+  GOAL_STATE_STYLE,
+  getDaysLeft,
+  getDeadlineLabel,
+  getGoalProgress,
+  getGoalState,
+} from "./goalStatus";
 
 interface GoalDetailViewProps {
   goalId: string | null;
@@ -42,839 +36,503 @@ interface GoalDetailViewProps {
   onEdit: (id: string) => void;
 }
 
-export const GoalDetailView = ({
-  goalId,
-  onClose,
-  onEdit,
-}: GoalDetailViewProps) => {
+const DAY_MS = 1000 * 60 * 60 * 24;
+const HISTORY_PREVIEW = 5;
+
+const STATUS_BADGE = {
+  active: "bg-primary/10 text-primary",
+  done: "bg-emerald-50 text-emerald-600",
+  overdue: "bg-amber-200/80 text-amber-800",
+} as const;
+
+const formatDate = (iso: string, month: "short" | "long" = "short") =>
+  new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month, year: "numeric" });
+
+function relativeDate(iso: string) {
+  const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (diffMin < 1) return "Baru aja";
+  if (diffMin < 60) return `${diffMin} menit lalu`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} jam lalu`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} hari lalu`;
+  return formatDate(iso);
+}
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function celebrate() {
+  if (prefersReducedMotion()) return;
+  const end = Date.now() + 2500;
+  const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 200 };
+  const interval = window.setInterval(() => {
+    const timeLeft = end - Date.now();
+    if (timeLeft <= 0) return window.clearInterval(interval);
+    const particleCount = 50 * (timeLeft / 2500);
+    confetti({ ...defaults, particleCount, origin: { x: 0.1 + Math.random() * 0.2, y: Math.random() - 0.2 } });
+    confetti({ ...defaults, particleCount, origin: { x: 0.7 + Math.random() * 0.2, y: Math.random() - 0.2 } });
+  }, 250);
+}
+
+/** Running total over time, starting from zero on the day the goal was made. */
+function SavingsChart({
+  contributions,
+  createdAt,
+  target,
+}: {
+  contributions: Contribution[];
+  createdAt: string;
+  target: number;
+}) {
+  const gradientId = `goal-chart-${useId().replace(/:/g, "")}`;
+  const sorted = [...contributions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  const points = sorted.reduce(
+    (acc, c) => [...acc, { date: c.date, amount: acc[acc.length - 1].amount + c.amount }],
+    [{ date: createdAt, amount: 0 }],
+  );
+  const total = points[points.length - 1].amount;
+
+  const W = 400;
+  const H = 100;
+  const max = Math.max(target, total) || 1;
+  const coords = points.map((p, i) => ({
+    x: (i / (points.length - 1)) * W,
+    y: H - (p.amount / max) * H,
+  }));
+  const line = coords.map((c, i) => `${i === 0 ? "M" : "L"} ${c.x} ${c.y}`).join(" ");
+  const targetY = H - (target / max) * H;
+
+  return (
+    <div className="space-y-2">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-24 w-full overflow-visible" aria-hidden>
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {/* Target line */}
+        <line
+          x1="0"
+          x2={W}
+          y1={targetY}
+          y2={targetY}
+          stroke="#CBD5E1"
+          strokeWidth="1.5"
+          strokeDasharray="6 6"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path d={`${line} L ${W} ${H} L 0 ${H} Z`} fill={`url(#${gradientId})`} />
+        <path
+          d={line}
+          fill="none"
+          stroke="var(--primary)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span>{formatDate(createdAt)}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-4 border-t-[1.5px] border-dashed border-slate-300" aria-hidden />
+          Target
+        </span>
+        <span>{formatDate(points[points.length - 1].date)}</span>
+      </div>
+    </div>
+  );
+}
+
+export const GoalDetailView = ({ goalId, onClose, onEdit }: GoalDetailViewProps) => {
   const { goals, deleteGoal, removeContribution } = useSharedGoalsStore();
   const goal = goals.find((g) => g.id === goalId);
 
   const [isContributionSheetOpen, setIsContributionSheetOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [showAllTransactions, setShowAllTransactions] = useState(false);
-  const [isSharing, setIsSharing] = useState(false);
-  const hasCelebrated = useRef(false);
+  const [pendingRemoval, setPendingRemoval] = useState<Contribution | null>(null);
+  const [showAllHistory, setShowAllHistory] = useState(false);
   const receiptRef = useRef<HTMLDivElement>(null);
+  // Reference time for the forecasts, taken once per opened detail
+  const [now] = useState(() => Date.now());
 
-  const chartData = React.useMemo(() => {
-    if (!goal || goal.contributions.length === 0) return [];
+  const progress = goal ? getGoalProgress(goal) : 0;
 
-    const sorted = [...goal.contributions].sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-    );
-
-    let runningTotal = 0;
-    return sorted.map((c) => {
-      runningTotal += c.amount;
-      return { date: c.date, amount: runningTotal };
-    });
-  }, [goal?.contributions]);
-
-  const progress = goal
-    ? Math.min(Math.round((goal.currentAmount / goal.targetAmount) * 100), 100)
-    : 0;
-
+  // Confetti only when the goal is reached while looking at it, not every time
+  // a finished goal is opened
+  const lastProgress = useRef(progress);
   useEffect(() => {
-    if (!goal || progress < 100 || hasCelebrated.current) return;
+    if (lastProgress.current < 100 && progress >= 100) celebrate();
+    lastProgress.current = progress;
+  }, [progress]);
 
-    const duration = 3 * 1000;
-    const animationEnd = Date.now() + duration;
-    const defaults = {
-      startVelocity: 30,
-      spread: 360,
-      ticks: 60,
-      zIndex: 200,
+  const stats = useMemo(() => {
+    if (!goal) return null;
+    const byDate = [...goal.contributions].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+    );
+
+    const members = goal.members.map((name) => {
+      const own = goal.contributions.filter((c) => c.memberId === name);
+      return { name, amount: own.reduce((sum, c) => sum + c.amount, 0), count: own.length };
+    });
+    const top = [...members].sort((a, b) => b.amount - a.amount)[0];
+    const frequent = [...members].sort((a, b) => b.count - a.count)[0];
+
+    const remaining = Math.max(goal.targetAmount - goal.currentAmount, 0);
+    const daysLeft = getDaysLeft(goal);
+
+    // Needed per month to make the deadline (a month counts as 30 days)
+    const perMonth = remaining > 0 && daysLeft !== null && daysLeft > 0 ? remaining / Math.max(daysLeft / 30, 1) : null;
+
+    // At the pace so far, when the rest would be in
+    let forecast: string | null = null;
+    if (remaining > 0 && byDate.length > 0) {
+      const days = Math.max(Math.ceil((now - new Date(byDate[0].date).getTime()) / DAY_MS), 1);
+      const perDay = goal.currentAmount / days;
+      if (perDay > 0) {
+        const finish = new Date(now + Math.ceil(remaining / perDay) * DAY_MS);
+        forecast = finish.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+      }
+    }
+
+    // Days from creation to the contribution that crossed the target
+    let reachedInDays: number | null = null;
+    if (remaining === 0) {
+      const running = byDate.reduce<number[]>((acc, c) => [...acc, (acc[acc.length - 1] ?? 0) + c.amount], []);
+      const crossing = byDate[running.findIndex((t) => t >= goal.targetAmount)];
+      const reachedAt = crossing ? new Date(crossing.date).getTime() : now;
+      reachedInDays = Math.max(Math.ceil((reachedAt - new Date(goal.createdAt).getTime()) / DAY_MS), 1);
+    }
+
+    return {
+      members: [...members].sort((a, b) => b.amount - a.amount),
+      topName: top && top.amount > 0 ? top.name : null,
+      frequentName: frequent && frequent.count > 1 ? frequent.name : null,
+      history: [...byDate].reverse(),
+      remaining,
+      perMonth,
+      forecast,
+      reachedInDays,
     };
+  }, [goal, now]);
 
-    const randomInRange = (min: number, max: number) =>
-      Math.random() * (max - min) + min;
+  if (!goalId || !goal || !stats) return null;
 
-    const interval: any = setInterval(function () {
-      const timeLeft = animationEnd - Date.now();
-
-      if (timeLeft <= 0) {
-        return clearInterval(interval);
-      }
-
-      const particleCount = 50 * (timeLeft / duration);
-      confetti({
-        ...defaults,
-        particleCount,
-        origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 },
-      });
-      confetti({
-        ...defaults,
-        particleCount,
-        origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 },
-      });
-    }, 250);
-
-    hasCelebrated.current = true;
-    toast.success("SELAMAT! Goal kamu terpenuhi! 🥳🎉", {
-      duration: 5000,
-      icon: "✨",
-    });
-  }, [progress, goal]);
-
-  const achievedInDays = React.useMemo(() => {
-    if (!goal || progress < 100) return null;
-
-    const sorted = [...goal.contributions].sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-    );
-
-    let total = 0;
-    let achievementDate = new Date();
-    for (const c of sorted) {
-      total += c.amount;
-      if (total >= goal.targetAmount) {
-        achievementDate = new Date(c.date);
-        break;
-      }
-    }
-
-    const start = new Date(goal.createdAt);
-    const diffTime = achievementDate.getTime() - start.getTime();
-    return Math.max(Math.ceil(diffTime / (1000 * 60 * 60 * 24)), 1);
-  }, [goal, progress]);
-
-  if (!goalId || !goal) return null;
-
-  const memberContributions = goal.members.map((memberId) => {
-    const total = goal.contributions
-      .filter((c) => c.memberId === memberId)
-      .reduce((sum, c) => sum + c.amount, 0);
-    const count = goal.contributions.filter(
-      (c) => c.memberId === memberId,
-    ).length;
-    return { id: memberId, amount: total, count };
-  });
-
-  const topContributor = [...memberContributions].sort(
-    (a, b) => b.amount - a.amount,
-  )[0];
-  const mostFrequentSaver = [...memberContributions].sort(
-    (a, b) => b.count - a.count,
-  )[0];
-
-  const getDaysLeft = (deadline: string) => {
-    const today = new Date();
-    const target = new Date(deadline);
-    const diffTime = target.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays;
-  };
-
-  const daysLeft = goal.deadline ? getDaysLeft(goal.deadline) : null;
-
-  // Savings Insights Calculations
-  const remainingAmount = Math.max(goal.targetAmount - goal.currentAmount, 0);
-
-  const calculateMonthlyTarget = () => {
-    if (!goal.deadline || remainingAmount <= 0) return null;
-    const today = new Date();
-    const targetDate = new Date(goal.deadline);
-    let months =
-      (targetDate.getFullYear() - today.getFullYear()) * 12 +
-      (targetDate.getMonth() - today.getMonth());
-
-    // If less than a month but still in the future, treat as 1 month or use days
-    if (months <= 0) {
-      const days = getDaysLeft(goal.deadline);
-      if (days > 0) return remainingAmount / (days / 30); // Approximate monthly
-      return null;
-    }
-    return remainingAmount / months;
-  };
-
-  const calculateForecast = () => {
-    if (remainingAmount <= 0) return "Finished";
-    if (goal.contributions.length === 0) return null;
-
-    // Average savings per month (or total/period)
-    const sortedContributions = [...goal.contributions].sort(
-      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-    );
-    const firstDate = new Date(sortedContributions[0].date);
-    const lastDate = new Date();
-    const diffTime = Math.abs(lastDate.getTime() - firstDate.getTime());
-    const diffDays = Math.max(Math.ceil(diffTime / (1000 * 60 * 60 * 24)), 1);
-    const dailyAvg = goal.currentAmount / diffDays;
-
-    if (dailyAvg <= 0) return null;
-
-    const daysToFinish = Math.ceil(remainingAmount / dailyAvg);
-    const finishDate = new Date();
-    finishDate.setDate(finishDate.getDate() + daysToFinish);
-
-    return finishDate.toLocaleDateString("id-ID", {
-      month: "long",
-      year: "numeric",
-    });
-  };
-
-  const monthlyTarget = calculateMonthlyTarget();
-  const estimatedFinish = calculateForecast();
-
-  const generateChartPath = (
-    data: { amount: number }[],
-    width: number,
-    height: number,
-  ) => {
-    if (data.length < 2) return "";
-    const max = Math.max(...data.map((d) => d.amount), goal.targetAmount / 10);
-    const min = 0;
-
-    const points = data.map((d, i) => ({
-      x: (i / (data.length - 1)) * width,
-      y: height - ((d.amount - min) / (max - min)) * height,
-    }));
-
-    let path = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 1; i < points.length; i++) {
-      path += ` L ${points[i].x} ${points[i].y}`;
-    }
-    return path;
-  };
-
-  const milestones = [
-    { percent: 25, label: "Quarter" },
-    { percent: 50, label: "Halfway" },
-    { percent: 75, label: "Almost" },
-  ];
-
-  const getEncouragementMessage = () => {
-    if (progress >= 100) return "Luar biasa! Goal terpenuhi! 🏁✨";
-    if (progress >= 75)
-      return "Sedikit lagi! Kamu hampir sampai di garis finish! 🏁";
-    if (progress >= 50) return "Wah, kamu sudah setengah jalan! Keep it up! 🚀";
-    if (progress >= 25) return "Awal yang bagus! Terus konsisten ya! 💪";
-    return "Mulai langkah pertamamu sekarang! 🌱";
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  const getRelativeTime = (dateString: string) => {
-    const now = new Date();
-    const then = new Date(dateString);
-    const diffInSeconds = Math.floor((now.getTime() - then.getTime()) / 1000);
-
-    if (diffInSeconds < 60) return "Baru saja";
-    const diffInMinutes = Math.floor(diffInSeconds / 60);
-    if (diffInMinutes < 60) return `${diffInMinutes} menit yang lalu`;
-    const diffInHours = Math.floor(diffInMinutes / 60);
-    if (diffInHours < 24) return `${diffInHours} jam yang lalu`;
-    const diffInDays = Math.floor(diffInHours / 24);
-    if (diffInDays < 7) return `${diffInDays} hari yang lalu`;
-
-    return formatDate(dateString);
-  };
+  const state = getGoalState(goal);
+  const style = GOAL_STATE_STYLE[state];
+  const history = showAllHistory ? stats.history : stats.history.slice(0, HISTORY_PREVIEW);
 
   const handleDelete = () => {
     deleteGoal(goal.id);
-    toast.success("Goal deleted");
+    toast.success("Goal dihapus");
     onClose();
   };
 
+  const confirmRemoval = () => {
+    if (!pendingRemoval) return;
+    removeContribution(goal.id, pendingRemoval.id);
+    setPendingRemoval(null);
+  };
+
+  /** Share sheet with the progress image where supported, a download otherwise. */
   const handleShare = async () => {
     if (!receiptRef.current) return;
-
-    setIsSharing(true);
-    const toastId = toast.loading("Menyiapkan gambar progress...");
-
     try {
-      // Small delay to ensure any dynamic content is settled
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
       const dataUrl = await htmlToImage.toPng(receiptRef.current, {
         quality: 1,
         pixelRatio: 2,
         backgroundColor: "#ffffff",
       });
+      const fileName = `Progress-${goal.name.replace(/\s+/g, "-")}.png`;
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], fileName, { type: "image/png" });
+
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: goal.name });
+          return;
+        } catch (err) {
+          if ((err as Error)?.name === "AbortError") return;
+        }
+      }
 
       const link = document.createElement("a");
-      link.download = `Progress-${goal.name.replace(/\s+/g, "-")}-${new Date().getTime()}.png`;
+      link.download = fileName;
       link.href = dataUrl;
       link.click();
-
-      toast.success("Gambar berhasil disimpan! 🎉", { id: toastId });
+      toast.success("Gambar progress disimpan");
     } catch (err) {
       console.error("Sharing failed:", err);
-      toast.error("Gagal membuat gambar sharing.", { id: toastId });
-    } finally {
-      setIsSharing(false);
+      toast.error("Gagal bikin gambar, coba lagi");
     }
   };
 
+  const footerStats =
+    state === "done"
+      ? [
+          { label: "Tercapai dalam", value: `${stats.reachedInDays} hari` },
+          { label: "Jumlah setoran", value: `${goal.contributions.length} kali` },
+        ]
+      : [
+          stats.perMonth !== null && { label: "Perlu per bulan", value: formatToIDR(Math.ceil(stats.perMonth)) },
+          stats.forecast && { label: "Perkiraan selesai", value: stats.forecast },
+        ].filter((s): s is { label: string; value: string } => Boolean(s));
+
   return (
     <>
-      {/* Hidden Sharing Canvas */}
-      <div className="fixed -left-[2000px] top-0 pointer-events-none">
+      {/* Off-screen source for the share image */}
+      <div className="pointer-events-none fixed -left-[2000px] top-0" aria-hidden>
         <ShareGoalReceipt ref={receiptRef} goal={goal} progress={progress} />
       </div>
 
-      {/* Content Container */}
-      <div className="relative z-10 flex-1 flex flex-col pb-10">
-        {/* Sticky Header */}
-        <Header
-          title="Detail Goal"
-          showBackButton={true}
-          alignTitle="left"
-          transparent
-          onBack={onClose}
-          // className="px-4"
-          rightContent={
-            <div className="flex items-center gap-1">
-              <button
-                onClick={handleShare}
-                disabled={isSharing}
-                className="text-white/80 hover:text-white hover:bg-white/10 p-2 rounded-full transition-colors disabled:opacity-50 cursor-pointer"
-                title="Bagikan Progress"
-              >
-                {isSharing ? <Spinner className="h-5 w-5" /> : <Share2 className="w-5 h-5" />}
-              </button>
-              <button
-                onClick={() => setShowDeleteConfirm(true)}
-                className="text-white/80 hover:text-white hover:bg-white/10 p-2 rounded-full transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-5 h-5" />
-              </button>
-            </div>
-          }
-        />
+      <Header
+        title="Detail goal"
+        showBackButton
+        onBack={onClose}
+        rightContent={
+          <button
+            type="button"
+            onClick={() => setShowDeleteConfirm(true)}
+            aria-label={`Hapus goal ${goal.name}`}
+            className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-white transition-colors after:absolute after:-inset-[2px] after:content-[''] hover:bg-white/10 active:scale-95"
+          >
+            <Trash2 className="h-5 w-5" />
+          </button>
+        }
+      />
 
-        <div className="px-4">
-          {/* Hero Card - Overlapping */}
-          <div className="mt-4 text-center text-white mb-4">
-            <div className="flex items-center justify-center gap-2 mb-2">
-              <p className="font-bold text-white text-lg leading-none">
-                {goal.name}
-              </p>
-              <button
-                onClick={() => onEdit(goal.id)}
-                className="p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all active:scale-95 cursor-pointer"
-                title="Edit Goal"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <p className="text-4xl font-bold tracking-tight mb-4">
-              {formatCurrency(goal.currentAmount)}
-            </p>
-
-            {goal.deadline && (
-              <div className="flex items-center justify-center gap-2">
-                <div className="flex items-center gap-1.5 py-1.5">
-                  <Calendar className="w-3 h-3 text-white/70" />
-                  <span className="text-[10px] font-bold text-white/80 uppercase tracking-wider">
-                    Deadline: {formatDate(goal.deadline)}
-                  </span>
-                </div>
-                {progress >= 100 ? (
-                  <div className="px-2 py-0.5 bg-emerald-500 text-white text-[9px] font-bold uppercase rounded-full shadow-lg shadow-emerald-500/20">
-                    Achieved in {achievedInDays} Days
-                  </div>
-                ) : (
-                  <>
-                    {daysLeft !== null && daysLeft > 0 && (
-                      <div className="px-1.5 py-0.5 bg-white text-primary text-[9px] font-bold uppercase rounded-full">
-                        {daysLeft} Days Left
-                      </div>
-                    )}
-                    {daysLeft !== null && daysLeft === 0 && (
-                      <div className="px-1.5 py-0.5 bg-orange-500 text-white text-[9px] font-bold uppercase rounded-full">
-                        Due Today
-                      </div>
-                    )}
-                    {daysLeft !== null && daysLeft < 0 && (
-                      <div className="px-1.5 py-0.5 bg-red-500 text-white text-[9px] font-bold uppercase rounded-full">
-                        Overdue
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Celebration Card - Banner Style */}
-          {progress >= 100 && (
-            <div className="mb-6 mt-4 animate-in zoom-in-95 fade-in duration-500 cursor-default">
-              <div className="relative rounded-md p-6 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-50/60 border border-emerald-100/50 shadow-2xl shadow-emerald-600/5 backdrop-blur-md group">
-                {/* Floating Icon Foreground - Pop Up Effect */}
-                <div className="absolute -top-3 right-4 p-1 opacity-100 transition-transform group-hover:scale-110 group-hover:rotate-6 z-20">
-                  <img
-                    alt="Achieve Goal"
-                    className="w-28 h-28 object-contain "
-                    src="/img/feature-shared-goals-achieved.png"
-                  />
-                </div>
-
-                <div className="relative z-10 flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xl font-bold text-primary tracking-tight">
-                      Goal Terpenuhi! 🥳
-                    </h3>
+      <div className={cn("relative flex w-full flex-1 flex-col", FLAT_BACKDROP)}>
+        {/* px-4 on mobile is what the flat sections cancel to bleed edge to edge */}
+        <main className="relative z-10 flex-1 px-3 pt-3 pb-8 max-sm:px-4 max-sm:pt-0">
+          <FlatSectionsProvider>
+            <div className={cn("space-y-3", FLAT_GAP)}>
+              {/* Summary: a section like the rest, flush with the header on mobile */}
+              <SectionCard className="overflow-hidden">
+                <div className="space-y-4 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold", STATUS_BADGE[state])}>
+                        {getDeadlineLabel(goal)}
+                      </span>
+                      <h2 className="truncate text-xl font-bold text-foreground">{goal.name}</h2>
+                      <p className="text-xs text-muted-foreground">
+                        {goal.deadline ? `Tenggat ${formatDate(goal.deadline, "long")}` : "Tanpa tenggat"} ·{" "}
+                        {goal.members.length} anggota
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onEdit(goal.id)}
+                      aria-label={`Ubah goal ${goal.name}`}
+                      className="h-11 w-11 shrink-0 rounded-full text-muted-foreground"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
                   </div>
 
-                  <div className="flex flex-col gap-4">
-                    <p className="text-[11px] text-slate-500 font-bold max-w-[220px] leading-relaxed">
-                      Luar biasa! Target kamu sudah tercapai. Waktunya
-                      eksekusi mimpimu sekarang!
+                  <div className="border-t border-slate-100 pt-4">
+                    <p className="text-xs font-semibold text-muted-foreground">Terkumpul</p>
+                    <p
+                      className={cn(
+                        "whitespace-nowrap font-bold tracking-tight text-primary tabular-nums",
+                        goal.currentAmount >= 100_000_000 ? "text-2xl" : "text-3xl",
+                      )}
+                    >
+                      {formatToIDR(goal.currentAmount)}
                     </p>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
 
-          <Card className="shadow-md shadow-primary/10 relative overflow-hidden mb-6">
-            <CardContent className="p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex flex-col">
-                  <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
-                    Progress
-                  </span>
-                  <span className="text-2xl font-bold text-primary">
-                    {progress}%
-                  </span>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center text-primary">
-                  <TrendingUp className="w-6 h-6" />
-                </div>
-              </div>
-
-              {/* Progress Bar with Milestones */}
-              <div className="space-y-3">
-                <div className="w-full bg-muted/40 h-2.5 rounded-full relative">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-all duration-1000 ease-out relative z-10",
-                      progress >= 100
-                        ? "bg-gradient-to-r from-emerald-400 to-green-400"
-                        : "bg-primary",
-                    )}
-                    style={{ width: `${progress}%` }}
-                  />
-
-                  {/* Milestone Pins */}
-                  {milestones.map((m) => (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-3 text-xs">
+                      <span className={cn("font-semibold", state === "done" ? "text-emerald-600" : "text-foreground")}>
+                        {state === "done" ? "Target tercapai" : `Kurang ${formatToIDR(stats.remaining)}`}
+                      </span>
+                      <span className="shrink-0 text-muted-foreground tabular-nums">
+                        {progress}% dari {formatToIDR(goal.targetAmount)}
+                      </span>
+                    </div>
                     <div
-                      key={m.percent}
-                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-20"
-                      style={{ left: `${m.percent}%` }}
+                      role="progressbar"
+                      aria-label={`Progress ${goal.name}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={progress}
+                      className="h-2 overflow-hidden rounded-full bg-slate-100"
                     >
                       <div
                         className={cn(
-                          "w-1.5 h-1.5 rounded-full border border-white transition-all duration-500",
-                          progress >= m.percent
-                            ? "bg-white scale-125"
-                            : "bg-muted-foreground/30",
+                          "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
+                          style.bar,
                         )}
+                        style={{ width: `${progress}%` }}
                       />
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center text-xs mt-2">
-                <span className="text-muted-foreground">Target Goal</span>
-                <span className="font-bold text-foreground">
-                  {formatCurrency(goal.targetAmount)}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Savings Insight Card */}
-          {(monthlyTarget || estimatedFinish) && remainingAmount > 0 && (
-            <div className="mb-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-              <div className="bg-primary/5 rounded-md border border-primary/10 overflow-hidden relative">
-                <div className="absolute top-0 right-0 p-3 opacity-10">
-                  <Zap className="w-12 h-12 text-primary" />
-                </div>
-                <div className="p-4 relative">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-                      <TrendingUp className="w-3.5 h-3.5 text-primary" />
-                    </div>
-                    <span className="text-[10px] font-black text-primary uppercase tracking-widest">
-                      Savings Insights
-                    </span>
                   </div>
+                </div>
 
-                  <div className="space-y-3">
-                    {monthlyTarget && (
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
-                          Target Bulanan <Info className="w-2.5 h-2.5" />
-                        </span>
-                        <p className="text-sm font-bold text-foreground">
-                          Tambah{" "}
-                          <span className="text-primary">
-                            {formatCurrency(monthlyTarget)}
-                          </span>
-                          /bulan lagi untuk capai deadline.
-                        </p>
+                {footerStats.length > 0 && (
+                  <div className={cn("grid border-t border-slate-100 bg-slate-50/70", footerStats.length > 1 && "grid-cols-2")}>
+                    {footerStats.map((s, i) => (
+                      <div key={s.label} className={cn("min-w-0 px-4 py-3", i > 0 && "border-l border-slate-100")}>
+                        <p className="text-xs text-muted-foreground">{s.label}</p>
+                        <p className="truncate text-sm font-bold text-foreground tabular-nums">{s.value}</p>
                       </div>
-                    )}
+                    ))}
+                  </div>
+                )}
+              </SectionCard>
 
-                    {estimatedFinish && (
-                      <div className="flex flex-col">
-                        <span className="text-[10px] text-muted-foreground font-medium">
-                          Estimasi Selesai
-                        </span>
-                        <p className="text-sm font-bold text-foreground">
-                          Berdasarkan trenmu, goal ini diprediksi selesai di{" "}
-                          <span className="text-primary">
-                            {estimatedFinish}
+              {/* Who put in how much */}
+              <SectionCard className="overflow-hidden">
+                <SectionHeader title="Setoran per anggota" meta={`${goal.members.length} orang`} />
+                <ul className="divide-y divide-slate-100">
+                  {stats.members.map((m) => {
+                    const share = goal.currentAmount > 0 ? Math.round((m.amount / goal.currentAmount) * 100) : 0;
+                    return (
+                      <li key={m.name} className="flex items-center gap-3 px-4 py-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={getFriendAvatarUrl(m.name, 80)}
+                          alt=""
+                          className="h-10 w-10 shrink-0 rounded-full bg-slate-100"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-foreground">{m.name}</span>
+                          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            {m.count > 0 ? `${m.count} kali setor` : "Belum setor"}
+                            {m.name === stats.topName && (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-600">
+                                Setoran terbesar
+                              </span>
+                            )}
+                            {m.name === stats.frequentName && m.name !== stats.topName && (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                                Paling rajin
+                              </span>
+                            )}
                           </span>
-                          .
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          <span className="block text-sm font-bold text-foreground tabular-nums">
+                            {formatToIDR(m.amount)}
+                          </span>
+                          <span className="block text-xs text-muted-foreground tabular-nums">{share}%</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </SectionCard>
 
-                  <div className="mt-4 bg-primary/5 border-l-4 border-l-primary p-2.5 animate-in fade-in duration-700">
-                    <p className="text-[10px] font-medium text-foreground">
-                      {getEncouragementMessage()}
-                    </p>
+              {goal.contributions.length > 0 && (
+                <SectionCard className="space-y-3 p-4">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="text-base font-bold text-foreground">Tren tabungan</h2>
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      {goal.contributions.length} setoran
+                    </span>
                   </div>
-                </div>
-              </div>
-            </div>
-          )}
+                  <SavingsChart contributions={goal.contributions} createdAt={goal.createdAt} target={goal.targetAmount} />
+                </SectionCard>
+              )}
 
-          {/* Contribution Trends Chart Section */}
-          {chartData.length >= 2 && (
-            <Card className="overflow-hidden mb-6 group cursor-default">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex flex-col">
-                    <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
-                      Tren Tabungan
-                    </span>
-                    <span className="text-xs font-bold text-foreground mt-0.5">
-                      Pertumbuhan Dana
-                    </span>
-                  </div>
-                  <div className="w-8 h-8 rounded-full bg-primary/5 flex items-center justify-center">
-                    <TrendingUp className="w-4 h-4 text-primary" />
-                  </div>
-                </div>
-
-                <div className="relative h-24 w-full">
-                  <svg
-                    viewBox="0 0 400 100"
-                    className="w-full h-full overflow-visible drop-shadow-[0_4px_8px_rgba(var(--primary-rgb),0.2)]"
-                    preserveAspectRatio="none"
-                  >
-                    <defs>
-                      <linearGradient
-                        id="chartGradient"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="var(--primary)"
-                          stopOpacity="0.2"
-                        />
-                        <stop
-                          offset="100%"
-                          stopColor="var(--primary)"
-                          stopOpacity="0.01"
-                        />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d={`${generateChartPath(chartData, 400, 100)} L 400 100 L 0 100 Z`}
-                      fill="url(#chartGradient)"
-                      className="transition-all duration-1000"
-                    />
-                    <path
-                      d={generateChartPath(chartData, 400, 100)}
-                      fill="none"
-                      stroke="var(--primary)"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="transition-all duration-1000"
-                    />
-                  </svg>
-                </div>
-
-                <div className="flex justify-between items-center mt-3 pt-3 border-t border-muted/20">
-                  <div className="flex flex-col">
-                    <span className="text-[9px] text-muted-foreground font-bold uppercase">
-                      Terakhir Update
-                    </span>
-                    <span className="text-[10px] font-bold text-foreground">
-                      {chartData.length > 0
-                        ? formatDate(chartData[chartData.length - 1].date)
-                        : "-"}
-                    </span>
-                  </div>
-                  <div className="text-right flex flex-col">
-                    <span className="text-[9px] text-muted-foreground font-bold uppercase">
-                      Total Kontribusi
-                    </span>
-                    <span className="text-[10px] font-bold text-primary">
-                      {chartData.length} Transaksi
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Info Grid */}
-          <div className="grid grid-cols-1 gap-3 mb-6">
-            <Card className="hover:shadow-lg hover:shadow-primary/5 transition-all">
-              <CardContent className="p-4 flex flex-col gap-3">
-                {goal.contributions.length > 0 && (
+              <SectionCard className="overflow-hidden">
+                <SectionHeader
+                  title="Riwayat setoran"
+                  meta={goal.contributions.length > 0 ? `${goal.contributions.length} setoran` : undefined}
+                />
+                {history.length === 0 ? (
+                  <SectionMessage
+                    illustration={<EmptyWalletSpot className="h-24 w-24" />}
+                    title="Belum ada setoran"
+                    description="Catat setoran pertama biar progress-nya mulai jalan."
+                  />
+                ) : (
                   <>
-                    <div className="flex items-center justify-between border-b border-dashed border-muted pb-2">
-                      <div className="flex items-center gap-2 text-primary">
-                        <div className="w-7 h-7 rounded-lg bg-primary/5 flex items-center justify-center">
-                          <Trophy className="w-4 h-4" />
-                        </div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider">
-                          Leaderboard 🏆
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Leaderboard Grid */}
-                    <div className="grid grid-cols-2 gap-3 mb-2">
-                      {/* Top Contributor */}
-                      <div className="relative p-3 bg-gradient-to-br from-yellow-50 to-white rounded-md border border-yellow-100/50 animate-in slide-in-from-left duration-500">
-                        <div className="absolute top-2 right-2">
-                          <Trophy className="w-4 h-4 text-yellow-500 drop-shadow-sm" />
-                        </div>
-                        <div className="flex flex-col items-center gap-2">
-                          <div className="w-12 h-12 rounded-full border-2 border-yellow-200 shadow-soft overflow-hidden bg-white ring-4 ring-yellow-400/10 transition-transform hover:scale-110 duration-300">
-                            <img
-                              src={getFriendAvatarUrl(topContributor?.id || "")}
-                              alt={topContributor?.id}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                          <div className="text-center">
-                            <p className="text-[9px] font-bold text-yellow-600 uppercase tracking-tighter">
-                              Biggest Contributor
-                            </p>
-                            <p className="text-xs font-bold text-foreground truncate max-w-[80px] mx-auto">
-                              {topContributor?.id}
-                            </p>
-                            <p className="text-[10px] font-bold text-primary">
-                              {formatCurrency(topContributor?.amount || 0)}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Most Frequent Saver */}
-                      <div className="relative p-3 bg-gradient-to-br from-orange-50 to-white rounded-md border border-orange-100/50 animate-in slide-in-from-right duration-500 delay-150">
-                        <div className="absolute top-2 right-2">
-                          <Zap className="w-4 h-4 text-orange-500 drop-shadow-sm" />
-                        </div>
-                        <div className="flex flex-col items-center gap-2">
-                          <div className="w-12 h-12 rounded-full border-2 border-orange-200 shadow-soft overflow-hidden bg-white ring-4 ring-orange-400/10 transition-transform hover:scale-110 duration-300">
-                            <img
-                              src={getFriendAvatarUrl(mostFrequentSaver?.id || "")}
-                              alt={mostFrequentSaver?.id}
-                              className="w-full h-full object-cover"
-                            />
-                          </div>
-                          <div className="text-center">
-                            <p className="text-[9px] font-bold text-orange-600 uppercase tracking-tighter">
-                              Most Frequent Saver
-                            </p>
-                            <p className="text-xs font-bold text-foreground truncate max-w-[80px] mx-auto">
-                              {mostFrequentSaver?.id}
-                            </p>
-                            <p className="text-[10px] font-bold text-primary">
-                              {mostFrequentSaver?.count || 0} Tabungan
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    <ul className="divide-y divide-slate-100">
+                      {history.map((c) => (
+                        <li key={c.id} className="flex items-center gap-3 py-3 pl-4 pr-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={getFriendAvatarUrl(c.memberId, 80)}
+                            alt=""
+                            className="h-10 w-10 shrink-0 rounded-full bg-slate-100"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold text-foreground">{c.memberId}</span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {relativeDate(c.date)}
+                              {c.note && <> · {c.note}</>}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-sm font-bold text-emerald-600 tabular-nums">
+                            +{formatToIDR(c.amount)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setPendingRemoval(c)}
+                            aria-label={`Hapus setoran ${c.memberId} ${formatToIDR(c.amount)}`}
+                            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive active:scale-95"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {stats.history.length > HISTORY_PREVIEW && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllHistory((v) => !v)}
+                        aria-expanded={showAllHistory}
+                        className="flex h-12 w-full cursor-pointer items-center justify-center gap-1 border-t border-slate-100 text-xs font-bold text-primary transition-colors hover:bg-slate-50 active:bg-slate-100"
+                      >
+                        {showAllHistory ? "Tampilkan lebih sedikit" : `Lihat semua ${stats.history.length} setoran`}
+                        <ChevronDown
+                          className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", showAllHistory && "rotate-180")}
+                        />
+                      </button>
+                    )}
                   </>
                 )}
+              </SectionCard>
 
-                <div className="flex items-center justify-between border-b border-dashed border-muted pb-2 mt-2">
-                  <div className="flex items-center gap-2 text-purple-600">
-                    <div className="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center">
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider">
-                      Semua Kontributor
-                    </span>
+              <SectionCard className="space-y-3 p-4">
+                <div className="flex items-center gap-3">
+                  <ShareMiniIcon className="h-9 w-9" hue="green" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <h2 className="text-base font-bold text-foreground">Bagikan progress</h2>
+                    <p className="text-xs text-muted-foreground">Kirim gambar progress-nya ke grup biar makin semangat.</p>
                   </div>
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                    {goal.members.length} Orang
-                  </span>
                 </div>
-
-                <div className="grid grid-cols-1 gap-2">
-                  {memberContributions.map((member, i) => (
-                    <div
-                      key={i}
-                      className="flex items-center justify-between py-1 animate-in fade-in"
-                      style={{ animationDelay: `${i * 50}ms` }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full border-2 border-white shadow-sm overflow-hidden bg-white shrink-0">
-                          <img
-                            src={getFriendAvatarUrl(member.id)}
-                            alt={member.id}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <span className="text-xs font-bold text-foreground">
-                          {member.id}
-                        </span>
-                      </div>
-                      <span className="text-xs font-bold text-primary">
-                        {formatCurrency(member.amount)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* History Section */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-sm font-bold text-foreground/70 flex items-center gap-2">
-                <History className="w-4 h-4" /> Riwayat Tabungan
-              </h3>
+                <Button
+                  variant="outline"
+                  onClick={handleShare}
+                  loadingText="Menyiapkan gambar..."
+                  className="h-12 w-full border-slate-200 font-bold shadow-none"
+                >
+                  Bagikan gambar
+                </Button>
+              </SectionCard>
             </div>
+          </FlatSectionsProvider>
+        </main>
+      </div>
 
-            {goal.contributions.length === 0 ? (
-              <IllustratedEmptyState
-                title="Belum ada transaksi"
-                description="Yuk mulai menabung sekarang!"
-                ctaText="Tambah Kontribusi"
-                onCtaClick={(e) => {
-                  e.preventDefault();
-                  setIsContributionSheetOpen(true);
-                }}
-              />
-            ) : (
-              <div className="space-y-3">
-                {(showAllTransactions
-                  ? goal.contributions
-                  : goal.contributions.slice(0, 3)
-                ).map((contribution) => (
-                  <Card
-                    key={contribution.id}
-                    className="hover:shadow-lg hover:shadow-primary/5 transition-all group"
-                  >
-                    <CardContent className="p-4 flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-full border-2 border-white shadow-soft overflow-hidden bg-white shrink-0">
-                          <img
-                            src={getFriendAvatarUrl(contribution.memberId)}
-                            alt={contribution.memberId}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="space-y-0.5">
-                          <p className="font-bold text-xs text-foreground">
-                            {contribution.memberId}
-                          </p>
-                          <div className="flex items-center gap-1 opacity-60">
-                            <History className="w-2.5 h-2.5" />
-                            <p className="text-[9px] font-medium">
-                              {getRelativeTime(contribution.date)}
-                            </p>
-                          </div>
-                          {contribution.note && (
-                            <p className="text-[10px] text-muted-foreground mt-1 bg-primary/5 px-2 py-0.5 rounded-md inline-block border border-primary/10">
-                              {contribution.note}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1.5">
-                        <span className="font-bold text-xs text-green-600">
-                          +{formatCurrency(contribution.amount)}
-                        </span>
-                        <button
-                          onClick={() =>
-                            removeContribution(goal.id, contribution.id)
-                          }
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground/30 hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-
-                {goal.contributions.length > 3 && (
-                  <button
-                    onClick={() =>
-                      setShowAllTransactions(!showAllTransactions)
-                    }
-                    className="w-full py-3 flex items-center justify-center gap-2 text-xs font-bold text-primary hover:bg-primary/5 rounded-sm transition-colors mt-2 cursor-pointer"
-                  >
-                    {showAllTransactions ? (
-                      <>
-                        Sembunyikan <ChevronUp className="w-4 h-4" />
-                      </>
-                    ) : (
-                      <>
-                        Lihat Selengkapnya ({goal.contributions.length - 3}{" "}
-                        Lainnya) <ChevronDown className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+      {/* Sticky footer: the one primary action on this page */}
+      <div className="sticky bottom-0 z-50 mt-auto flex w-full justify-center">
+        <div className="w-full max-w-[600px] bg-background px-4 pb-4 pb-safe max-sm:border-t max-sm:border-slate-200/70 max-sm:bg-white max-sm:pt-3">
+          <Button onClick={() => setIsContributionSheetOpen(true)} className="h-14 w-full gap-2 text-base font-bold">
+            <Plus className="h-5 w-5" /> Tambah setoran
+          </Button>
         </div>
       </div>
 
-      {/* Sticky CTA Footer - Matched with Split Bill Page logic */}
-      <div className="sticky bottom-0 w-full z-[110] pointer-events-none flex justify-center mt-auto">
-        <div className="w-full relative pointer-events-auto flex flex-col px-0">
-          <div className="bg-background px-4 pb-4 pt-2 flex flex-col gap-3 border-t border-muted/20 shadow-[-0_-10px_30px_rgba(0,0,0,0.02)]">
-            <Button
-              onClick={() => setIsContributionSheetOpen(true)}
-              className="w-full h-14 text-lg font-bold rounded-md shadow-xl shadow-primary/20 bg-primary text-white active:scale-95 transition-all cursor-pointer"
-            >
-              <Plus className="w-5 h-5 mr-2" /> Tambah Tabungan
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Modals */}
       <ContributionInputBottomSheet
         isOpen={isContributionSheetOpen}
         onClose={() => setIsContributionSheetOpen(false)}
@@ -886,7 +544,21 @@ export const GoalDetailView = ({
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="Hapus goal ini?"
-        description="Data tabungannya bakal hilang permanen."
+        description="Goal dan semua riwayat setorannya bakal hilang permanen."
+        confirmText="Ya, hapus"
+        tone="danger"
+      />
+
+      <ConfirmationModal
+        isOpen={!!pendingRemoval}
+        onClose={() => setPendingRemoval(null)}
+        onConfirm={confirmRemoval}
+        title="Hapus setoran ini?"
+        description={
+          pendingRemoval
+            ? `Setoran ${formatToIDR(pendingRemoval.amount)} dari ${pendingRemoval.memberId} dihapus dan progress-nya berkurang.`
+            : ""
+        }
         confirmText="Ya, hapus"
         tone="danger"
       />

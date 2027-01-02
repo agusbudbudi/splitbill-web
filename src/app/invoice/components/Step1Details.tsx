@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Field, fieldErrorProps } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
+import { DatePicker, addDaysValue, toDateValue } from "@/components/ui/DatePicker";
 import { SectionCard } from "@/components/ui/SectionCard";
 import { useInvoiceStore } from "@/lib/stores/invoiceStore";
 import { cn } from "@/lib/utils";
@@ -63,22 +64,31 @@ export function Step1Details() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
           <Field id={TARGET.invoiceDate} label="Tanggal invoice" error={invoiceDateError}>
-            <Input
+            <DatePicker
               id={TARGET.invoiceDate}
-              type="date"
               value={invoiceDate}
-              onChange={(e) => updateInvoice({ invoiceDate: e.target.value })}
+              onChange={(v) => updateInvoice({ invoiceDate: v })}
+              title="Tanggal invoice"
+              presets={[
+                { label: "Hari ini", value: toDateValue(new Date()) },
+                { label: "Kemarin", value: addDaysValue(-1) },
+              ]}
               {...fieldErrorProps(TARGET.invoiceDate, invoiceDateError)}
               className={cn(invoiceDateError && "border-destructive")}
             />
           </Field>
           <Field id={TARGET.dueDate} label="Jatuh tempo" error={dueDateError}>
-            <Input
+            <DatePicker
               id={TARGET.dueDate}
-              type="date"
               value={dueDate}
               min={invoiceDate || undefined}
-              onChange={(e) => updateInvoice({ dueDate: e.target.value })}
+              onChange={(v) => updateInvoice({ dueDate: v })}
+              title="Jatuh tempo"
+              // Counted from the invoice date, the usual payment terms
+              presets={[7, 14, 30].map((days) => ({
+                label: `${days} hari`,
+                value: addDaysValue(days, invoiceDate || undefined),
+              }))}
               {...fieldErrorProps(TARGET.dueDate, dueDateError)}
               className={cn(dueDateError && "border-destructive")}
             />

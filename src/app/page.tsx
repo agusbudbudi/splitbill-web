@@ -11,6 +11,7 @@ import type { Review } from "@/hooks/useReview";
 import type { Blog } from "@/lib/types/blog";
 import { getLandingContent } from "@/lib/landing/content";
 import { getFaqs } from "@/lib/faq";
+import { getTrustStats } from "@/lib/landing/trustStats";
 
 // ISR: testimonials and latest posts are server-rendered for crawlers and
 // refreshed hourly.
@@ -76,11 +77,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomepagePage() {
-  const [initialReviews, initialBlogs, { content }, faqs] = await Promise.all([
+  const [initialReviews, initialBlogs, { content }, faqs, trustStats] = await Promise.all([
     getLandingReviews(),
     getLatestBlogs(),
     getLandingContent(),
     getFaqs(),
+    getTrustStats(),
   ]);
 
   const jsonLd = jsonLdGraph(
@@ -103,6 +105,7 @@ export default async function HomepagePage() {
         faqs={faqs.filter((faq) => faq.showOnLanding)}
         initialReviews={initialReviews}
         initialBlogs={initialBlogs}
+        trustStats={trustStats}
         staticSections={renderStaticSections(content)}
       />
     </>

@@ -2,6 +2,8 @@
 
 Panduan gaya untuk memoles halaman lain supaya serasa satu aplikasi dengan **wizard split bill** (`/split-bill`) dan **detail split bill** (`/history/split-bill/[id]`). Dua halaman itu adalah acuannya. Dokumen ini berlaku untuk halaman aplikasi, bukan landing page, blog, atau halaman SEO.
 
+Daftar token, ukuran, variasi komponen, dan ikon ada di [docs/design-system.md](docs/design-system.md).
+
 Cara pakai saat memoles sebuah halaman:
 
 1. Tentukan jenis halamannya, lalu mulai dari kerangka di [bagian 3](#3-kerangka-halaman).

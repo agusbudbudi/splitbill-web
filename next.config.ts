@@ -30,6 +30,11 @@ const withPWA = require("@ducanh2912/next-pwa").default({
         handler: "NetworkOnly",
       },
       {
+        // PostHog proxy (see rewrites): analytics requests are never cached.
+        urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/ingest/"),
+        handler: "NetworkOnly",
+      },
+      {
         // Manifest must never be served stale/errored from cache — a bad
         // response (e.g. transient 403) would otherwise get cached and
         // keep breaking PWA install/update checks indefinitely.
@@ -56,6 +61,19 @@ const NOINDEX_PATHS = ["/history", "/member", "/preview"];
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  // PostHog calls end in a trailing slash (/ingest/e/); the default redirect
+  // would break them behind the rewrite below. The rest of the site keeps
+  // the old behaviour through the first rule in redirects().
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    // Same-origin proxy to PostHog (US region, must match
+    // NEXT_PUBLIC_POSTHOG_UI_HOST) so ad blockers drop fewer events.
+    return [
+      { source: "/ingest/static/:path*", destination: "https://us-assets.i.posthog.com/static/:path*" },
+      { source: "/ingest/array/:path*", destination: "https://us-assets.i.posthog.com/array/:path*" },
+      { source: "/ingest/:path*", destination: "https://us.i.posthog.com/:path*" },
+    ];
+  },
   async headers() {
     return [
       ...NOINDEX_PATHS.flatMap((path) => [path, `${path}/:path*`]).map((source) => ({
@@ -71,6 +89,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Replaces Next's built-in trailing slash redirect (turned off above for
+      // /ingest only), so /blog/ still 308s to /blog and never gets indexed twice.
+      { source: "/:path((?!ingest/).+)/", destination: "/:path", permanent: true },
       ...Object.entries(LEGACY_TAG_SLUGS).map(([slug, next]) => ({
         source: `/blog/tag/${slug}`,
         destination: next ? `/blog/tag/${next}` : "/blog",

@@ -22,7 +22,8 @@ const ALLOWED_PATHS = new Set([
   "/invoice/cara-pakai",
 ]);
 // "blogs": the all-posts snapshot (fetchAllBlogs in lib/api/blog.server.ts)
-// behind /blog, category/tag pages, related posts and the sitemap.
+// behind /blog, category/tag pages, related posts and the sitemap, plus the
+// homepage's latest-posts fetch.
 const BLOG_CACHE_TAG = "blogs";
 const ALLOWED_TAGS = new Set([LANDING_CACHE_TAG, FAQ_CACHE_TAG, BLOG_CACHE_TAG]);
 

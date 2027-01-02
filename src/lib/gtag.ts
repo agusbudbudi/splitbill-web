@@ -1,4 +1,10 @@
 import { sendGAEvent } from "@next/third-parties/google";
+import {
+  capturePostHog,
+  identifyPostHogUser,
+  resetPostHogUser,
+  setPostHogUserProperties,
+} from "@/lib/posthog";
 
 export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
@@ -16,6 +22,8 @@ export const trackEvent = (eventName: string, eventParams?: Record<string, any>)
   if (window.gtag && GA_MEASUREMENT_ID) {
     window.gtag("event", eventName, eventParams);
   }
+  // Every GA event is mirrored to PostHog (no-op when PostHog is off)
+  capturePostHog(eventName, eventParams);
 };
 
 /**
@@ -33,6 +41,7 @@ export const getGaClientId = (): string | undefined => {
  * @param properties Additional user properties
  */
 export const identifyUser = (userId: string, properties?: Record<string, any>) => {
+  identifyPostHogUser(userId, properties);
   if (typeof window !== "undefined" && window.gtag) {
     if (process.env.NODE_ENV === "development") {
       console.log(`[GA Identify]: ${userId}`, properties);
@@ -55,6 +64,7 @@ export const identifyUser = (userId: string, properties?: Record<string, any>) =
  * Clear user identification (on logout)
  */
 export const clearUser = () => {
+  resetPostHogUser();
   if (typeof window !== "undefined" && window.gtag) {
     if (process.env.NODE_ENV === "development") {
       console.log("[GA Clear User]");
@@ -74,6 +84,7 @@ export const clearUser = () => {
  * @param properties Key-value pairs of user attributes
  */
 export const setUserProperties = (properties: Record<string, any>) => {
+  setPostHogUserProperties(properties);
   if (typeof window !== "undefined" && window.gtag) {
     if (process.env.NODE_ENV === "development") {
       console.log("[GA User Properties]:", properties);

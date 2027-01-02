@@ -7,6 +7,7 @@ import { buildMetadata, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { DeferredGoogleAnalytics } from "@/components/providers/DeferredGoogleAnalytics";
 import { AppEntryTracker } from "@/components/providers/AppEntryTracker";
+import { PostHogInit } from "@/components/providers/PostHogInit";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -72,6 +73,10 @@ export default function RootLayout({
     isProdDeploy || process.env.NEXT_PUBLIC_GA_DEBUG === "true"
       ? process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID
       : undefined;
+  // Same rule for PostHog; NEXT_PUBLIC_POSTHOG_DEBUG=1 opts in elsewhere.
+  const posthogEnabled =
+    Boolean(process.env.NEXT_PUBLIC_POSTHOG_KEY) &&
+    (isProdDeploy || process.env.NEXT_PUBLIC_POSTHOG_DEBUG === "1");
 
   return (
     <html lang="id" suppressHydrationWarning>
@@ -106,6 +111,8 @@ export default function RootLayout({
         suppressHydrationWarning={true}
       >
         {GA_ID && <DeferredGoogleAnalytics gaId={GA_ID} />}
+        {/* Before AppEntryTracker: its effect fires the first event */}
+        {posthogEnabled && <PostHogInit />}
         <AppEntryTracker />
         <ThemeProvider>
           <ResponsiveShell>
